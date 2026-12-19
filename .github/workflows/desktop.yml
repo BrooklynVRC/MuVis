@@ -41,7 +41,16 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           shopt -s nullglob
           files=(dist/*.exe dist/*.dmg dist/*.AppImage)
-          if [ ${#files[@]} -gt 0 ]; then gh release upload "${{ github.event.release.tag_name }}" "${files[@]}" --clobber; fi
+          if [ ${#files[@]} -eq 0 ]; then echo "Nothing to attach"; exit 0; fi
+          for i in 1 2 3 4; do
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release upload "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber && exit 0
+            fi
+            echo "Release $TAG isn't available yet, trying again in 15 s"
+            sleep 15
+          done
+          echo "::warning::Release $TAG wasn't found (was it deleted?). The apps are still downloadable under this run's Artifacts."
