@@ -125,7 +125,9 @@ The audio is split into six bands, and each one drives something different:
 
 **Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Split
 
-**Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels. Try the **Anime** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
+**Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels (rotates between three panel layouts, including a screentone panel). Try the **Anime**, **Anime OP** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
+
+**Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (with X lens flares on the beat) · Light Ring (stadium lights around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (panes colored by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula)
 
 Media scenes still run without media, using a generated pattern in its place.
 
@@ -135,6 +137,8 @@ Media scenes still run without media, using a generated pattern in its place.
 - **Your photos (default):** the palette is pulled from what's on screen and follows every new photo. Videos and live sources update every few seconds. Press **P** to remix it.
 - **A palette:** 13 hand-picked palettes (Synthwave, Neon, Sunset, Ocean, Aurora, Tropical, Candy, Fire, Ice, Forest, Berry, Lime pop, Moonlight). Click one, or press **P** to step through them.
 - **Random:** new palettes built from color-harmony rules (analogous, complementary, triadic, split, tetradic).
+
+**Brightness limiter** (Effects → Post effects) measures how bright the whole frame is and pulls it back before busy scenes wash out to white. **Trail crispness** (Effects → Trails) makes trails fade from their dim edges first, so colors don't smear together.
 
 Palettes blend in a perceptual color space, so gradients never pass through grey or brown, and palette changes glide instead of jumping. The Look tab adds **Vibrance**, **Punch** (deeper blacks), color speed, trails, glow, RGB split, vignette, film grain, posterize, mirror and invert.
 
@@ -163,7 +167,7 @@ The overlay is drawn into the picture itself, so OBS, recordings and transparent
 
 ## Quick vibes and simple view
 
-The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, Retro VHS, Photo slideshow, Deep space, B&W strobe rave and Kaleido rave. Each one sets the scene, palette, editing style and effects together.
+The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, Retro VHS, Photo slideshow, Deep space, Anime OP, Anime, Shonen hype, B&W strobe rave and Kaleido rave. Each one sets the scene, palette, editing style and effects together.
 
 The panel opens in **Simple view**, which shows the main settings with a one-line explanation under each. Click **All settings** at the top for everything else.
 

@@ -83,7 +83,9 @@
     fb:         { g: 'trails', label: 'Trail length',      h: 'How long the glowing trails linger.', min: 0, max: .985, v: .85, rand: [.6, .95] },
     fbZoom:     { g: 'trails', label: 'Trail drift',       h: 'Trails flow outward (right) or inward (left).', min: .94, max: 1.06, v: 1.012, rand: [.988, 1.03], adv: 1 },
     fbRot:      { g: 'trails', label: 'Trail swirl',       h: 'Trails spin around the center.', min: -.05, max: .05, v: .004, rand: [-.02, .02], adv: 1 },
+    crisp:      { g: 'trails', label: 'Trail crispness',   h: 'Higher = trails fade from their dim edges first, so colors don\'t smear together.', min: 0, max: 1, v: .4 },
     fbHue:      { g: 'trails', label: 'Trail color drift', h: 'Trails slowly shift color. 0 keeps them on-palette.', min: 0, max: .2, v: 0, rand: [0, .012], adv: 1 },
+    limit:      { g: 'post',   label: 'Brightness limiter', h: 'Stops busy scenes from washing out to white.', min: 0, max: 1, v: .7 },
     glow:       { g: 'post',   label: 'Glow',              h: 'Soft bloom around bright areas.', min: 0, max: 1, v: .35, rand: [.1, .65] },
     chroma:     { g: 'post',   label: 'RGB split',         h: 'Separates red, green and blue for a lens look.', min: 0, max: 3, v: .5, rand: [0, 1.1] },
     flash:      { g: 'post',   label: 'Beat flash',        h: 'Whole-screen flash on each beat.', min: 0, max: 1, v: .25 },
@@ -108,7 +110,7 @@
     channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
-    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     randPal:     { type: 'tog', label: 'Also change the palette', v: true },
     randLook:    { type: 'tog', label: 'Also change the photo look', v: true, adv: 1 },
     randMedia:   { type: 'tog', label: 'Also jump to a random photo', v: false },
@@ -298,8 +300,8 @@
 
   // ---------- scenes ----------
   function buildScenes() {
-    const f = q('#scF'), m = q('#scM'), an = q('#scA');
-    f.innerHTML = ''; m.innerHTML = ''; an.innerHTML = '';
+    const f = q('#scF'), m = q('#scM'), an = q('#scA'), li = q('#scL');
+    f.innerHTML = ''; m.innerHTML = ''; an.innerHTML = ''; li.innerHTML = '';
     MV.SCENES.forEach((sc, i) => {
       const b = document.createElement('button');
       b.className = 'scene'; b.dataset.i = i;
@@ -312,7 +314,7 @@
         }
         setScene(i);
       });
-      (sc.anime ? an : sc.m ? m : f).appendChild(b);
+      (sc.grp === 'lights' ? li : sc.anime ? an : sc.m ? m : f).appendChild(b);
     });
   }
   buildScenes();
@@ -335,6 +337,7 @@
       case 'fractal': return fr;
       case 'media': return me;
       case 'anime': return all.filter(i => MV.SCENES[i].anime);
+      case 'op': case 'lights': case 'space': return all.filter(i => (MV.SCENES[i].tags || []).includes(V.pool));
       case 'fav': return fav.size ? [...fav] : all;
       default: return MV.Media.hasAny ? all : fr;
     }
@@ -482,20 +485,21 @@
   // ================= QUICK VIBES =================
   const VIBES = {
     'Chill':           { d: 'Slow, smooth, ocean colors', s: { app: 'muvis', scene: 0, palName: 'Ocean', P: { speed: .6, chaos: .1, fb: .85, glow: .35, chroma: .2, flash: .1, warp: .4, autoN: 22, colorSpeed: .08, xTime: 2 }, V: { auto: 'timer', pool: 'all', advance: 'auto', mirror: 0 } } },
-    'Party':           { d: 'Fast cuts, neon, flashes on the beat', s: { app: 'muvis', scene: 8, palName: 'Neon', P: { speed: 1.4, chaos: .8, fb: .9, glow: .6, chroma: 1, flash: .55, mFlash: .4, autoN: 8, colorSpeed: .3 }, V: { auto: 'beats', pool: 'all', advance: 'auto', mirror: 0 } } },
+    'Party':           { d: 'Neon light trails, punchy beats', s: { app: 'muvis', scene: 27, palName: 'Neon', P: { speed: 1.3, chaos: .6, fb: .78, crisp: .6, glow: .35, chroma: .6, flash: .3, mFlash: .25, autoN: 8, colorSpeed: .22, limit: .85 }, V: { auto: 'beats', pool: 'lights', advance: 'auto', mirror: 0 } } },
     'Dreamy':          { d: 'Soft glow, long trails, candy colors', s: { app: 'muvis', scene: 9, palName: 'Candy', P: { speed: .5, chaos: .15, fb: .9, fbZoom: 1.006, glow: .45, chroma: .25, flash: .08, grain: .12, warp: .9, colorSpeed: .06, tint: .35, punch: .45 }, V: { auto: 'timer', pool: 'all', advance: 'auto', xType: 0 } } },
     'Glitchy':         { d: 'Datamosh, stutters, RGB split', s: { app: 'muvis', scene: 6, palName: 'Lime pop', P: { chaos: .7, chroma: 2, fb: .7, glow: .3, flash: .4, mediaDisp: .4 }, V: { auto: 'beats', pool: 'media', beatAct: 'stutter', advance: 'beats', xType: 4 } } },
     'Retro VHS':       { d: 'Tape wobble, grain and warm colors', s: { app: 'muvis', scene: 15, palName: 'Sunset', P: { grain: .5, chroma: 1.3, vign: .7, punch: .5, fb: .45, glow: .25, mediaLayer: 0, mSat: .9 }, V: { auto: 'off', pool: 'media', advance: 'auto', cmode: 0 } } },
     'Photo slideshow': { d: 'Your photos up front, colors match them', s: { app: 'muvis', scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
-    'Deep space':      { d: 'Endless fractal zooms in aurora colors', s: { app: 'muvis', scene: 1, palName: 'Aurora', P: { fb: .9, fbZoom: 1.02, glow: .5, chroma: .4, speed: 1, mediaLayer: 0, autoN: 18 }, V: { auto: 'timer', pool: 'fractal', mirror: 0 } } },
+    'Deep space':      { d: 'Hyperspace stars, nebulas, fractal dives', s: { app: 'muvis', scene: 34, palName: 'Aurora', P: { fb: .7, crisp: .5, glow: .35, chroma: .35, speed: 1.1, mediaLayer: 0, autoN: 12, chaos: .4, limit: .7 }, V: { auto: 'timer', pool: 'space', mirror: 0 } } },
+    'Anime OP':        { d: 'Light streaks, lenses, mirrors, manga panels', s: { app: 'muvis', scene: 31, P: { fb: .65, crisp: .5, glow: .35, chroma: .9, flash: .2, tint: .15, kb: .6, chaos: .4, autoN: 8, mediaLayer: 0, limit: .7, punch: .45 }, V: { auto: 'beats', pool: 'op', advance: 'auto', palMode: 'image', mirror: 0 } } },
     'Anime':           { d: 'Cel shading, sakura petals, sparkles', s: { app: 'muvis', scene: 19, palName: 'Sakura', P: { tint: .3, glow: .5, fb: .55, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, autoN: 12, punch: .4 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', cmode: 0, mirror: 0 } } },
-    'Shonen hype':     { d: 'Speed lines, bold colors, hard cuts', s: { app: 'muvis', scene: 20, palName: 'Shonen', P: { tint: .2, glow: .45, fb: .5, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, autoN: 8, punch: .6, mediaLayer: 0 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', xType: -1 } } },
+    'Shonen hype':     { d: 'Speed lines, bold colors, hard cuts', s: { app: 'muvis', scene: 23, palName: 'Shonen', P: { tint: .2, glow: .4, fb: .5, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, autoN: 8, punch: .6, mediaLayer: 0 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', xType: -1 } } },
     'B&W strobe rave': { d: 'Black and white, strobes on the beat', s: { app: 'muvis', scene: 3, palName: 'Moonlight', P: { monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', pool: 'fractal', mirror: 0 } } },
     'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
   };
   function applyVibe(name) {
     const v = VIBES[name].s;
-    applyState(Object.assign({ instant: false }, v, { V: Object.assign({ mono: false, strobe: 'off' }, v.V) }));
+    applyState(Object.assign({ instant: false }, v, { V: Object.assign({ mono: false, strobe: 'off' }, v.V), P: Object.assign({ crisp: .4, limit: .7 }, v.P) }));
     toast('Vibe: ' + name);
     saveSoon();
   }
@@ -1264,7 +1268,7 @@
       uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: S.mRot,
       uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: V.cmode, uEdge: P.mEdge.v,
       uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: P.mFlash.v,
-      uFb: P.fb.v, uFbZoom: P.fbZoom.v + A.sub * .008 * P.pulse.v, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
+      uCrisp: P.crisp.v, uFb: P.fb.v, uFbZoom: P.fbZoom.v + A.sub * .008 * P.pulse.v, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
       uWarp: P.warp.v, uMediaMix: P.mediaMix.v, uMediaLayer: P.mediaLayer.v, uMediaDisp: P.mediaDisp.v,
       uBlend: V.blend, uPulse: P.pulse.v, uKal: Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
@@ -1277,7 +1281,7 @@
     }, {
       uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: V.mirror, uInvert: V.invert ? 1 : 0,
       uBeat: A.beat, uFlash: P.flash.v, uPoster: Math.round(P.poster.v), uHigh: A.high,
-      uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
+      uLimit: P.limit.v, uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
       uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: A.beat * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
       uVib: P.vib.v, uPunch: P.punch.v, uGlow: P.glow.v * (1 + A.upMid * .6), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
     }, M.A.i, M.B.i);

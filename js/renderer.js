@@ -142,8 +142,10 @@ MV.Renderer = (canvas, onError) => {
       gl.deleteFramebuffer(f); gl.deleteTexture(t); useHalf = false;
       return target(w, h);
     }
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.generateMipmap(gl.TEXTURE_2D);
     return { t, f };
   }
 
@@ -194,6 +196,8 @@ MV.Renderer = (canvas, onError) => {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(postP);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, out.t);
+    gl.generateMipmap(gl.TEXTURE_2D);   // smallest mip = average brightness of the frame
+    postP.set('uMaxLod', Math.floor(Math.log2(Math.max(tw, th))));
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, ovTex);
     postP.set('R', canvas.width, canvas.height);
