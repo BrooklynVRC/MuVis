@@ -207,7 +207,6 @@ body.hideui.idle, body.clean, body.clean * { cursor: none; }
 .card.intro { width: min(500px, 100%); padding: 30px; background: var(--panel); -webkit- border-radius: 20px; }
 .lede { font-size: 16px; line-height: 1.5; margin: 0 0 20px; color: var(--ink); }
 .introgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.introgrid .hot { grid-column: 1 / -1; }
 .introgrid .btn { padding: 14px 10px; font-size: 13.5px; }
 
 #drop { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(0, 0, 0, .55); pointer-events: none; }
@@ -471,9 +470,6 @@ h3 .reset:hover { color: var(--acc); }
           <button class="btn grow" id="bBackLib">Back to library</button>
           <button class="btn ghost" id="bMediaOff">Off</button>
         </div>
-        <div data-sel="smart"></div>
-        <div data-sel="lyrics"></div>
-        <p class="hint" id="smartStatus">Share Spotify (or any music app) and MuVis finds the album cover and lyrics: the visuals use the cover, the colors follow it, and the lyrics float over the show.</p>
       </div>
       <div class="card">
         <h3>Placement</h3>
@@ -649,10 +645,8 @@ h3 .reset:hover { color: var(--acc); }
       <button class="btn" data-go="song">Play a song file</button>
       <button class="btn" data-go="tab">Share a tab with audio</button>
       <button class="btn" data-go="media">Add photos / videos</button>
-      <button class="btn" data-go="spotify" title="Share your Spotify window: the album cover drives the visuals and the lyrics float on top">Share Spotify</button>
     </div>
     <button class="btn ghost wide" data-go="demo">Just watch the demo</button>
-    <p class="hint" style="margin:10px 2px 0">Sharing Spotify or another music app? MuVis finds the album cover and lyrics on its own.</p>
   </div>
 </div>
 
@@ -663,7 +657,6 @@ h3 .reset:hover { color: var(--acc); }
 <script src="js/shaders.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/media.js"></script>
-<script src="js/screenai.js"></script>
 <script src="js/renderer.js"></script>
 <script src="js/app.js"></script>
 </body>

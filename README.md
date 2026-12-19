@@ -114,20 +114,10 @@ The audio is split into six bands, and each one drives something different:
 - **Other slideshow modes:** every few seconds, every few beats, when a clip ends, or only when you click.
 - **17 photo transitions:** bitshift, morph, glitch slice, pixel sort and chroma warp, plus crossfade, dissolve, wipe, zoom through, glitch blocks, luma burn, push, iris, pixel morph, flash, liquid and hard cut. Pick one, or "Mix it up".
 - **Videos:** start at a random point, play at 0.25–2× speed, **jump around** or **stutter** on beats, and let their soundtrack drive the visuals.
-- **Live sources:** any camera (selectable), or a screen, window or tab capture. Tab capture can bring its audio along.
+- **Live sources:** any camera (selectable), or a screen, window or tab capture. Tab capture can bring its audio along; sharing a screen just for its picture keeps the music input you picked.
 - **Placement:** cover, contain, stretch or tile, plus zoom, spin, Ken Burns drift and bass zoom.
 - **Photo look:** natural, palette colors, two-tone, black & white, poster, heat map, negative, rainbow cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat. **Tint photos** sets how much the palette colors your media (0 keeps it natural).
 - **Mixing:** media appears *inside the fractals* (orbit traps, tunnel walls, mirrors), as an *on-top layer* (screen, multiply, difference, add, replace, or visuals over media, with an optional luma key), and can *melt into the trails*.
-
-## Spotify and other music apps
-
-Share your Spotify window (or any music app that shows album art or lyrics) with **Media → Screen / window**, or **Share Spotify** on the start screen. MuVis looks at the shared picture a couple of times a second and finds:
-
-- **The album cover:** the visuals use just the cover instead of the whole window, the colors come from it, and the **Album art** vibe puts it front and center. *Vinyl* turns it into a sleeve with a record spinning out of it, *Cover Float* floats it with a tilt, glow and reflection, and the other album-art scenes mirror, tunnel and honeycomb it.
-- **Lyrics** (Spotify's lyrics view): the line being sung is lifted out of the screen and floats over the show with a soft backing so it stays readable. **Styled** adds a glow in the palette colors, a color split on the beat and a little wobble on the bass. *Clean* just shows the words. Position: bottom, middle or top.
-- **New songs:** when the cover changes, MuVis moves to a new scene with new colors.
-
-**Album cover & lyrics** (Media tab): *Auto* also switches to the Album art vibe the first time it finds a cover. *Find only* uses the cover and lyrics without changing your settings. Your chosen music input keeps playing; sharing a screen for its picture doesn't take over the audio. Nothing reads the app itself, only the pixels you share, so it works with other players too.
 
 ## Scenes
 
@@ -137,7 +127,7 @@ Share your Spotify window (or any music app that shows album art or lyrics) with
 
 **Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels (rotates between three panel layouts, including a screentone panel). Try the **Anime**, **Anime OP** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
 
-**Album art:** Vinyl (the cover as a sleeve with a record spinning out) · Cover Float (floating cover with glow, reflection and spectrum bars). Many media scenes are tagged for album art too.
+**Picture showcases:** Vinyl (your photo as a record sleeve with a record spinning out) · Cover Float (your photo floating with a tilt, glow, reflection and spectrum bars).
 
 **Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (with X lens flares on the beat) · Light Ring (stadium lights around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (panes colored by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula) · Aurora Curtains (northern lights over a starry sky) · Synthwave Sun (striped retro sun over a scrolling neon grid)
 
@@ -193,7 +183,6 @@ The Visuals tab starts with **one-click vibes**. Each one is a full identity, no
 | Anime OP | light streaks, lenses, manga panels | J-pop, anime openings |
 | Anime | cel shading, sakura petals, sparkles | lighter pop |
 | Shonen hype | speed lines, bold colors, shattering cuts | fast rock, metal, drum & bass |
-| Album art | built around the cover you share | anything playing in Spotify |
 
 Plus Photo slideshow, B&W strobe rave and Scene tour.
 
@@ -315,7 +304,6 @@ js/palette.js     palettes: named, harmony-based random, pulled from images (k-m
 js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
 js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), beat + BPM detection
 js/media.js       library, folders, slideshow, transitions, thumbnails, camera, screen capture
-js/screenai.js    finds the album cover and lyrics in a shared screen
 js/renderer.js    WebGL2 setup, ping-pong feedback buffers, uniforms
 js/app.js         parameters, randomness, UI, presets, OBS link, pop-out, render loop
 ```

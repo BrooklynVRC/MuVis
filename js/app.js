@@ -114,10 +114,7 @@
     auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
     order:       { type: 'seg', label: 'Next scene', h: 'Every scene plays each one in turn, then starts over. Shuffled plays every scene once in a random order before any repeats. Autopilot sets the pace.', opts: [['random', 'Random'], ['tour', 'Every scene'], ['shuffle', 'Shuffled']], v: 'random', on: v => { S.deck = null; if (v !== 'random' && V.auto === 'off') setSel('auto', 'timer'); } },
     match:       { type: 'tog', label: 'Match the music', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; const b = q('#vibes [data-vibe="__match"]'); b && b.classList.toggle('on', v); if (!v) q('#matchInfo').textContent = ''; } },
-    smart:       { type: 'seg', label: 'Album cover & lyrics', h: 'When you share Spotify or another music app. Auto finds the cover and lyrics and sets up the visuals for them. Find only uses them without changing your settings.', opts: [['auto', 'Auto'], ['find', 'Find only'], ['off', 'Off']], v: 'auto' },
-    lyrics:      { type: 'seg', label: 'Lyrics on screen', h: 'Shows the line being sung, pulled from the shared screen. Styled adds glow, color split and a little wobble on the bass.', opts: [['fx', 'Styled'], ['clean', 'Clean'], ['off', 'Off']], v: 'fx' },
-    lyrPos:      { type: 'seg', label: 'Lyrics position', opts: [['low', 'Bottom'], ['mid', 'Middle'], ['high', 'Top']], v: 'low', adv: 1 },
-    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['cover', 'Album art'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [15, 'Shockwave'], [16, 'Kaleido fold'], [17, 'Burn'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
     randPal:     { type: 'tog', label: 'Also change the palette', v: true },
@@ -196,12 +193,11 @@
       if (PAL.imgOk && !MV.Media.hasAny) { PAL.imgOk = false; setPalTarget(MV.Palette.named(PAL.name)); palUI(); }
       return;
     }
-    const cov = SA.slot === sl && MV.ScreenAI.st.cover ? MV.ScreenAI.coverCanvas(sl.el) : null;
-    const id = cov ? 'cover' + MV.ScreenAI.st.coverId : sl.i + ':' + sl.shownAt;
-    const due = cov ? PAL.imgId !== id || now - PAL.imgAt > 8000 : sl.isVideo ? now - PAL.imgAt > 2500 : PAL.imgId !== id;
+    const id = sl.i + ':' + sl.shownAt;
+    const due = sl.isVideo ? now - PAL.imgAt > 2500 : PAL.imgId !== id;
     if (!due) return;
     PAL.imgId = id; PAL.imgAt = now;
-    const stops = MV.Palette.fromImage(cov || sl.el);
+    const stops = MV.Palette.fromImage(sl.el);
     if (stops) { setPalTarget(stops); PAL.imgOk = true; palUI(); }
   }
 
@@ -352,7 +348,7 @@
       case 'fractal': return fr;
       case 'media': return me;
       case 'anime': return all.filter(i => MV.SCENES[i].anime);
-      case 'op': case 'lights': case 'space': case 'cover': return all.filter(i => (MV.SCENES[i].tags || []).includes(V.pool));
+      case 'op': case 'lights': case 'space': return all.filter(i => (MV.SCENES[i].tags || []).includes(V.pool));
       case 'vibe': {
         const vb = vibeDef();
         if (!vb || !vb.scenes) return MV.Media.hasAny ? all : fr;
@@ -585,8 +581,6 @@
       s: { P: { smooth: .6, sxTime: 1.6, tint: .3, glow: .5, fb: .55, crisp: .5, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, punch: .4, kal: 1, autoN: 12 }, V: { chaosMode: 'gentle', auto: 'beats', cmode: 0, mirror: 0 } } },
     'Shonen hype': { d: 'Speed lines, bold colors, shattering cuts', scenes: [20, 23, 19, 17, 3, 27], pals: ['Shonen', 'Fire', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: .92, bpm: 170, b: .55 },
       s: { P: { smooth: .25, sxTime: .5, tint: .2, glow: .4, fb: .5, crisp: .65, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, punch: .65, mediaLayer: 0, kal: 1, autoN: 8 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
-    'Album art': { d: 'Built around the album cover you share', scenes: null, pals: null, sx: [10, 13, 15, 2, 16], mx: ['Morph', 'Chroma warp'], beats: 16, match: false,
-      s: { scene: 42, P: { smooth: .6, sxTime: 1.8, fb: .6, crisp: .55, glow: .3, chroma: .3, flash: .1, kb: .3, chaos: .25, mediaLayer: 0, punch: .4, limit: .65, mZoom: 1, kal: 1, autoN: 16, tint: 0, mSat: 1.05, mFlash: .08 }, V: { chaosMode: 'gentle', auto: 'beats', pool: 'cover', advance: 'auto', palMode: 'image', fit: 0, mirror: 0, order: 'shuffle', cmode: 0 } } },
     'Photo slideshow': { d: 'Your photos up front, colors match them', scenes: null, pals: null, match: false,
       s: { scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
     'B&W strobe rave': { d: 'Black and white, strobes on the beat', scenes: [3, 0, 2, 30, 40, 12], pals: ['Moonlight'], sx: [9, 11, 7], mx: ['Hard cut', 'Glitch slice'], beats: 8, match: false,
@@ -1133,51 +1127,6 @@
     }
   }
 
-  // ================= SCREEN SMARTS: album cover + lyrics from a shared music app =================
-  const SA = { hide: 0, slot: null, crop: [0, 0, 1, 1], lyr: [0, 0, 1, 1], dst: [.1, .07, .8, .3], lyrA: 0, setUp: false, status: '' };
-  const FULL = [0, 0, 1, 1];
-  const easeArr = (a, b, k) => { for (let i = 0; i < a.length; i++) a[i] += (b[i] - a[i]) * k; };
-  function screenEvent(kind, st) {
-    PAL.imgId = null;   // colors follow the new cover
-    if (kind === 'found') {
-      if (V.smart === 'auto' && !SA.setUp) { SA.setUp = true; applyVibe('Album art', true); toast(st.cover ? 'Album cover spotted: the show is built around it now' : 'Lyrics spotted: they float over the show now', 4500); }
-      else toast(st.cover ? 'Album cover spotted' : 'Lyrics spotted');
-    }
-    if (kind === 'track') {
-      toast('New song');
-      if (V.match) { MT.since = 40; MT.listen = 0; }
-      if (V.smart === 'auto') { S.beatCount = 0; S.autoTimer = 0; randomize(true); }
-    }
-  }
-  function screenSmarts(now, dt) {
-    const s = MV.Media.current;
-    const on = s && s.screen && s.el && s.isVideo && V.smart !== 'off';
-    if (!on) {
-      if (SA.slot) { MV.ScreenAI.reset(); SA.slot = null; SA.setUp = false; }
-    } else {
-      if (SA.slot !== s) { MV.ScreenAI.reset(); SA.slot = s; SA.setUp = false; }
-      MV.ScreenAI.update(now, s.el, screenEvent);
-    }
-    const st = MV.ScreenAI.st, k = 1 - Math.exp(-dt * 3.5);
-    const c = on && st.cover;
-    easeArr(SA.crop, c ? [c.x, 1 - c.y - c.h, c.w, c.h] : FULL, k);
-    const l = on && V.lyrics !== 'off' && st.lyrics;
-    if (l) {
-      easeArr(SA.lyr, [l.x, 1 - l.y - l.h, l.w, l.h], SA.lyrA < .05 ? 1 : k);
-      // fit the lyrics box on screen, keeping its shape
-      const ar = canvas.width / canvas.height, pa = (l.w * s.el.videoWidth) / (l.h * s.el.videoHeight);
-      let h = .34, w = h * pa / ar;
-      if (w > .86) { w = .86; h = w * ar / pa; }
-      const y = V.lyrPos === 'high' ? .93 - h : V.lyrPos === 'mid' ? (1 - h) / 2 : .07;
-      easeArr(SA.dst, [(1 - w) / 2, y, w, h], SA.lyrA < .05 ? 1 : k);
-    }
-    SA.lyrA += ((l ? 1 : 0) - SA.lyrA) * Math.min(1, dt * 2.5);
-    // lyrics but no cover: the screen is mostly words, so the visuals take its colors but not the picture
-    SA.hide += ((on && st.lyrics && !st.cover ? 1 : 0) - SA.hide) * Math.min(1, dt * 2);
-    const msg = !on ? '' : st.cover && st.lyrics ? 'Found the album cover and lyrics.' : st.cover ? 'Found the album cover.' : st.lyrics ? 'Found lyrics.' : 'Looking for an album cover or lyrics...';
-    if (msg !== SA.status) { SA.status = msg; const el = q('#smartStatus'); if (el && msg) el.textContent = msg; }
-  }
-
   // ================= VIEW MODES =================
   function toggleUI() {
     if (popped) return;
@@ -1439,7 +1388,6 @@
     else if (go === 'song') goSong();
     else if (go === 'tab') goScreen(true);
     else if (go === 'media') { openTab('media'); q('#fMedia').click(); }
-    else if (go === 'spotify') { openTab('media'); goScreen(false); }
   }));
 
   // ================= AUTO QUALITY =================
@@ -1512,7 +1460,6 @@
     const kbDur = V.advance === 'timer' ? P.slideSecs.v : V.advance === 'auto' ? 8 : 12;
     const kbA = Mm.kenBurns(M.A, now, kbDur, P.kb.v), kbB = Mm.kenBurns(M.B, now, kbDur, P.kb.v);
 
-    screenSmarts(now, dt);
     musicProfile(dt);
     matchMusic(now, dt);
     autoQuality(dt);
@@ -1530,15 +1477,14 @@
     R.draw(S.scene, MV.Audio.spec, {
       T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
-      uHasMedia: (M.hasA || M.hasB) && SA.hide < .5 ? 1 : 0, uHasB: M.hasB ? 1 : 0,
-      uAspA: M.A.aspect * (M.A.screen ? SA.crop[2] / SA.crop[3] : 1), uAspB: M.B.aspect * (M.B.screen ? SA.crop[2] / SA.crop[3] : 1),
-      uCropA: M.A.screen ? SA.crop : FULL, uCropB: M.B.screen ? SA.crop : FULL, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
+      uHasMedia: M.hasA || M.hasB ? 1 : 0, uHasB: M.hasB ? 1 : 0,
+      uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
       uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
       uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: S.mRot,
       uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: V.cmode, uEdge: P.mEdge.v,
       uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
       uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: P.fb.v, uFbZoom: P.fbZoom.v + subV * .008 * pulseV, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
-      uWarp: P.warp.v, uMediaMix: P.mediaMix.v * (1 - SA.hide), uMediaLayer: P.mediaLayer.v * (1 - SA.hide), uMediaDisp: P.mediaDisp.v,
+      uWarp: P.warp.v, uMediaMix: P.mediaMix.v, uMediaLayer: P.mediaLayer.v, uMediaDisp: P.mediaDisp.v,
       uBlend: V.blend, uPulse: pulseV, uKal: Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
       uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: Math.sin(S.T * .07) * .6 + S.rotAcc,
@@ -1552,7 +1498,6 @@
       uBeat: beatV, uFlash: (soft ? Math.min(P.flash.v, .35) : P.flash.v) * (.45 + .8 * eF), uGuard: soft ? 1 : 0, emaK: Math.min(1, dt * 1.4), uPoster: Math.round(P.poster.v), uHigh: A.high,
       uLimit: P.limit.v, uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
       uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: beatV * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
-      uLyrOn: SA.lyrA * (M.A.screen ? 1 : 0), uLyrFx: V.lyrics === 'fx' ? 1 : 0, uLyrBass: A.bass, uLyrSrc: SA.lyr, uLyrDst: SA.dst, uLyrBg: MV.ScreenAI.st.bg, lyrSlot: M.A.i,
       uVib: P.vib.v, uPunch: P.punch.v, uGlow: P.glow.v * (1 + A.upMid * .6) * (.85 + .3 * eF), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
     }, M.A.i, M.B.i);
 
