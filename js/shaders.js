@@ -26,6 +26,14 @@ MV.SCENES = [
   { name: 'Fractal Mirror', m: true },
   { name: 'Shattered Glass', m: true },
   { name: 'Pixel Rain', m: true },
+  { name: 'Anime Cel', m: true, anime: true },
+  { name: 'Speed Lines', m: true, anime: true },
+  { name: 'Sakura Drift', m: true, anime: true },
+  { name: 'Sparkle Burst', m: true, anime: true },
+  { name: 'Manga Panels', m: true, anime: true },
+  { name: 'Picture Tunnel', m: true },
+  { name: 'LED Wall', m: true },
+  { name: 'Prism Split', m: true },
 ];
 
 MV.VERT = `#version 300 es
@@ -500,6 +508,136 @@ vec3 sRain(vec2 p){
 }
 #endif
 
+#if SCENE == 19
+// anime cel shading: flat tone bands, ink outlines, screentone dots in the shadows
+vec3 sCel(vec2 p){
+  vec2 suv = p/vec2(R.x/R.y, 1.)*.5 + .5;
+  vec3 m = mediaT(suv);
+  float l = lum(m);
+  float lq = floor(l*4. + .5)/4.;
+  vec3 cel = clamp(m/max(l, .05)*max(lq, .08), 0., 1.);
+  cel = mix(cel, cel*pal(lq*.5 + uColorT)*1.3, uTint);
+  float e = .0022;
+  float lx = lum(mediaT(suv + vec2(e, 0.))), ly = lum(mediaT(suv + vec2(0., e)));
+  float ink = smoothstep(.05, .14, length(vec2(lx - l, ly - l))*4.);
+  vec2 g = rot(.785)*p*95.;
+  float tone = step(length(fract(g) - .5), .34*(1. - smoothstep(.12, .45, l)));
+  cel *= 1. - tone*.35;
+  cel *= 1. - ink*.92;
+  return cel*(1. + uBeat*.12);
+}
+#endif
+#if SCENE == 20
+// manga speed lines that burst on the bass
+vec3 sSpeed(vec2 p){
+  float z = 1. + uSub*.25 + uBeat*.08;
+  vec3 m = mediaP(p/z);
+  float a = atan(p.y, p.x), r = length(p);
+  float k = a/TAU*180.;
+  float n = hash(vec2(floor(k), floor(T*14.)));
+  float line = step(.6 - uLevel*.25 - uBeat*.15, n)*smoothstep(.3 + uBass*.12, 1.3, r);
+  line *= smoothstep(.5, .3, abs(fract(k) - .5));
+  vec3 c = mix(m, vec3(1.), line*.9);
+  c += pal(uColorT)*exp(-r*4.)*uBeat*.5;
+  return c;
+}
+#endif
+#if SCENE == 21
+// falling cherry blossom petals over your media
+vec3 sSakura(vec2 p){
+  vec3 c = mediaP(p)*.85 + .04;
+  c = mix(c, c*pal(.1 + uColorT)*1.3, uTint*.6);
+  for(int L=0; L<3; L++){
+    float fl = float(L), sc = 4. + fl*3.;
+    vec2 q = p*sc + vec2(T*(.25 + fl*.08) + sin(T*.5 + fl)*.3, T*(.5 + fl*.15)*(1. + uLevel*.4));
+    vec2 id = floor(q), f = fract(q) - .5;
+    float h = hash(id + fl*7.);
+    if(h > .42) continue;
+    vec2 off = (vec2(hash(id + 3.), hash(id + 5.)) - .5)*.45;
+    vec2 d = rot(T*(1. + h*2.) + h*6.)*(f - off);
+    d.x *= 1.7;
+    float petal = smoothstep(.13, .09, length(d + vec2(0., abs(d.x)*.55)));
+    vec3 pc = mix(vec3(1., .74, .84), pal(h + uColorT), .3);
+    c = mix(c, pc*(1. + uBeat*.25), petal*(.95 - fl*.2));
+  }
+  return c;
+}
+#endif
+#if SCENE == 22
+// magical-girl sparkles that twinkle with the highs
+vec3 sSparkle(vec2 p){
+  vec3 c = mediaP(p)*.8;
+  float ar = R.x/R.y;
+  for(int i=0; i<14; i++){
+    float fi = float(i), ph = hash(vec2(fi, 1.));
+    float cyc = floor(T*.7 + ph), life = fract(T*.7 + ph);
+    vec2 pos = (vec2(hash(vec2(fi, cyc)), hash(vec2(cyc, fi + 3.)))*2. - 1.)*vec2(ar*.9, .9);
+    float tw = sin(life*PI)*(.6 + uHigh*1.2 + uBeat*.5);
+    vec2 d = rot(.3*fi)*(p - pos);
+    float s = .0009/(abs(d.x*d.y) + .0009)*exp(-length(d)*9.) + .006/(dot(d, d)*80. + .02);
+    c += pal(fi*.13 + uColorT)*s*tw;
+  }
+  return c;
+}
+#endif
+#if SCENE == 23
+// manga panels: three framed views of your media
+vec3 sPanels(vec2 p){
+  float g1 = p.x - .25*p.y + .2 - .1*sin(T*.2);
+  float g2 = p.y + .15*p.x - .1;
+  vec3 c;
+  float gut;
+  if(g1 < 0.){ c = mediaP(p*.7 + vec2(.1, 0.)); gut = abs(g1); }
+  else if(g2 > 0.){ c = vec3(lum(mediaP(p*1.6 - vec2(.3, .4)))); gut = min(abs(g1), abs(g2)); }
+  else { c = mediaP(rot(.1)*p*1.2 + vec2(-.2, .3)); c = mix(c, c*pal(.3 + uColorT)*1.5, .4); gut = min(abs(g1), abs(g2)); }
+  float bw = .018 + uBeat*.01;
+  float gutter = smoothstep(bw, bw - .004, gut);
+  float ink = smoothstep(bw + .012, bw + .006, gut) - gutter;
+  c = mix(c, vec3(.97), gutter);
+  return mix(c, vec3(0.), ink);
+}
+#endif
+#if SCENE == 24
+// endless picture-in-picture zoom
+vec3 sPicTunnel(vec2 p){
+  float ar = R.x/R.y;
+  float t = fract(T*.12 + uSub*.01);
+  vec2 q = p/pow(1.6, t);
+  vec3 c = vec3(0.);
+  for(int i=0; i<8; i++){
+    vec2 a = abs(q)/vec2(ar, 1.);
+    float m = max(a.x, a.y);
+    if(m > .6 || i == 7){
+      c = mediaP(rot((float(i) - t)*.12)*q)*(1. - .06*float(i));
+      if(m < .63) c = pal(float(i)*.2 + uColorT)*(1. + uBeat);
+      break;
+    }
+    q *= 1.6;
+  }
+  return c;
+}
+#endif
+#if SCENE == 25
+// your media as an LED wall
+vec3 sLED(vec2 p){
+  vec2 g = p*34.;
+  vec2 id = floor(g), f = fract(g) - .5;
+  vec3 m = mediaP((id + .5)/34.);
+  float r = length(f);
+  vec3 c = m*smoothstep(.42, .3, r)*1.45 + m*smoothstep(.75, 0., r)*.2;
+  return c*(.85 + .3*sin(id.y*.3 - T*6.)*uBeat);
+}
+#endif
+#if SCENE == 26
+// colors split through a prism
+vec3 sPrism(vec2 p){
+  vec2 q = kal(p, max(uKal, 3.));
+  vec2 dir = vec2(cos(T*.3), sin(T*.3))*(.04 + uBass*.06);
+  vec3 c = vec3(mediaP(q + dir).r, mediaP(q).g, mediaP(q - dir).b);
+  return c*1.1 + pal(length(q) + uColorT)*.08*uHigh;
+}
+#endif
+
 void main(){
   float ar = R.x/R.y;
   vec2 p0 = (v_uv*2. - 1.)*vec2(ar, 1.);
@@ -547,6 +685,22 @@ void main(){
   c = sShards(p);
 #elif SCENE == 18
   c = sRain(p);
+#elif SCENE == 19
+  c = sCel(p);
+#elif SCENE == 20
+  c = sSpeed(p);
+#elif SCENE == 21
+  c = sSakura(p);
+#elif SCENE == 22
+  c = sSparkle(p);
+#elif SCENE == 23
+  c = sPanels(p);
+#elif SCENE == 24
+  c = sPicTunnel(p);
+#elif SCENE == 25
+  c = sLED(p);
+#elif SCENE == 26
+  c = sPrism(p);
 #endif
 
   // tonemap on the brightest channel so colors keep their hue and saturation

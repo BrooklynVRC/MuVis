@@ -108,7 +108,7 @@
     channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
-    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     randPal:     { type: 'tog', label: 'Also change the palette', v: true },
     randLook:    { type: 'tog', label: 'Also change the photo look', v: true, adv: 1 },
     randMedia:   { type: 'tog', label: 'Also jump to a random photo', v: false },
@@ -208,6 +208,12 @@
     if (k === 'slideSecs') return (+p.v).toFixed(1) + ' s';
     if (k === 'vRate') return (+p.v).toFixed(2) + '×';
     if (p.band !== undefined) return (+p.v).toFixed(2) + '×';
+    if (k === 'hue') return Math.round(p.v * 57.2958) + '°';
+    if (k === 'fbZoom') { const z = (p.v - 1) * 100; return (z > .05 ? 'out ' : z < -.05 ? 'in ' : '') + Math.abs(z).toFixed(1) + '%'; }
+    if (k === 'fbRot' || k === 'mSpin') { const r = p.v * 57.2958 * (k === 'mSpin' ? 1 : 60); return (r > .05 ? '↻ ' : r < -.05 ? '↺ ' : '') + Math.abs(r).toFixed(0) + '°/s'; }
+    if (k === 'ovEvery' || k === 'strobeHz') return Math.round(p.v) + (k === 'ovEvery' ? ' s' : ' /s');
+    if (k === 'mBright') return (p.v > 0 ? '+' : '') + Math.round(p.v * 100) + '%';
+    if (p.min === 0 && p.max <= 1) return Math.round(p.v / (p.max === 1 ? 1 : p.max) * 100) + '%';
     if (p.step >= 1) return String(Math.round(p.v));
     return (+p.v).toFixed(Math.abs(p.max - p.min) < .2 ? 3 : 2);
   }
@@ -292,8 +298,8 @@
 
   // ---------- scenes ----------
   function buildScenes() {
-    const f = q('#scF'), m = q('#scM');
-    f.innerHTML = ''; m.innerHTML = '';
+    const f = q('#scF'), m = q('#scM'), an = q('#scA');
+    f.innerHTML = ''; m.innerHTML = ''; an.innerHTML = '';
     MV.SCENES.forEach((sc, i) => {
       const b = document.createElement('button');
       b.className = 'scene'; b.dataset.i = i;
@@ -306,7 +312,7 @@
         }
         setScene(i);
       });
-      (sc.m ? m : f).appendChild(b);
+      (sc.anime ? an : sc.m ? m : f).appendChild(b);
     });
   }
   buildScenes();
@@ -328,6 +334,7 @@
       case 'all': return all;
       case 'fractal': return fr;
       case 'media': return me;
+      case 'anime': return all.filter(i => MV.SCENES[i].anime);
       case 'fav': return fav.size ? [...fav] : all;
       default: return MV.Media.hasAny ? all : fr;
     }
@@ -481,6 +488,8 @@
     'Retro VHS':       { d: 'Tape wobble, grain and warm colors', s: { app: 'muvis', scene: 15, palName: 'Sunset', P: { grain: .5, chroma: 1.3, vign: .7, punch: .5, fb: .45, glow: .25, mediaLayer: 0, mSat: .9 }, V: { auto: 'off', pool: 'media', advance: 'auto', cmode: 0 } } },
     'Photo slideshow': { d: 'Your photos up front, colors match them', s: { app: 'muvis', scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
     'Deep space':      { d: 'Endless fractal zooms in aurora colors', s: { app: 'muvis', scene: 1, palName: 'Aurora', P: { fb: .9, fbZoom: 1.02, glow: .5, chroma: .4, speed: 1, mediaLayer: 0, autoN: 18 }, V: { auto: 'timer', pool: 'fractal', mirror: 0 } } },
+    'Anime':           { d: 'Cel shading, sakura petals, sparkles', s: { app: 'muvis', scene: 19, palName: 'Sakura', P: { tint: .3, glow: .5, fb: .55, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, autoN: 12, punch: .4 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', cmode: 0, mirror: 0 } } },
+    'Shonen hype':     { d: 'Speed lines, bold colors, hard cuts', s: { app: 'muvis', scene: 20, palName: 'Shonen', P: { tint: .2, glow: .45, fb: .5, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, autoN: 8, punch: .6, mediaLayer: 0 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', xType: -1 } } },
     'B&W strobe rave': { d: 'Black and white, strobes on the beat', s: { app: 'muvis', scene: 3, palName: 'Moonlight', P: { monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', pool: 'fractal', mirror: 0 } } },
     'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
   };
@@ -667,6 +676,80 @@
     OV.alpha = OV.vis * P.ovAlpha.v;
   }
 
+  // ================= DESKTOP APP =================
+  const DESK = window.muvisDesktop || null;
+  function showSourcePicker(req, reply) {
+    const doc = panel.ownerDocument;
+    const wrap = doc.createElement('div');
+    wrap.className = 'picker';
+    const audioOpt = req.audio && req.platform === 'win32'
+      ? '<label class="tog"><span>Include system audio (everything you hear)</span><input type="checkbox" id="pkAudio" checked><span class="sw"></span></label>' : '';
+    wrap.innerHTML = `<div class="card pick"><h3>Pick a screen or window</h3>${audioOpt}
+      <div class="pkgrid">${req.list.map(s => `<button class="pk" data-id="${esc(s.id)}">${s.thumb ? `<img src="${s.thumb}" alt="">` : '<i></i>'}<span>${esc(s.name)}</span></button>`).join('')}</div>
+      <div class="row"><button class="btn ghost grow" data-cancel>Cancel</button></div></div>`;
+    doc.body.appendChild(wrap);
+    const done = choice => { wrap.remove(); reply(choice); };
+    wrap.addEventListener('click', e => {
+      const b = e.target.closest('.pk');
+      if (b) done({ id: b.dataset.id, audio: !!(wrap.querySelector('#pkAudio') || {}).checked });
+      else if (e.target.closest('[data-cancel]') || e.target === wrap) done(null);
+    });
+  }
+  if (DESK) {
+    document.body.classList.add('desktop');
+    DESK.onPickSource(showSourcePicker);
+    if (DESK.platform === 'win32') {
+      q('#bTabAudio').textContent = 'System audio';
+      q('#bTabAudio').title = 'Everything your computer plays (no virtual cable needed)';
+      const it = $('#intro [data-go="tab"]'); if (it) it.textContent = 'Use system audio';
+    }
+  }
+
+  // ================= FIND A SETTING / RESET BUTTONS =================
+  const sInp = q('#setSearch');
+  function runSearch() {
+    const t = sInp.value.trim().toLowerCase();
+    panel.classList.toggle('searching', !!t);
+    q('#setSearchX').hidden = !t;
+    let shown = 0;
+    qa('.pane .card').forEach(card => {
+      if (!t) { card.classList.remove('nomatch'); card.querySelectorAll('.nomatch').forEach(e => e.classList.remove('nomatch')); return; }
+      const title = (card.querySelector('h3') || { textContent: '' }).textContent.toLowerCase();
+      const titleHit = title.includes(t);
+      let any = titleHit;
+      card.querySelectorAll('.sl, [data-sel]').forEach(it => {
+        const hit = titleHit || it.textContent.toLowerCase().includes(t);
+        it.classList.toggle('nomatch', !hit);
+        any = any || hit;
+      });
+      if (!any) any = card.textContent.toLowerCase().includes(t);
+      card.classList.toggle('nomatch', !any);
+      if (any) shown++;
+    });
+    q('#noResults').hidden = !t || shown > 0;
+  }
+  sInp.addEventListener('input', runSearch);
+  sInp.addEventListener('keydown', e => { if (e.key === 'Escape') { sInp.value = ''; runSearch(); sInp.blur(); } });
+  q('#setSearchX').addEventListener('click', () => { sInp.value = ''; runSearch(); sInp.focus(); });
+  qa('.tabs button').forEach(b => b.addEventListener('click', () => { if (sInp.value) { sInp.value = ''; runSearch(); } }));
+
+  // every card with settings gets a "Reset" link
+  qa('.pane .card').forEach(card => {
+    const h = card.querySelector('h3');
+    if (!h || !card.querySelector('.sl, [data-sel]')) return;
+    const b = document.createElement('button');
+    b.className = 'reset'; b.textContent = 'Reset'; b.title = 'Put this card back to its defaults';
+    b.addEventListener('click', () => {
+      card.querySelectorAll('input[type=range][id^="p-"]').forEach(inp => { const p = P[inp.id.slice(2)]; if (p) p.v = p.t = p.d; });
+      card.querySelectorAll('[data-sel]').forEach(el => { const k = el.dataset.sel; if (SEL[k]) setSel(k, SEL[k].v); });
+      syncSliders(true);
+      toast('Reset: ' + h.firstChild.textContent.trim());
+      saveSoon();
+    });
+    h.appendChild(b);
+  });
+  q('#chipAudio').addEventListener('click', () => { openTab('audio'); document.body.classList.remove('hideui'); });
+
   // ================= AUDIO SOURCES =================
   const aud = q('#aud');
   let devPref = null;   // { id, label } of the chosen input device
@@ -683,33 +766,63 @@
     toast(`${what} failed: ${err && err.message || err}`, 5000);
   }
 
+  let labelsKnown = false, devBusy = false;
+  function devStatus(text, kind) {
+    const el = q('#devStatus');
+    el.textContent = text; el.className = kind || '';
+  }
   async function refreshDevices(ask) {
     try {
       const list = await MV.Audio.listDevices(ask);
       const sel = q('#devSel');
-      const rows = list.filter(d => d.id !== 'default' && d.id !== 'communications');
-      sel.innerHTML = `<option value="default">System default input</option>` + rows.map(d => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
+      const rows = list.filter(d => d.id !== 'default' && d.id !== 'communications' && d.id !== '');
+      labelsKnown = list.some(d => d.named);
+      // before permission, browsers hide device names (and often the devices themselves)
+      q('#bDevAllow').hidden = labelsKnown;
+      sel.innerHTML = `<option value="default">System default input</option>` +
+        (labelsKnown ? rows.map(d => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('') : '<option value="" disabled>Click "Show my audio inputs" to see the rest</option>');
       const want = MV.Audio.deviceId || (devPref && devPref.id);
       if (want && [...sel.options].some(o => o.value === want)) sel.value = want;
       else if (devPref && devPref.label) { const o = [...sel.options].find(o => o.textContent === devPref.label); if (o) sel.value = o.value; }
-      if (ask && !rows.length) toast('No other inputs found. Virtual cables (VB-Cable, VoiceMeeter, BlackHole) show up here once installed.', 6000);
-    } catch (e) { explain(e, 'Listing audio inputs'); }
+      if (!MV.Audio.isDevice && !devBusy) devStatus(labelsKnown ? 'Pick your music input above' : 'Click "Show my audio inputs" and allow access', '');
+      if (ask && labelsKnown && !rows.length) toast('No other inputs found. Virtual cables (VB-Cable, VoiceMeeter, BlackHole) show up here once installed.', 6000);
+    } catch (e) { explain(e, 'Listing audio inputs'); devStatus('Access to audio inputs was blocked. Allow the microphone from the icon in the address bar.', 'err'); }
   }
   async function useSelectedDevice() {
     const sel = q('#devSel');
     const id = sel.value || 'default';
     const label = id === 'default' ? null : sel.selectedOptions[0] && sel.selectedOptions[0].textContent;
+    devBusy = true;
+    devStatus('Connecting…', '');
     try {
       const r = await MV.Audio.useDevice(id === 'default' ? null : id, label);
       devPref = { id: id === 'default' ? 'default' : r.id, label: id === 'default' ? 'default' : r.label };
       aud.pause();
       toast('Listening to ' + r.label);
-      refreshDevices(false);
+      await refreshDevices(false);
       saveSoon();
-    } catch (e) { explain(e, 'That input'); }
+    } catch (e) {
+      explain(e, 'That input');
+      const n = (e && e.name) || '';
+      devStatus(/NotReadable/.test(n) ? 'That input is busy or in exclusive mode in another app.' : /NotAllowed/.test(n) ? 'Access was blocked. Allow the microphone from the icon in the address bar.' : /NotFound|Overconstrained/.test(n) ? 'That input disappeared. Pick it again.' : 'Couldn\'t open that input: ' + (e && e.message || e), 'err');
+    }
+    devBusy = false;
+  }
+  function devTick(A) {
+    if (devBusy) return;
+    const lvl = q('#devLevel');
+    if (!MV.Audio.isDevice) { lvl.style.width = '0'; return; }
+    lvl.style.width = Math.min(100, (A.raw[0] + A.raw[1] + A.raw[2] + A.raw[3] + A.raw[4]) / 5 * 160) + '%';
+    if (MV.Audio.ctxState === 'suspended') devStatus(popped ? 'Audio is paused by the browser. Click once in the output window to start it.' : 'Audio is paused by the browser. Click anywhere to start it.', 'err');
+    else devStatus('Listening to ' + MV.Audio.label, 'ok');
   }
   q('#bDevRefresh').addEventListener('click', () => refreshDevices(true));
+  q('#bDevAllow').addEventListener('click', () => refreshDevices(true));
   q('#bDevUse').addEventListener('click', useSelectedDevice);
+  q('#devSel').addEventListener('change', useSelectedDevice);   // picking a device switches to it right away
+  q('#devSel').addEventListener('pointerdown', () => { if (!labelsKnown) refreshDevices(true); });
+  // browsers keep audio paused until there's a click or key press in this window
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => MV.Audio.resume(), true));
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { refreshDevices(false); listCams(); });
 
   function goSong() { MV.Audio.ensure(); q('#fAudio').click(); }
@@ -721,6 +834,18 @@
   }
   async function goScreen(forAudio) {
     MV.Audio.ensure();
+    if (DESK && forAudio) {
+      // desktop app: grab what the computer is playing, without putting the screen on the visuals
+      toast('Finding your screens and windows…', 2500);
+      try {
+        const st = await md().getDisplayMedia({ video: true, audio: true });
+        st._audioOnly = true;
+        if (MV.Audio.useStreamAudio(st, 'System audio')) { aud.pause(); devStatus('Listening to System audio', 'ok'); toast('Listening to everything your computer plays'); }
+        else { st.getTracks().forEach(t => t.stop()); toast(DESK.platform === 'win32' ? 'No audio came through. Turn on "Include system audio" in the picker.' : 'Capturing system audio needs Windows. On a Mac, route audio with BlackHole and pick it as an input.', 6500); }
+      } catch (e) { explain(e, 'System audio'); }
+      return;
+    }
+    if (DESK) toast('Finding your screens and windows…', 2500);
     try {
       const stream = await MV.Media.screen(md());
       if (MV.Audio.useStreamAudio(stream, 'Shared audio')) { aud.pause(); toast('Using the shared audio and picture'); }
@@ -873,6 +998,7 @@
     q('#qHide').textContent = 'Dock';
     w.addEventListener('keydown', onKey);
     w.addEventListener('keyup', onKeyUp);
+    ['pointerdown', 'keydown'].forEach(ev => w.addEventListener(ev, () => MV.Audio.resume(), true));
     w.addEventListener('pagehide', dock);
     wireDrop(w);
     w.focus();
@@ -1055,6 +1181,7 @@
     else if (k === 'b') toggleBlackout();
     else if (k === 't') tap();
     else if (k === 's' && !e.repeat) ST.hold = true;
+    else if (k === '/') { e.preventDefault(); document.body.classList.remove('hideui'); sInp.focus(); }
     else if (k === 'l') setSel('ovShow', V.ovShow === 'off' ? 'always' : 'off');
   }
   addEventListener('keydown', onKey);
@@ -1160,6 +1287,7 @@
     // ---- UI (skipped when nobody can see the panel) ----
     const panelVisible = popped || !(document.body.classList.contains('hideui') || document.body.classList.contains('clean'));
     if (panelVisible) {
+      devTick(A);
       for (let i = 0; i < 6; i++) { const m = sliderUI['b' + i].meter; if (m) m.style.width = Math.min(100, A.bands[i] * 75) + '%'; }
       beatDot.style.opacity = .15 + A.beat * .85;
       const cw = mini.canvas.width, ch = mini.canvas.height, n = 64, bw = cw / n;
@@ -1214,12 +1342,11 @@
         devPref = { id: r.id, label: r.label };
       } catch (e) { console.warn('MuVis: could not open audio input', want, e); }
     } else if (devPref && !OBS) {
-      // reconnect to the last input automatically if the browser already allows it
-      let granted = false;
-      try { granted = (await navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch (e) {}
-      if (granted) {
-        try { await MV.Audio.useDevice(devPref.id === 'default' ? null : devPref.id, devPref.label === 'default' ? null : devPref.label); } catch (e) { console.warn(e); }
-      }
+      // reconnect to the input you picked last time (the browser asks again if it forgot)
+      devBusy = true; devStatus('Reconnecting to ' + (devPref.label === 'default' ? 'the default input' : devPref.label) + '…', '');
+      try { await MV.Audio.useDevice(devPref.id === 'default' ? null : devPref.id, devPref.label === 'default' ? null : devPref.label); }
+      catch (e) { console.warn(e); devBusy = false; devStatus('Couldn\'t reconnect to ' + devPref.label + '. Pick it again above.', 'err'); }
+      devBusy = false;
     }
     refreshDevices(false);
   })();

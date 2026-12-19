@@ -6,7 +6,30 @@ It's plain HTML and JavaScript with WebGL2: no build step, no install, no server
 
 ---
 
-## Quick start
+## Desktop app (recommended)
+
+MuVis also comes as a **standalone program** for Windows, macOS and Linux. It's the same visualizer, plus:
+
+- **Audio inputs just work.** There are no browser permission prompts, and it reconnects to the input you used last time.
+- **System audio on Windows.** Click **System audio** to visualize everything your PC plays, with no virtual cable needed.
+- **Never pauses.** It keeps rendering at full speed when covered or in the background, so OBS Window Capture never freezes.
+- **Built-in screen/window picker**, and everything works offline (fonts included).
+
+**Download:** grab the latest from the [Releases page](https://github.com/BrooklynVRC/MuVis/releases):
+
+| System | File |
+| --- | --- |
+| Windows | `MuVis-Setup-x.y.z.exe` (installer), `MuVis-Portable-x.y.z.exe` (no install) or `MuVis-x.y.z-windows.zip` (unzip and run `MuVis.exe`) |
+| macOS | `MuVis-x.y.z-mac.dmg` |
+| Linux | `MuVis-x.y.z-linux.AppImage` |
+
+The apps aren't code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**. On a Mac, right-click the app → **Open** the first time.
+
+**How the downloads get built:** publishing a release on GitHub runs `.github/workflows/desktop.yml`, which builds all three apps and attaches them to that release. You can also run it by hand from the **Actions** tab.
+
+**Run from source:** install [Node.js](https://nodejs.org), then in this folder run `npm install` and `npm start`. `npm run dist:win` (or `dist:mac`, `dist:linux`) builds an app into `dist/`.
+
+## Quick start (browser)
 
 1. **Open it.** Either:
    - turn on GitHub Pages (Settings → Pages → Deploy from branch → `main`, root) and open `https://brooklynvrc.github.io/MuVis/`, or
@@ -100,7 +123,9 @@ The audio is split into six bands, and each one drives something different:
 
 **Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace
 
-**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain
+**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Split
+
+**Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels. Try the **Anime** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
 
 Media scenes still run without media, using a generated pattern in its place.
 
@@ -142,6 +167,13 @@ The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, R
 
 The panel opens in **Simple view**, which shows the main settings with a one-line explanation under each. Click **All settings** at the top for everything else.
 
+The tabs are organized by job: **Sound** (what it listens to) · **Visuals** (vibes, scenes, randomness) · **Media** (photos, video, camera, slideshow, photo look) · **Effects** (colors, black & white, strobe, trails, glow) · **Overlay** (your name and logo) · **Output** (OBS, presets, recording).
+
+- **Find a setting:** type in the search box at the top (or press **/**), e.g. "strobe", "logo" or "trails", to see just those controls.
+- **Reset:** every card has a Reset link, and double-clicking a slider resets just that slider.
+- Values are shown in plain units (%, °, seconds).
+- The Sound tab shows whether your input is actually connected, with a live level meter.
+
 ## Randomness
 
 - **Randomize (R):** new scene, palette and settings. Everything glides to its new values instead of jumping.
@@ -176,6 +208,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 | H | hide the panel |
 | O (or Esc, or double-click) | clean output on/off |
 | F | fullscreen |
+| / | find a setting |
 
 ## URL parameters
 
@@ -195,7 +228,8 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 
 ## Troubleshooting
 
-- **No device names, or a device is missing:** click refresh on the Audio tab and allow access.
+- **No device names, or a device is missing:** click **Show my audio inputs** on the Sound tab and allow access. The desktop app doesn't need this.
+- **Picked a device but nothing moves:** check the status line and level meter under the device list. If it says audio is paused, click once anywhere in the visualizer window.
 - **"Device is busy":** another app has it in exclusive mode. Untick *Allow applications to take exclusive control* in that device's Windows sound properties.
 - **Choppy:** lower *Render quality* or *Fractal detail*, or set the frame rate to 30.
 - **Window Capture freezes:** the output window is covered or minimized. See the note in Option A.
@@ -205,6 +239,10 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 
 ```
 index.html        UI markup and styles
+fonts/            bundled fonts (SIL Open Font License), so it works offline
+desktop/          the desktop app (Electron): main.js and preload.js
+build/icon.png    app icon
+package.json      desktop app build settings (electron-builder)
 js/palette.js     palettes: named, harmony-based random, pulled from images (k-means in OKLab)
 js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
 js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), beat + BPM detection
