@@ -1,47 +1,95 @@
-// MuVis — WebGL2 renderer: ping-pong feedback buffers + post pass.
+// MuVis — WebGL2 renderer: one small program per scene (compiled in parallel in the
+// background), ping-pong feedback buffers, and a post pass.
 
 window.MV = window.MV || {};
 
 MV.Renderer = (canvas, onError) => {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false });
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false });
   if (!gl) return null;
 
   let useHalf = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  const par = gl.getExtension('KHR_parallel_shader_compile');
 
   function shader(type, src) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      const e = gl.getShaderInfoLog(s);
-      onError('Shader error: ' + e);
-      throw new Error(e);
-    }
     return s;
   }
-  function program(vs, fs) {
-    const p = gl.createProgram();
-    gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
-    gl.bindAttribLocation(p, 0, 'a');
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const e = gl.getProgramInfoLog(p); onError(e); throw new Error(e); }
+  // adds cached uniform setters to a linked program
+  function wrap(p) {
     const cache = {};
     p.set = (n, ...v) => {
       let l = cache[n];
       if (l === undefined) l = cache[n] = gl.getUniformLocation(p, n);
       if (l === null) return;
-      if (v.length === 1) gl.uniform1f(l, v[0]);
+      if (v[0] instanceof Float32Array) gl.uniform3fv(l, v[0]);
+      else if (v.length === 1) gl.uniform1f(l, v[0]);
       else if (v.length === 2) gl.uniform2f(l, v[0], v[1]);
       else gl.uniform3f(l, v[0], v[1], v[2]);
     };
     p.sampler = (n, unit) => gl.uniform1i(gl.getUniformLocation(p, n), unit);
     return p;
   }
+  function link(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, vs); gl.attachShader(p, fs);
+    gl.bindAttribLocation(p, 0, 'a');
+    gl.linkProgram(p);
+    return p;
+  }
+  function checkLinked(p, fs, what) {
+    if (gl.getProgramParameter(p, gl.LINK_STATUS)) return true;
+    const e = gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(p);
+    console.error(what, e);
+    onError(`Shader error (${what}): ${e}`);
+    return false;
+  }
 
-  const sceneP = program(MV.VERT, MV.SCENE_FRAG);
-  const postP = program(MV.VERT, MV.POST_FRAG);
-  gl.useProgram(sceneP); sceneP.sampler('uPrev', 0); sceneP.sampler('uMedia', 1); sceneP.sampler('uSpec', 2);
+  const vs = shader(gl.VERTEX_SHADER, MV.VERT);
+  const postFs = shader(gl.FRAGMENT_SHADER, MV.POST_FRAG);
+  const postP = link(vs, postFs);
+  if (!checkLinked(postP, postFs, 'post')) throw new Error('post shader');
+  wrap(postP);
   gl.useProgram(postP); postP.sampler('uTex', 0);
+
+  // ----- scene programs -----
+  const progs = [];
+  let lastReady = -1;
+  function start(n) {
+    if (progs[n]) return progs[n];
+    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n));
+    return (progs[n] = { p: link(vs, fs), fs, ready: false, failed: false });
+  }
+  function poll(n) {
+    const e = start(n);
+    if (e.ready || e.failed) return e.ready;
+    if (par && !gl.getProgramParameter(e.p, par.COMPLETION_STATUS_KHR)) return false;
+    if (!checkLinked(e.p, e.fs, MV.SCENES[n] ? MV.SCENES[n].name : 'scene ' + n)) { e.failed = true; return false; }
+    wrap(e.p);
+    gl.useProgram(e.p);
+    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3);
+    e.ready = true;
+    return true;
+  }
+  // With parallel compile, every scene starts compiling right away in the background.
+  // Without it, the current scene compiles first and the rest warm up one at a time.
+  let kicked = false, warmAt = 0;
+  function warmUp(now, current) {
+    if (par) {
+      if (!kicked) { kicked = true; MV.SCENES.forEach((_, i) => start(i)); }
+      for (let i = 0; i < MV.SCENES.length; i++) if (i !== current) poll(i);
+      return;
+    }
+    if (now < warmAt || !isReady(current)) return;
+    for (let i = 0; i < MV.SCENES.length; i++) {
+      if (!progs[i]) { poll(i); warmAt = now + 700; return; }
+    }
+  }
+  function sceneProgram(n) {
+    if (poll(n)) { lastReady = n; return progs[n].p; }
+    return lastReady >= 0 ? progs[lastReady].p : null;
+  }
+  function isReady(n) { return !!(progs[n] && progs[n].ready); }
 
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -61,8 +109,8 @@ MV.Renderer = (canvas, onError) => {
   }
 
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  const mediaTex = tex();
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  const mediaTex = [tex(), tex()];
+  mediaTex.forEach(t => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); });
   const specTex = tex();
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 2, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1024));
 
@@ -84,9 +132,10 @@ MV.Renderer = (canvas, onError) => {
 
   let tg = [], cur = 0, tw = 0, th = 0;
 
-  function resize(scale) {
+  function resize(scale, fixed) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const W = Math.max(2, Math.round(innerWidth * dpr)), H = Math.max(2, Math.round(innerHeight * dpr));
+    let W = Math.max(2, Math.round(innerWidth * dpr)), H = Math.max(2, Math.round(innerHeight * dpr));
+    if (fixed) { W = fixed[0]; H = fixed[1]; }
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const s = Math.round(scale * 20) / 20;
     const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
@@ -101,29 +150,36 @@ MV.Renderer = (canvas, onError) => {
     tg.forEach(x => { gl.bindFramebuffer(gl.FRAMEBUFFER, x.f); gl.viewport(0, 0, tw, th); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); });
   }
 
-  function draw(spec, sceneU, postU) {
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, specTex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 2, gl.RED, gl.UNSIGNED_BYTE, spec);
-
+  function draw(scene, spec, sceneU, postU, texA, texB) {
+    const sp = sceneProgram(scene);
+    warmUp(performance.now(), scene);
     const src = tg[cur], dst = tg[cur ^ 1];
-    gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f);
-    gl.viewport(0, 0, tw, th);
-    gl.useProgram(sceneP);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mediaTex);
-    sceneP.set('R', tw, th);
-    for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sceneP.set(k, ...v) : sceneP.set(k, v); }
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    cur ^= 1;
+    let out = src;
+    if (sp) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, specTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 2, gl.RED, gl.UNSIGNED_BYTE, spec);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f);
+      gl.viewport(0, 0, tw, th);
+      gl.useProgram(sp);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texA]);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
+      sp.set('R', tw, th);
+      for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      cur ^= 1;
+      out = dst;
+    }
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(postP);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dst.t);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, out.t);
+    postP.set('R', canvas.width, canvas.height);
     for (const k in postU) postP.set(k, postU[k]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, clearTrails };
+  return { gl, mediaTex, resize, draw, clearTrails, isReady, get parallel() { return !!par; } };
 };

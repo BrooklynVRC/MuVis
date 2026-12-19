@@ -1,19 +1,31 @@
-// MuVis — app: parameters, randomness/autopilot, UI wiring, render loop.
+// MuVis — app: parameters, randomness/autopilot, UI, OBS helpers, presets, render loop.
 (() => {
   const $ = s => document.querySelector(s);
+  const panel = $('#panel');
+  const q = s => panel.querySelector(s);
+  const qa = s => panel.querySelectorAll(s);
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // ---------- tiny event bus ----------
+  // ---------- event bus ----------
   const subs = {};
   MV.on = (n, f) => (subs[n] = subs[n] || []).push(f);
   MV.emit = (n, v) => (subs[n] || []).forEach(f => f(v));
 
+  // ---------- URL options (OBS Browser Source) ----------
+  const url = new URLSearchParams(location.search);
+  const OBS = url.has('obs');
+  if (OBS) document.body.classList.add('obs', 'hideui');
+
+  let popped = false, ctlWin = null;
+
   // ---------- toast ----------
   let toastT;
-  function toast(msg, ms = 2200) {
-    const t = $('#toast');
+  function toast(msg, ms = 2400) {
+    if (!popped && (OBS || document.body.classList.contains('clean'))) return;
+    const t = popped ? q('#toast') : $('#toastMain');
     t.textContent = msg; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
   }
@@ -26,359 +38,871 @@
     return;
   }
 
-  // ---------- parameters ----------
-  // rand: [min,max] range used by Randomize. No rand = never randomized.
+  // ---------- parameters (sliders) ----------
+  // g: which panel group. rand: range used by Randomize. look: only randomized when "media look" is on.
   const P = {
-    speed:      { g: 'motion', label: 'Motion speed',      min: 0,    max: 3,    v: 1 },
-    colorSpeed: { g: 'motion', label: 'Color speed',       min: 0,    max: 1,    v: .15, rand: [.03, .4] },
-    hue:        { g: 'motion', label: 'Hue shift',         min: 0,    max: 6.283, v: 0,  rand: [0, 6.283] },
-    warp:       { g: 'motion', label: 'Warp',              min: 0,    max: 2,    v: .5,  rand: [0, 1.4] },
-    kal:        { g: 'motion', label: 'Kaleidoscope',      min: 1,    max: 16,   v: 1,   step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
-    detail:     { g: 'motion', label: 'Fractal detail',    min: 0,    max: 1,    v: .5 },
-    pulse:      { g: 'motion', label: 'Bass pulse',        min: 0,    max: 2,    v: 1,   rand: [.3, 1.6] },
-    fb:         { g: 'trails', label: 'Trail length',      min: 0,    max: .985, v: .85, rand: [.55, .96] },
-    fbZoom:     { g: 'trails', label: 'Trail zoom',        min: .94,  max: 1.06, v: 1.012, rand: [.985, 1.035] },
-    fbRot:      { g: 'trails', label: 'Trail spin',        min: -.05, max: .05,  v: .004, rand: [-.02, .02] },
-    fbHue:      { g: 'trails', label: 'Trail hue drift',   min: 0,    max: .2,   v: .02, rand: [0, .07] },
-    mediaMix:   { g: 'media',  label: 'Media inside fractal', min: 0, max: 1,    v: .6,  rand: [.2, 1] },
-    mediaLayer: { g: 'media',  label: 'Media layer',       min: 0,    max: 1,    v: .5 },
-    mediaDisp:  { g: 'media',  label: 'Media melt',        min: 0,    max: 1,    v: 0,   rand: [0, .6] },
-    chroma:     { g: 'post',   label: 'RGB split',         min: 0,    max: 3,    v: .6,  rand: [0, 1.6] },
-    vign:       { g: 'post',   label: 'Vignette',          min: 0,    max: 1,    v: .4 },
-    flash:      { g: 'post',   label: 'Beat flash',        min: 0,    max: 1,    v: .3 },
-    poster:     { g: 'post',   label: 'Posterize',         min: 0,    max: 16,   v: 0,   step: 1 },
-    autoN:      { g: 'random', label: 'Autopilot every N', min: 2,    max: 64,   v: 14,  step: 1 },
-    chaos:      { g: 'random', label: 'Chaos (beat nudges)', min: 0,  max: 1,    v: .35 },
-    sens:       { g: 'perf',   label: 'Audio sensitivity', min: .2,   max: 3,    v: 1.2 },
-    scale:      { g: 'perf',   label: 'Render quality',    min: .35,  max: 1,    v: .75 },
+    b0:         { g: 'bands',  label: 'Sub-bass',   sub: '15–50 Hz · zoom pulse, trail push',     min: 0, max: 3, v: 1, band: 0 },
+    b1:         { g: 'bands',  label: 'Bass',       sub: '50–200 Hz · beats, flashes, fractal shape', min: 0, max: 3, v: 1, band: 1 },
+    b2:         { g: 'bands',  label: 'Mid-bass',   sub: '200–400 Hz · warps space',              min: 0, max: 3, v: 1, band: 2 },
+    b3:         { g: 'bands',  label: 'Lower mids', sub: '400–900 Hz · spin, fractal drift',      min: 0, max: 3, v: 1, band: 3 },
+    b4:         { g: 'bands',  label: 'Upper mids', sub: '900 Hz–4 kHz · color speed, glow',      min: 0, max: 3, v: 1, band: 4 },
+    b5:         { g: 'bands',  label: 'Treble',     sub: '4–20 kHz · RGB split, sparkle, edges',  min: 0, max: 3, v: 1, band: 5 },
+    gain:       { g: 'audio',  label: 'Input gain',          min: 0,    max: 4,    v: 1 },
+    sens:       { g: 'audio',  label: 'Sensitivity',         min: .2,   max: 3,    v: 1.2 },
+    autoN:      { g: 'random', label: 'Autopilot every',     min: 2,    max: 64,   v: 14, step: 1 },
+    chaos:      { g: 'random', label: 'Chaos (beat nudges)', min: 0,    max: 1,    v: .35 },
+    speed:      { g: 'motion', label: 'Motion speed',        min: 0,    max: 3,    v: 1 },
+    warp:       { g: 'motion', label: 'Warp',                min: 0,    max: 2,    v: .5,  rand: [0, 1.4] },
+    kal:        { g: 'motion', label: 'Kaleidoscope',        min: 1,    max: 16,   v: 1,   step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
+    detail:     { g: 'motion', label: 'Fractal detail',      min: 0,    max: 1,    v: .5 },
+    pulse:      { g: 'motion', label: 'Bass pulse',          min: 0,    max: 2,    v: 1,   rand: [.3, 1.6] },
+    slideSecs:  { g: 'show',   label: 'Seconds per item',    min: 1,    max: 60,   v: 8,   step: .5 },
+    slideBeats: { g: 'show',   label: 'Beats per item',      min: 1,    max: 64,   v: 16,  step: 1 },
+    xTime:      { g: 'show',   label: 'Transition time',     min: 0,    max: 4,    v: 1.2 },
+    vRate:      { g: 'show',   label: 'Video speed',         min: .25,  max: 2,    v: 1 },
+    mZoom:      { g: 'place',  label: 'Zoom',                min: .5,   max: 3,    v: 1 },
+    mSpin:      { g: 'place',  label: 'Spin',                min: -1,   max: 1,    v: 0,   rand: [-.12, .12], look: 1 },
+    kb:         { g: 'place',  label: 'Ken Burns drift',     min: 0,    max: 1,    v: .6 },
+    mBass:      { g: 'place',  label: 'Bass zoom',           min: 0,    max: 2,    v: .6 },
+    tiles:      { g: 'place',  label: 'Tiles (tile mode)',   min: 1,    max: 8,    v: 2,   step: 1 },
+    mediaMix:   { g: 'mblend', label: 'Inside the fractals', min: 0,    max: 1,    v: .6,  rand: [.25, 1] },
+    mediaLayer: { g: 'mblend', label: 'On-top layer',        min: 0,    max: 1,    v: .5 },
+    mKey:       { g: 'mblend', label: 'Luma key (hide darks)', min: 0,  max: 1,    v: 0 },
+    mediaDisp:  { g: 'mblend', label: 'Melt into trails',    min: 0,    max: 1,    v: 0,   rand: [0, .5] },
+    colorSpeed: { g: 'color',  label: 'Color speed',         min: 0,    max: 1,    v: .15, rand: [.03, .4] },
+    hue:        { g: 'color',  label: 'Hue shift',           min: 0,    max: 6.283, v: 0,  rand: [0, 6.283] },
+    vib:        { g: 'color',  label: 'Vibrance',            min: 0,    max: 1,    v: .5 },
+    punch:      { g: 'color',  label: 'Punch (contrast)',    min: 0,    max: 1,    v: .35 },
+    mBright:    { g: 'mcolor', label: 'Brightness',          min: -.5,  max: .5,   v: 0 },
+    mContrast:  { g: 'mcolor', label: 'Contrast',            min: 0,    max: 2,    v: 1 },
+    mSat:       { g: 'mcolor', label: 'Saturation',          min: 0,    max: 2,    v: 1,   rand: [.6, 1.5], look: 1 },
+    mEdge:      { g: 'mcolor', label: 'Edge glow',           min: 0,    max: 1,    v: 0,   rand: [0, .5], look: 1 },
+    mPix:       { g: 'mcolor', label: 'Pixelate',            min: 0,    max: 1,    v: 0 },
+    mFlash:     { g: 'mcolor', label: 'Flash on beat',       min: 0,    max: 1,    v: .15 },
+    fb:         { g: 'trails', label: 'Trail length',        min: 0,    max: .985, v: .85, rand: [.55, .96] },
+    fbZoom:     { g: 'trails', label: 'Trail zoom',          min: .94,  max: 1.06, v: 1.012, rand: [.985, 1.035] },
+    fbRot:      { g: 'trails', label: 'Trail spin',          min: -.05, max: .05,  v: .004, rand: [-.02, .02] },
+    fbHue:      { g: 'trails', label: 'Trail hue drift',     min: 0,    max: .2,   v: .02, rand: [0, .07] },
+    glow:       { g: 'post',   label: 'Glow',                min: 0,    max: 1,    v: .35, rand: [0, .7] },
+    chroma:     { g: 'post',   label: 'RGB split',           min: 0,    max: 3,    v: .6,  rand: [0, 1.6] },
+    vign:       { g: 'post',   label: 'Vignette',            min: 0,    max: 1,    v: .4 },
+    grain:      { g: 'post',   label: 'Film grain',          min: 0,    max: 1,    v: .12 },
+    flash:      { g: 'post',   label: 'Beat flash',          min: 0,    max: 1,    v: .3 },
+    poster:     { g: 'post',   label: 'Posterize',           min: 0,    max: 16,   v: 0,   step: 1 },
+    oBright:    { g: 'post',   label: 'Output brightness',   min: .4,   max: 1.6,  v: 1 },
+    scale:      { g: 'perf',   label: 'Render quality',      min: .35,  max: 1,    v: .75 },
   };
-  for (const k in P) { const p = P[k]; p.t = p.v; p.step = p.step || (p.max - p.min) / 200; }
+  for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; p.step = p.step || (p.max - p.min) / 200; }
 
-  // ---------- palettes (iq-style cosine) ----------
-  const PRESETS = [
-    [[.5,.5,.5],[.5,.5,.5],[1,1,1],[0,.33,.67]],
-    [[.5,.5,.5],[.5,.5,.5],[1,1,1],[0,.1,.2]],
-    [[.5,.5,.5],[.5,.5,.5],[1,1,1],[.3,.2,.2]],
-    [[.5,.5,.5],[.5,.5,.5],[1,1,.5],[.8,.9,.3]],
-    [[.5,.5,.5],[.5,.5,.5],[1,.7,.4],[0,.15,.2]],
-    [[.5,.5,.5],[.5,.5,.5],[2,1,0],[.5,.2,.25]],
-    [[.8,.5,.4],[.2,.4,.2],[2,1,1],[0,.25,.25]],
+  // ---------- choices (segmented / select / toggle) ----------
+  const SEL = {
+    channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
+    bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
+    auto:        { type: 'seg', label: 'Autopilot', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
+    pool:        { type: 'select', label: 'Randomize picks from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fav', 'Favorites']], v: 'auto' },
+    randLook:    { type: 'tog', label: 'Also randomize the media look', v: true },
+    randMedia:   { type: 'tog', label: 'Also jump to a random photo/video', v: false },
+    shuffle:     { type: 'tog', label: 'Shuffle', v: false, on: v => MV.Media.setShuffle(v) },
+    advance:     { type: 'seg', label: 'Next item', opts: [['manual', 'Manual'], ['timer', 'Timer'], ['beats', 'Beats'], ['videoEnd', 'Clip end']], v: 'timer', on: v => { MV.Media.setAdvance(v); S.slideT = 0; S.slideBeat = 0; } },
+    xType:       { type: 'select', label: 'Transition', opts: [[-1, 'Random']].concat(MV.Media.TRANSITIONS.map((n, i) => [i, n])), v: -1, on: v => (MV.Media.opts.xType = v) },
+    beatAct:     { type: 'select', label: 'Videos on each beat', opts: [['none', 'Play normally'], ['jump', 'Jump around'], ['stutter', 'Stutter']], v: 'none' },
+    randomStart: { type: 'tog', label: 'Start videos at a random point', v: true, on: v => (MV.Media.opts.randomStart = v) },
+    followAudio: { type: 'tog', label: 'Video sound drives the visuals', v: false, dev: 1, on: v => MV.Media.setFollowAudio(v) },
+    fit:         { type: 'seg', label: 'Fit', opts: [[0, 'Cover'], [1, 'Contain'], [2, 'Stretch'], [3, 'Tile']], v: 0 },
+    blend:       { type: 'select', label: 'Layer blend', opts: [[0, 'Screen'], [1, 'Multiply'], [2, 'Difference'], [3, 'Visuals over media'], [4, 'Add'], [5, 'Replace']], v: 0 },
+    cmode:       { type: 'select', label: 'Color mode', opts: [[0, 'Original'], [1, 'Palette map'], [2, 'Duotone'], [3, 'Thermal'], [4, 'Mono'], [5, 'Negative'], [6, 'Poster'], [7, 'Hue cycle']], v: 0 },
+    mirror:      { type: 'seg', label: 'Mirror', opts: [[0, 'None'], [1, 'Left ↔ right'], [2, 'Top ↕ bottom'], [3, 'Quad']], v: 0 },
+    invert:      { type: 'tog', label: 'Invert colors', v: false },
+    transparent: { type: 'tog', label: 'Transparent background (overlay)', v: false, dev: 1, on: v => document.body.classList.toggle('transparent', v) },
+    res:         { type: 'select', label: 'Resolution', opts: [['auto', 'Match window'], ['1280x720', '1280 × 720'], ['1920x1080', '1920 × 1080'], ['2560x1440', '2560 × 1440'], ['3840x2160', '3840 × 2160']], v: 'auto', dev: 1 },
+    fps:         { type: 'seg', label: 'Frame rate', opts: [[30, '30'], [60, '60'], [0, 'Uncapped']], v: 60, dev: 1 },
+  };
+  const V = {};
+  for (const k in SEL) V[k] = SEL[k].v;
+
+  // ---------- palettes ----------
+  // vivid palettes (cosine palettes, checked so none of them go grey or brown)
+  const PRESET_PALS = [
+    [[0.529, 0.505, 0.541], [0.452, 0.472, 0.453], [2.03, 1.914, 2.007], [0.324, 0.654, 0.994]],
+    [[0.525, 0.547, 0.536], [0.465, 0.49, 0.485], [0.485, 0.509, 0.496], [0.063, 0.393, 0.733]],
+    [[0.523, 0.578, 0.509], [0.471, 0.488, 0.458], [1.003, 1.038, 1.023], [0.244, 0.914, 0.574]],
+    [[0.525, 0.556, 0.548], [0.479, 0.473, 0.492], [1.026, 1.007, 1.038], [0.489, 0.819, 0.159]],
+    [[0.51, 0.52, 0.531], [0.494, 0.454, 0.472], [0.481, 0.478, 0.513], [0.462, 0.792, 0.132]],
+    [[0.529, 0.571, 0.577], [0.458, 0.459, 0.462], [2.073, 1.956, 1.983], [0.549, 0.879, 0.219]],
+    [[0.5, 0.512, 0.508], [0.468, 0.451, 0.494], [1.932, 1.968, 1.911], [0.191, 0.521, 0.861]],
+    [[0.509, 0.539, 0.578], [0.474, 0.466, 0.457], [1.046, 1.01, 0.997], [0.614, 0.944, 0.284]],
+    [[0.541, 0.528, 0.502], [0.451, 0.464, 0.463], [1.032, 1.024, 0.973], [0.812, 0.142, 0.482]],
+    [[0.507, 0.553, 0.573], [0.489, 0.488, 0.474], [0.998, 1.015, 1.03], [0.985, 0.655, 0.315]],
+    [[0.547, 0.572, 0.534], [0.496, 0.475, 0.477], [1.041, 0.985, 0.996], [0.419, 0.749, 0.089]],
+    [[0.507, 0.529, 0.527], [0.473, 0.485, 0.469], [0.495, 0.496, 0.493], [0.161, 0.361, 0.611]],
+    [[0.54, 0.526, 0.522], [0.49, 0.459, 0.495], [0.991, 1.004, 1.001], [0.756, 0.956, 0.206]],
   ];
-  function randPalette() {
-    if (Math.random() < .4) return PRESETS[Math.floor(Math.random() * PRESETS.length)].map(v => v.slice());
-    return [
-      [0, 0, 0].map(() => rand(.35, .65)),
-      [0, 0, 0].map(() => rand(.3, .55)),
-      [0, 0, 0].map(() => pick([.5, 1, 1, 1.5, 2]) * rand(.8, 1.2)),
-      [0, 0, 0].map(() => Math.random()),
-    ];
+  function palScore(P) {
+    let sat = 0, mud = 0;
+    for (let k = 0; k < 32; k++) {
+      const c = [0, 1, 2].map(i => clamp(P[0][i] + P[1][i] * Math.cos(6.2832 * (P[2][i] * k / 32 + P[3][i])), 0, 1));
+      const mx = Math.max(...c), mn = Math.min(...c);
+      if (mx < .12) { sat += 1; continue; }
+      const s = (mx - mn) / mx;
+      let h = 0;
+      if (mx !== mn) { h = mx === c[0] ? ((c[1] - c[2]) / (mx - mn) + 6) % 6 : mx === c[1] ? (c[2] - c[0]) / (mx - mn) + 2 : (c[0] - c[1]) / (mx - mn) + 4; h /= 6; }
+      sat += s;
+      if (s < .4 || (mx < .6 && h > .02 && h < .15)) mud++;   // grey, or dark orange = brown
+    }
+    return [sat / 32, mud / 32];
   }
-  let pal = PRESETS[0].map(v => v.slice()), palT = pal.map(v => v.slice());
-  function newPalette() { palT = randPalette(); }
+  function randPalette() {
+    if (Math.random() < .35) return pick(PRESET_PALS).map(v => v.slice());
+    let best = null, bestS = -1;
+    for (let n = 0; n < 40; n++) {
+      const h = Math.random();
+      const sp = pick([[0, .33, .67], [0, .33, .67], [0, .15, .3], [0, .2, .45], [0, .67, .33], [0, .1, .55]]);
+      const ck = pick([1, 1, 1, 2, .5]);
+      const P = [
+        [0, 0, 0].map(() => rand(.5, .58)),
+        [0, 0, 0].map(() => rand(.45, .5)),
+        [0, 0, 0].map(() => ck * rand(.95, 1.05)),
+        sp.map(x => (h + x) % 1),
+      ];
+      const [sat, mud] = palScore(P);
+      if (sat > .7 && mud <= .12) return P;
+      if (sat - mud > bestS) { bestS = sat - mud; best = P; }
+    }
+    return best;
+  }
+  let pal = PRESET_PALS[0].map(v => v.slice()), palT = pal.map(v => v.slice());
+  function newPalette(quiet) { palT = randPalette(); if (!quiet) toast('New palette'); }
 
   // ---------- scene state ----------
   const MANDEL_SPOTS = [
-    [-0.743643887037151, 0.13182590420533],
-    [-0.10109636384562, 0.95628651080914],
-    [-1.2505704, 0.0201216],
-    [-0.7746806106269, -0.1374168856037],
-    [0.001643721971153, -0.822467633298876],
-    [-1.768778833, -0.001738996],
+    [-0.743643887037151, 0.13182590420533], [-0.10109636384562, 0.95628651080914], [-1.2505704, 0.0201216],
+    [-0.7746806106269, -0.1374168856037], [0.001643721971153, -0.822467633298876], [-1.768778833, -0.001738996],
   ];
-  const S = {
-    scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0,
-    mirror: 0, invert: 0, blend: 0, auto: 'timer', autoTimer: 0, beatCount: 0,
-  };
+  const S = { scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0, fn: 0, mRot: 0, autoTimer: 0, beatCount: 0, slideT: 0, slideBeat: 0 };
+  const fav = new Set();
+  const rip = new Float32Array(18); for (let i = 0; i < 6; i++) rip[i * 3 + 2] = -100;
+  let ripI = 0;
 
-  function setScene(i, quiet) {
-    S.scene = (i + MV.SCENES.length) % MV.SCENES.length;
-    document.querySelectorAll('#scenes .btn').forEach((b, j) => b.classList.toggle('on', j === S.scene));
-    if (S.scene === 1) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
-    if (!quiet) toast(MV.SCENES[S.scene]);
+  // ================= UI BUILDERS =================
+  const sliderUI = {};
+  function fmt(k) {
+    const p = P[k];
+    if (k === 'autoN') return Math.round(p.v) + (V.auto === 'beats' ? ' beats' : ' s');
+    if (k === 'slideSecs') return (+p.v).toFixed(1) + ' s';
+    if (k === 'vRate') return (+p.v).toFixed(2) + '×';
+    if (p.band !== undefined) return (+p.v).toFixed(2) + '×';
+    if (p.step >= 1) return String(Math.round(p.v));
+    return (+p.v).toFixed(Math.abs(p.max - p.min) < .2 ? 3 : 2);
+  }
+  function fill(inp, p) { inp.style.setProperty('--f', ((inp.value - p.min) / (p.max - p.min) * 100) + '%'); }
+
+  for (const k in P) {
+    const p = P[k], host = q(`.sliders[data-g="${p.g}"]`);
+    if (!host) continue;
+    const d = document.createElement('div');
+    d.className = 'sl';
+    d.innerHTML = `<div class="top2"><span class="name" title="Click to lock against randomizing">${p.label}</span><span class="val"></span></div>
+      ${p.sub ? `<div class="subl">${p.sub}</div>` : ''}
+      ${p.band !== undefined ? '<i class="bm"><b></b></i>' : ''}
+      <input type="range" id="p-${k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.v}" aria-label="${p.label}">`;
+    if (p.band !== undefined) d.classList.add('band');
+    const inp = d.querySelector('input'), val = d.querySelector('.val');
+    inp.addEventListener('input', () => { p.v = p.t = +inp.value; val.textContent = fmt(k); fill(inp, p); });
+    inp.addEventListener('pointerdown', () => (p.drag = true));
+    inp.addEventListener('pointerup', () => (p.drag = false));
+    inp.addEventListener('dblclick', () => { p.v = p.t = p.d; syncSliders(true); });
+    d.querySelector('.name').addEventListener('click', () => { p.locked = !p.locked; d.classList.toggle('locked', !!p.locked); });
+    host.appendChild(d);
+    sliderUI[k] = { inp, val, row: d, meter: d.querySelector('.bm b') };
+  }
+  function syncSliders(force) {
+    const ae = panel.ownerDocument.activeElement;
+    for (const k in sliderUI) {
+      const p = P[k], e = sliderUI[k];
+      if (!force && (p.drag || ae === e.inp)) continue;
+      e.inp.value = p.v; e.val.textContent = fmt(k); fill(e.inp, p);
+      e.row.classList.toggle('locked', !!p.locked);
+    }
   }
 
+  const selUI = {};
+  for (const k in SEL) {
+    const d = SEL[k], host = q(`[data-sel="${k}"]`);
+    if (!host) continue;
+    if (d.type === 'tog') {
+      host.innerHTML = `<label class="tog"><span>${d.label}</span><input type="checkbox" id="s-${k}"><span class="sw"></span></label>`;
+      const inp = host.querySelector('input');
+      inp.addEventListener('change', () => setSel(k, inp.checked));
+      selUI[k] = () => (inp.checked = !!V[k]);
+    } else if (d.type === 'seg') {
+      host.innerHTML = `<div class="field stack"><span>${d.label}</span><div class="seg" role="group" aria-label="${d.label}">${d.opts.map((o, i) => `<button data-i="${i}">${o[1]}</button>`).join('')}</div></div>`;
+      const bs = host.querySelectorAll('button');
+      bs.forEach(b => b.addEventListener('click', () => setSel(k, d.opts[+b.dataset.i][0])));
+      selUI[k] = () => bs.forEach((b, i) => b.classList.toggle('on', d.opts[i][0] === V[k]));
+    } else {
+      host.innerHTML = `<label class="field"><span>${d.label}</span><select id="s-${k}">${d.opts.map((o, i) => `<option value="${i}">${o[1]}</option>`).join('')}</select></label>`;
+      const sel = host.querySelector('select');
+      sel.addEventListener('change', () => setSel(k, d.opts[+sel.value][0]));
+      selUI[k] = () => { const i = d.opts.findIndex(o => o[0] === V[k]); if (i >= 0) sel.value = i; };
+    }
+    selUI[k]();
+  }
+  function setSel(k, v) {
+    if (!(k in SEL)) return;
+    V[k] = v;
+    SEL[k].on && SEL[k].on(v);
+    selUI[k] && selUI[k]();
+  }
+
+  function bandHint() {
+    const h = q('#bandHint');
+    if (h) h.textContent = V.bandMode === 'auto'
+      ? 'Each band is evened out on its own, so quiet highs and deep subs still get to do their thing. The sliders set how strongly each band acts.'
+      : 'Raw levels. Each slider is the gain for that band: turn up one that barely moves, turn down one that maxes out.';
+  }
+  bandHint();
+
+  // tabs
+  qa('.tabs button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  function openTab(name) {
+    qa('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+    qa('.pane').forEach(x => x.classList.toggle('on', x.dataset.pane === name));
+    if (name === 'media' && !camsListed) listCams();
+  }
+
+  // ---------- scenes ----------
+  function buildScenes() {
+    const f = q('#scF'), m = q('#scM');
+    f.innerHTML = ''; m.innerHTML = '';
+    MV.SCENES.forEach((sc, i) => {
+      const b = document.createElement('button');
+      b.className = 'scene'; b.dataset.i = i;
+      b.innerHTML = `<span class="n">${i + 1}</span>${sc.name}<span class="star${fav.has(i) ? ' on' : ''}" role="button" aria-label="Favorite ${sc.name}" title="Favorite">★</span>`;
+      b.addEventListener('click', e => {
+        if (e.target.classList.contains('star')) {
+          fav.has(i) ? fav.delete(i) : fav.add(i);
+          e.target.classList.toggle('on', fav.has(i));
+          return;
+        }
+        setScene(i);
+      });
+      (sc.m ? m : f).appendChild(b);
+    });
+  }
+  buildScenes();
+  function setScene(i, quiet) {
+    const n = MV.SCENES.length;
+    S.scene = ((i % n) + n) % n;
+    qa('.scene').forEach(b => b.classList.toggle('on', +b.dataset.i === S.scene));
+    if (S.scene === 1) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
+    if (S.scene === 11) S.fn = Math.floor(Math.random() * 5);
+    if (!quiet) toast(MV.SCENES[S.scene].name);
+  }
+
+  // ---------- randomness ----------
+  function scenePool() {
+    const all = MV.SCENES.map((_, i) => i);
+    const fr = all.filter(i => !MV.SCENES[i].m);
+    const me = all.filter(i => MV.SCENES[i].m);
+    switch (V.pool) {
+      case 'all': return all;
+      case 'fractal': return fr;
+      case 'media': return me;
+      case 'fav': return fav.size ? [...fav] : all;
+      default: return MV.Media.hasAny ? all : fr;
+    }
+  }
   function randomize(quiet) {
-    let s; do { s = Math.floor(Math.random() * MV.SCENES.length); } while (s === S.scene);
-    setScene(s, true);
+    const pool = scenePool().filter(i => i !== S.scene);
+    if (pool.length) setScene(pick(pool), true);
     for (const k in P) {
       const p = P[k];
-      if (p.locked) continue;
+      if (p.locked || (p.look && !V.randLook)) continue;
       if (p.randFn) p.t = p.v = p.randFn();
       else if (p.rand) p.t = rand(p.rand[0], p.rand[1]);
     }
-    newPalette();
+    if (V.randLook && MV.Media.hasAny) setSel('cmode', Math.random() < .55 ? 0 : 1 + Math.floor(Math.random() * 7));
+    newPalette(true);
     S.juliaPh = rand(0, 6.28);
-    if (!quiet) toast('🎲 ' + MV.SCENES[S.scene]);
+    S.fn = Math.floor(Math.random() * 5);
+    if (V.randMedia) MV.Media.randomItem();
+    if (!quiet) toast('Randomized: ' + MV.SCENES[S.scene].name);
   }
-
-  // small random nudges on each beat, scaled by Chaos
   function chaosNudge() {
     const c = P.chaos.v;
     if (c <= 0) return;
-    const keys = Object.keys(P).filter(k => P[k].rand && !P[k].locked);
+    const keys = Object.keys(P).filter(k => P[k].rand && !P[k].locked && !(P[k].look && !V.randLook));
     for (let n = 0; n < 2; n++) {
       const p = P[pick(keys)];
       const span = p.rand[1] - p.rand[0];
       p.t = clamp(p.t + (Math.random() - .5) * span * c * .6, p.min, p.max);
     }
-    if (Math.random() < c * .12) newPalette();
+    if (Math.random() < c * .12) newPalette(true);
     if (!P.kal.locked && Math.random() < c * .05) P.kal.t = P.kal.v = P.kal.randFn();
+    if (S.scene === 11 && Math.random() < c * .1) S.fn = Math.floor(Math.random() * 5);
   }
 
   MV.Audio.onBeat(() => {
     chaosNudge();
-    if (S.auto === 'beats' && ++S.beatCount >= P.autoN.v) { S.beatCount = 0; randomize(true); }
+    if (V.auto === 'beats' && ++S.beatCount >= P.autoN.v) { S.beatCount = 0; randomize(true); }
+    const lib = MV.Media.lib;
+    if (V.advance === 'beats' && !MV.Media.live && lib.items.length > 1 && ++S.slideBeat >= P.slideBeats.v) { S.slideBeat = 0; MV.Media.next(); }
+    if (V.beatAct === 'jump') MV.Media.jumpRandom();
+    else if (V.beatAct === 'stutter') MV.Media.stutter();
+    const ar = canvas.width / canvas.height;
+    rip.set([rand(-ar * .8, ar * .8), rand(-.8, .8), (performance.now() / 1000) % 3600], ripI * 3);
+    ripI = (ripI + 1) % 6;
   });
 
-  // ---------- UI: sliders ----------
-  const sliderEls = {};
-  for (const k in P) {
-    const p = P[k], host = $('#g-' + p.g);
-    if (!host) continue;
-    const d = document.createElement('div');
-    d.className = 'sl';
-    d.innerHTML = `<div class="top"><span class="name" title="Click to lock from randomizing">${p.label}</span><span class="val"></span></div>
-      <input type="range" id="p-${k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.v}">`;
-    const inp = d.querySelector('input'), val = d.querySelector('.val');
-    inp.addEventListener('input', () => { p.v = p.t = +inp.value; val.textContent = fmt(p); });
-    inp.addEventListener('pointerdown', () => (p.drag = true));
-    inp.addEventListener('pointerup', () => (p.drag = false));
-    d.querySelector('.name').addEventListener('click', () => { p.locked = !p.locked; d.classList.toggle('locked', p.locked); });
-    host.appendChild(d);
-    val.textContent = fmt(p);
-    sliderEls[k] = { inp, val };
-  }
-  function fmt(p) { return p.step >= 1 ? String(Math.round(p.v)) : (+p.v).toFixed(Math.abs(p.max) < .2 ? 3 : 2); }
-  function syncSliders() {
-    for (const k in sliderEls) {
-      const p = P[k], e = sliderEls[k];
-      if (p.drag || document.activeElement === e.inp) continue;
-      e.inp.value = p.v; e.val.textContent = fmt(p);
-    }
+  function autoUI() {
+    q('#qAuto').textContent = 'Auto: ' + { off: 'off', timer: 'timer', beats: 'beats' }[V.auto];
+    syncSliders(true);
   }
 
-  // scenes grid
-  $('#scenes').innerHTML = MV.SCENES.map((n, i) => `<button class="btn" title="Key ${i + 1}">${n}</button>`).join('');
-  document.querySelectorAll('#scenes .btn').forEach((b, i) => b.addEventListener('click', () => setScene(i)));
-  setScene(0, true);
+  q('#bRand').addEventListener('click', () => randomize());
+  q('#qRand').addEventListener('click', () => randomize());
+  q('#bPal').addEventListener('click', () => newPalette());
+  q('#bPal2').addEventListener('click', () => newPalette());
+  q('#qAuto').addEventListener('click', cycleAuto);
+  q('#bWipe').addEventListener('click', () => R.clearTrails());
+  function cycleAuto() {
+    const o = ['off', 'timer', 'beats'];
+    setSel('auto', o[(o.indexOf(V.auto) + 1) % 3]);
+    toast('Autopilot: ' + V.auto);
+  }
 
-  // selects
-  $('#blend').addEventListener('change', e => (S.blend = +e.target.value));
-  $('#mirror').addEventListener('change', e => (S.mirror = +e.target.value));
-  $('#invert').addEventListener('change', e => (S.invert = e.target.checked ? 1 : 0));
-  $('#auto').addEventListener('change', e => { S.auto = e.target.value; S.autoTimer = 0; S.beatCount = 0; });
+  // ================= AUDIO SOURCES =================
+  const aud = q('#aud');
+  let devPref = null;   // { id, label } of the chosen input device
+  const md = () => (popped && ctlWin && !ctlWin.closed ? ctlWin.navigator.mediaDevices : navigator.mediaDevices);
 
-  $('#bRand').addEventListener('click', () => randomize());
-  $('#bPal').addEventListener('click', () => { newPalette(); toast('New palette'); });
-  $('#bClearTrails').addEventListener('click', () => R.clearTrails());
-
-  // ---------- sources ----------
-  const aud = $('#aud');
-  MV.on('audio', l => { $('#sAudio').textContent = l; ['bMic', 'bSong', 'bTabAudio'].forEach(id => $('#' + id).classList.remove('on')); });
-  MV.on('media', l => { $('#sMedia').textContent = l; $('#bVidAudio').hidden = MV.Media.state.el !== MV.Media.vidFile; });
+  MV.on('audio', l => { q('#chipAudio').textContent = l; q('#chipAudio').title = l; });
 
   function explain(err, what) {
-    const blocked = /NotAllowed|Permission|denied|policy/i.test(err && (err.name + err.message));
-    if (err && err.name === 'NotAllowedError' && what === 'Screen') return toast('Screen share cancelled');
-    toast(blocked
-      ? `${what} was blocked. Allow it in the browser's address bar. If this page is embedded somewhere, open it on its own (or run index.html locally).`
-      : `${what} failed: ${err && err.message || err}`, 6000);
+    const n = (err && (err.name + ' ' + err.message)) || String(err);
+    if (/NotAllowed/i.test(n) && what === 'Screen sharing') return toast('Screen share cancelled');
+    if (/NotAllowed|Permission|denied|policy/i.test(n)) return toast(`${what} was blocked. Allow it from the icon in the address bar. In OBS, see the README for the launch flag.`, 6500);
+    if (/NotFound|Overconstrained/i.test(n)) return toast(`${what}: that device wasn't found. Click refresh and pick it again.`, 5000);
+    if (/NotReadable/i.test(n)) return toast(`${what}: the device is busy or exclusive to another app.`, 5000);
+    toast(`${what} failed: ${err && err.message || err}`, 5000);
   }
 
-  async function goMic() {
-    try { await MV.Audio.useMic(); aud.pause(); $('#bMic').classList.add('on'); toast('Listening to the microphone'); }
-    catch (e) { explain(e, 'Microphone'); }
+  async function refreshDevices(ask) {
+    try {
+      const list = await MV.Audio.listDevices(ask);
+      const sel = q('#devSel');
+      const rows = list.filter(d => d.id !== 'default' && d.id !== 'communications');
+      sel.innerHTML = `<option value="default">System default input</option>` + rows.map(d => `<option value="${esc(d.id)}">${esc(d.label)}</option>`).join('');
+      const want = MV.Audio.deviceId || (devPref && devPref.id);
+      if (want && [...sel.options].some(o => o.value === want)) sel.value = want;
+      else if (devPref && devPref.label) { const o = [...sel.options].find(o => o.textContent === devPref.label); if (o) sel.value = o.value; }
+      if (ask && !rows.length) toast('No other inputs found. Virtual cables (VB-Cable, VoiceMeeter, BlackHole) show up here once installed.', 6000);
+    } catch (e) { explain(e, 'Listing audio inputs'); }
   }
-  function goSong() { MV.Audio.ensure(); $('#fAudio').click(); }
+  async function useSelectedDevice() {
+    const sel = q('#devSel');
+    const id = sel.value || 'default';
+    const label = id === 'default' ? null : sel.selectedOptions[0] && sel.selectedOptions[0].textContent;
+    try {
+      const r = await MV.Audio.useDevice(id === 'default' ? null : id, label);
+      devPref = { id: id === 'default' ? 'default' : r.id, label: id === 'default' ? 'default' : r.label };
+      aud.pause();
+      toast('Listening to ' + r.label);
+      refreshDevices(false);
+      saveSoon();
+    } catch (e) { explain(e, 'That input'); }
+  }
+  q('#bDevRefresh').addEventListener('click', () => refreshDevices(true));
+  q('#bDevUse').addEventListener('click', useSelectedDevice);
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { refreshDevices(false); listCams(); });
+
+  function goSong() { MV.Audio.ensure(); q('#fAudio').click(); }
   function playSong(file) {
+    MV.Audio.ensure();
     aud.src = URL.createObjectURL(file); aud.hidden = false;
     aud.play().catch(() => {});
     MV.Audio.useElement(aud, '♪ ' + file.name);
-    $('#bSong').classList.add('on');
   }
   async function goScreen(forAudio) {
     MV.Audio.ensure();
     try {
-      const stream = await MV.Media.screen();
-      if (MV.Audio.useStreamAudio(stream, 'Shared audio')) { aud.pause(); $('#bTabAudio').classList.add('on'); toast('Using the shared audio and video'); }
-      else toast(forAudio ? 'No audio came through. Pick a tab and tick "Share audio" in the picker.' : 'Screen added (no audio shared)', 5000);
-    } catch (e) { explain(e, 'Screen'); }
+      const stream = await MV.Media.screen(md());
+      if (MV.Audio.useStreamAudio(stream, 'Shared audio')) { aud.pause(); toast('Using the shared audio and picture'); }
+      else toast(forAudio ? 'No audio came through. Pick a tab and turn on "Share audio" in the picker.' : 'Screen added (no audio shared)', 5500);
+    } catch (e) { explain(e, 'Screen sharing'); }
   }
-  async function goCam() {
-    try { await MV.Media.camera(); toast('Camera on'); } catch (e) { explain(e, 'Camera'); }
-  }
-  function handleFile(f) {
-    if (!f) return;
-    const url = URL.createObjectURL(f);
-    if (f.type.startsWith('audio/')) { MV.Audio.ensure(); playSong(f); }
-    else if (f.type.startsWith('video/')) { MV.Media.loadVideo(url, f.name); toast('Video loaded. Click "Use this video\'s sound" to make it drive the visuals.', 4000); }
-    else if (f.type.startsWith('image/')) MV.Media.loadImage(url, f.name).catch(() => toast('Could not read that image'));
-    else toast('That file type isn\'t supported');
-  }
+  q('#bSong').addEventListener('click', goSong);
+  q('#bTabAudio').addEventListener('click', () => goScreen(true));
+  q('#bAudioStop').addEventListener('click', () => { MV.Audio.stop(); aud.pause(); });
+  q('#fAudio').addEventListener('change', e => { if (e.target.files[0]) playSong(e.target.files[0]); e.target.value = ''; });
 
-  $('#bMic').addEventListener('click', goMic);
-  $('#bSong').addEventListener('click', goSong);
-  $('#bTabAudio').addEventListener('click', () => goScreen(true));
-  $('#bMedia').addEventListener('click', () => $('#fMedia').click());
-  $('#bCam').addEventListener('click', goCam);
-  $('#bScreen').addEventListener('click', () => goScreen(false));
-  $('#bClear').addEventListener('click', () => MV.Media.clear());
-  $('#bVidAudio').addEventListener('click', () => {
-    const v = MV.Media.vidFile; v.muted = false; v.play().catch(() => {});
-    MV.Audio.useElement(v, 'Video soundtrack'); aud.pause();
+  // ================= MEDIA =================
+  let camsListed = false;
+  async function listCams() {
+    try {
+      const cams = await MV.Media.listCameras();
+      camsListed = true;
+      const sel = q('#camSel'), keep = sel.value;
+      sel.innerHTML = `<option value="">Default camera</option>` + cams.map(c => `<option value="${esc(c.id)}">${esc(c.label)}</option>`).join('');
+      sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+    } catch (e) { /* ignore */ }
+  }
+  q('#bCam').addEventListener('click', async () => {
+    try { await MV.Media.camera(q('#camSel').value || null, md()); listCams(); toast('Camera on'); } catch (e) { explain(e, 'Camera'); }
   });
-  $('#fAudio').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
-  $('#fMedia').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+  q('#bScreen').addEventListener('click', () => goScreen(false));
+  q('#bBackLib').addEventListener('click', () => { if (MV.Media.lib.items.length) MV.Media.backToLibrary(); else toast('The library is empty'); });
+  q('#bMediaOff').addEventListener('click', () => MV.Media.clear());
+  q('#bAddFiles').addEventListener('click', () => q('#fMedia').click());
+  q('#bAddFolder').addEventListener('click', () => q('#fFolder').click());
+  q('#bPrev').addEventListener('click', () => MV.Media.prev());
+  q('#bNext').addEventListener('click', () => MV.Media.next());
+  q('#qNext').addEventListener('click', () => MV.Media.next());
+  q('#bLibClear').addEventListener('click', () => MV.Media.clearLibrary());
+  const addFiles = files => {
+    const n = MV.Media.add(files);
+    if (n) { toast(`Added ${n} item${n > 1 ? 's' : ''}`); if (!V.auto || V.pool === 'auto') {} }
+    else toast('No photos or videos found there');
+  };
+  q('#fMedia').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+  q('#fFolder').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
 
-  // drag & drop
-  let dragN = 0;
-  addEventListener('dragenter', e => { e.preventDefault(); dragN++; document.body.classList.add('dragging'); });
-  addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; document.body.classList.remove('dragging'); } });
-  addEventListener('dragover', e => e.preventDefault());
-  addEventListener('drop', e => {
-    e.preventDefault(); dragN = 0; document.body.classList.remove('dragging');
-    [...e.dataTransfer.files].forEach(handleFile);
+  // library list
+  let libQueued = false;
+  function renderLibSoon() { if (!libQueued) { libQueued = true; setTimeout(renderLib, 0); } }
+  function renderLib() {
+    libQueued = false;
+    const L = MV.Media.lib, host = q('#libList');
+    q('#libCount').textContent = L.items.length ? `${L.items.length} item${L.items.length > 1 ? 's' : ''}` : '';
+    if (!L.items.length) { host.innerHTML = '<p class="empty">Drop photos, videos or whole folders anywhere on the page.</p>'; return; }
+    const curIdx = MV.Media.live ? -1 : L.order[L.pos];
+    host.innerHTML = L.items.map((it, i) =>
+      `<div class="item${i === curIdx ? ' on' : ''}" data-i="${i}"><div class="th${it.kind === 'video' ? ' vid' : ''}"${it.thumb ? ` style="background-image:url(${it.thumb})"` : ''}></div><span class="nm" title="${esc(it.name)}">${esc(it.name.split('/').pop())}</span><button class="x" data-x="${i}" aria-label="Remove ${esc(it.name)}">×</button></div>`).join('');
+    const on = host.querySelector('.item.on');
+    if (on) on.scrollIntoView({ block: 'nearest' });
+  }
+  q('#libList').addEventListener('click', e => {
+    const x = e.target.closest('[data-x]');
+    if (x) { MV.Media.remove(+x.dataset.x); return; }
+    const it = e.target.closest('.item');
+    if (it) MV.Media.gotoItem(+it.dataset.i);
   });
+  MV.on('library', renderLibSoon);
+  MV.on('thumb', it => {
+    const i = MV.Media.lib.items.indexOf(it);
+    const el = q(`.item[data-i="${i}"] .th`);
+    if (el && it.thumb) el.style.backgroundImage = `url(${it.thumb})`;
+  });
+  MV.on('media', name => {
+    S.slideT = 0; S.slideBeat = 0;
+    const L = MV.Media.lib;
+    q('#nowPlaying').textContent = MV.Media.live ? MV.Media.live : (name === 'None' ? 'Nothing loaded' : `${name}  ·  ${L.pos + 1} / ${L.order.length}`);
+    renderLibSoon();
+  });
+  MV.on('mediaError', n => toast(`Couldn't play ${n}, skipping`));
 
-  // intro
-  document.querySelectorAll('#intro [data-go]').forEach(b => b.addEventListener('click', () => {
-    $('#intro').classList.add('gone');
-    MV.Audio.ensure();
-    ({ mic: goMic, song: goSong, tab: () => goScreen(true), demo: () => {} })[b.dataset.go]();
-  }));
+  // drag & drop (works on the output window and the popped-out controls)
+  function wireDrop(win) {
+    let n = 0;
+    const body = win.document.body;
+    win.addEventListener('dragenter', e => { e.preventDefault(); n++; document.body.classList.add('dragging'); });
+    win.addEventListener('dragleave', () => { if (--n <= 0) { n = 0; document.body.classList.remove('dragging'); } });
+    win.addEventListener('dragover', e => e.preventDefault());
+    win.addEventListener('drop', async e => {
+      e.preventDefault(); n = 0; document.body.classList.remove('dragging');
+      const files = await MV.Media.filesFromDrop(e.dataTransfer);
+      const audio = files.filter(f => (f.type || '').startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(f.name));
+      const media = files.filter(f => !audio.includes(f));
+      if (audio.length) playSong(audio[0]);
+      if (media.length) addFiles(media);
+      $('#intro').classList.add('gone');
+    });
+    void body;
+  }
+  wireDrop(window);
 
-  // ---------- UI visibility ----------
-  function toggleUI() { document.body.classList.toggle('hideui'); }
-  $('#toggle').addEventListener('click', toggleUI);
+  // ================= VIEW MODES =================
+  function toggleUI() {
+    if (popped) return;
+    if (document.body.classList.contains('clean')) { setClean(false); return; }
+    document.body.classList.toggle('hideui');
+  }
+  function setClean(on) {
+    if (popped) return;
+    document.body.classList.toggle('clean', on);
+    if (!on) document.body.classList.remove('hideui');
+  }
+  $('#fab').addEventListener('click', toggleUI);
+  q('#qHide').addEventListener('click', () => { if (popped) dock(); else toggleUI(); });
+  q('#bClean').addEventListener('click', () => { setClean(true); toastAfterClean(); });
+  function toastAfterClean() {
+    const t = $('#toastMain');
+    document.body.classList.remove('clean');
+    toast('Clean output. Press O or Esc, or double-click, to bring the controls back.', 2500);
+    document.body.classList.add('clean');
+    t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500);
+  }
+  canvas.addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) setClean(false); });
+
   let idleT;
   addEventListener('pointermove', () => {
     document.body.classList.remove('idle'); clearTimeout(idleT);
-    idleT = setTimeout(() => document.body.classList.add('idle'), 2000);
+    idleT = setTimeout(() => document.body.classList.add('idle'), 2200);
   });
 
   function fullscreen() {
+    if (popped) return toast('Click the output window and press F there.');
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen().catch(() => toast('Fullscreen isn\'t allowed here'));
   }
-  $('#bFull').addEventListener('click', fullscreen);
+  q('#bFull').addEventListener('click', fullscreen);
 
-  // ---------- record & snapshot ----------
-  let rec = null, recStart = 0;
+  // ---------- pop-out controls ----------
+  function popOut() {
+    if (popped && ctlWin && !ctlWin.closed) { ctlWin.focus(); return; }
+    const w = window.open('', 'muvis-controls', 'width=420,height=940');
+    if (!w) return toast('Pop-up blocked. Allow pop-ups for this page and try again.', 5000);
+    ctlWin = w;
+    const d = w.document;
+    d.open();
+    d.write('<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MuVis controls</title></head><body class="popped"></body></html>');
+    d.close();
+    const st = d.createElement('style'); st.textContent = $('#muvis-css').textContent; d.head.appendChild(st);
+    document.querySelectorAll('link[rel=stylesheet][href^="https:"]').forEach(l => { const n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n); });
+    d.body.appendChild(d.adoptNode(panel));
+    popped = true;
+    document.body.classList.add('clean');
+    document.body.classList.remove('hideui');
+    q('#bPop').textContent = 'Dock controls';
+    q('#qHide').textContent = 'Dock';
+    w.addEventListener('keydown', onKey);
+    w.addEventListener('pagehide', dock);
+    wireDrop(w);
+    w.focus();
+  }
+  function dock() {
+    if (!popped) return;
+    popped = false;
+    try { document.body.appendChild(document.adoptNode(panel)); } catch (e) { location.reload(); return; }
+    document.body.classList.remove('clean');
+    const w = ctlWin; ctlWin = null;
+    if (w && !w.closed) w.close();
+    q('#bPop').textContent = 'Pop out controls';
+    q('#qHide').textContent = 'Hide';
+  }
+  q('#bPop').addEventListener('click', () => (popped ? dock() : popOut()));
+  setInterval(() => { if (popped && (!ctlWin || ctlWin.closed)) dock(); }, 800);
+  addEventListener('beforeunload', () => { save(); if (ctlWin && !ctlWin.closed) ctlWin.close(); });
+
+  // ================= STATE: save / presets / OBS link =================
+  function snapshot(kind) {
+    const o = { app: 'muvis', v: 1, P: {}, V: {}, scene: S.scene, pal: palT, locked: [] };
+    for (const k in P) {
+      if (kind === 'look' && (P[k].g === 'audio' || P[k].g === 'bands')) continue;
+      if (kind === 'look' && k === 'scale') continue;
+      o.P[k] = +(+P[k].t).toFixed(4);
+      if (P[k].locked) o.locked.push(k);
+    }
+    for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
+    if (kind === 'full') { o.fav = [...fav]; o.dev = devPref; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    return o;
+  }
+  function applyState(o) {
+    if (!o || o.app !== 'muvis') return false;
+    for (const k in o.P || {}) if (P[k]) { P[k].v = P[k].t = clamp(+o.P[k], P[k].min, P[k].max); }
+    if (o.locked) for (const k in P) P[k].locked = o.locked.includes(k);
+    for (const k in o.V || {}) if (SEL[k] && k !== 'followAudio') setSel(k, o.V[k]);
+    if (Array.isArray(o.pal) && o.pal.length === 4) { palT = o.pal.map(a => a.slice()); pal = o.pal.map(a => a.slice()); }
+    if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); buildScenes(); }
+    if (typeof o.scene === 'number') setScene(o.scene, true);
+    if (o.dev) devPref = o.dev;
+    syncSliders(true); autoUI();
+    return true;
+  }
+  const KEY = 'muvis.state.v1', PKEY = 'muvis.presets.v1';
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  };
+  function save() { if (!OBS) store.set(KEY, snapshot('full')); }
+  let saveT; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 600); }
+  setInterval(save, 4000);
+
+  const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+
+  // built-in presets (partial: anything left out keeps its current value)
+  const BUILTIN = {
+    'Deep fractal dive': { app: 'muvis', scene: 1, P: { fb: .9, fbZoom: 1.02, fbRot: .006, glow: .5, chroma: .5, mediaLayer: 0, speed: 1 }, V: { auto: 'timer', pool: 'fractal', mirror: 0 } },
+    'Photo booth neon': { app: 'muvis', scene: 12, P: { fb: .8, fbZoom: 1.01, mediaLayer: 0, glow: .7, mEdge: .4, kal: 1 }, V: { auto: 'beats', pool: 'media', cmode: 0, advance: 'beats' } },
+    'VHS memories': { app: 'muvis', scene: 15, P: { fb: .45, grain: .5, chroma: 1.4, glow: .25, mediaLayer: 0, mSat: .8, vign: .7 }, V: { pool: 'media', cmode: 0, advance: 'timer', xType: 4 } },
+    'Calm slideshow': { app: 'muvis', scene: 9, P: { fb: .7, chaos: .1, speed: .6, kb: .9, xTime: 2.5, slideSecs: 10, mediaLayer: .35, glow: .3 }, V: { auto: 'off', advance: 'timer', xType: 0, blend: 0 } },
+    'Kaleido rave': { app: 'muvis', scene: 8, P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3 } },
+  };
+  function renderPresets() {
+    const mine = store.get(PKEY) || {};
+    const rows = Object.keys(BUILTIN).map(n => ({ n, b: 1 })).concat(Object.keys(mine).map(n => ({ n, b: 0 })));
+    q('#presetList').innerHTML = rows.map(r => `<div class="preset"><span>${esc(r.n)}${r.b ? ' <small style="color:var(--dim)">built-in</small>' : ''}</span><button data-load="${esc(r.n)}" data-b="${r.b}">Load</button>${r.b ? '' : `<button class="del" data-del="${esc(r.n)}">Delete</button>`}</div>`).join('');
+  }
+  q('#presetList').addEventListener('click', e => {
+    const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
+    if (l) { const src = l.dataset.b === '1' ? BUILTIN : (store.get(PKEY) || {}); applyState(src[l.dataset.load]); toast('Loaded ' + l.dataset.load); save(); }
+    if (d) { const m = store.get(PKEY) || {}; delete m[d.dataset.del]; store.set(PKEY, m); renderPresets(); }
+  });
+  q('#bPresetSave').addEventListener('click', () => {
+    const name = q('#presetName').value.trim() || 'Preset ' + new Date().toLocaleTimeString();
+    const m = store.get(PKEY) || {}; m[name] = snapshot('look'); store.set(PKEY, m);
+    q('#presetName').value = ''; renderPresets(); toast('Saved ' + name);
+  });
+  async function copyText(text) {
+    try { await panel.ownerDocument.defaultView.navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+  }
+  q('#bExport').addEventListener('click', async () => {
+    const t = q('#presetText'), txt = JSON.stringify(snapshot('look'));
+    t.hidden = false; t.value = txt; t.select();
+    toast((await copyText(txt)) ? 'Preset copied to the clipboard' : 'Copy the text in the box');
+  });
+  q('#bImport').addEventListener('click', () => {
+    const t = q('#presetText');
+    if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a preset into the box, then click Import again'); return; }
+    try { applyState(JSON.parse(t.value)) ? toast('Preset imported') : toast('That isn\'t a MuVis preset'); }
+    catch (e) { toast('That text couldn\'t be read as a preset'); }
+  });
+  q('#bReset').addEventListener('click', () => {
+    for (const k in P) { P[k].v = P[k].t = P[k].d; P[k].locked = false; }
+    for (const k in SEL) if (!SEL[k].dev) setSel(k, SEL[k].v);
+    palT = PRESET_PALS[0].map(v => v.slice());
+    setScene(0, true); syncSliders(true); R.clearTrails(); toast('Reset to defaults');
+  });
+
+  function obsLink() {
+    const u = new URL(location.href); u.search = ''; u.hash = '';
+    const ps = new URLSearchParams();
+    ps.set('obs', '1');
+    if (MV.Audio.isDevice && devPref) ps.set('audio', devPref.label || 'default');
+    if (V.channel !== 'mix') ps.set('ch', V.channel);
+    if (V.transparent) ps.set('transparent', '1');
+    if (V.res !== 'auto') ps.set('res', V.res);
+    ps.set('fps', String(V.fps));
+    if (P.gain.v !== 1) ps.set('gain', (+P.gain.v).toFixed(2));
+    if (V.bandMode !== 'auto') ps.set('bands', 'manual');
+    const bg = [0, 1, 2, 3, 4, 5].map(i => (+P['b' + i].v).toFixed(2));
+    if (bg.some(x => x !== '1.00')) ps.set('bg', bg.join(','));
+    ps.set('p', b64e(JSON.stringify(snapshot('look'))));
+    return u.toString() + '?' + ps.toString();
+  }
+  q('#bObsLink').addEventListener('click', async () => {
+    const link = obsLink(), t = q('#obsLink');
+    t.hidden = false; t.value = link; t.select();
+    if (!MV.Audio.isDevice) toast('Tip: pick an audio input first so the link includes it.', 4000);
+    else toast((await copyText(link)) ? 'Link copied. Paste it into an OBS Browser Source.' : 'Copy the link from the box');
+  });
+  renderPresets();
+
+  // ================= CAPTURE =================
+  let rec = null, recStart = 0, snapReq = false;
   function download(blob, name) {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 8000);
   }
-  const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-  $('#bRec').addEventListener('click', () => {
+  const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`; };
+  q('#bRec').addEventListener('click', () => {
     if (rec) { rec.stop(); return; }
     if (!window.MediaRecorder) return toast('Recording isn\'t supported in this browser');
     const tracks = [...canvas.captureStream(60).getVideoTracks(), ...MV.Audio.recStream.getAudioTracks()];
-    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
-      .find(m => MediaRecorder.isTypeSupported(m)) || '';
+    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
     const chunks = [];
-    rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 12e6 } : {});
+    rec = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: 16e6 } : {});
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
       const type = rec.mimeType || 'video/webm';
-      download(new Blob(chunks, { type }), `muvis-${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`);
-      rec = null; $('#bRec').classList.remove('rec'); $('#bRec').textContent = '● Record';
+      download(new Blob(chunks, { type }), `muvis_${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`);
+      rec = null; q('#bRec').classList.remove('rec'); q('#bRec').textContent = 'Record';
     };
     rec.start(250); recStart = performance.now();
-    $('#bRec').classList.add('rec');
+    q('#bRec').classList.add('rec');
   });
-  let snapReq = false;
-  $('#bSnap').addEventListener('click', () => (snapReq = true));
+  q('#bSnap').addEventListener('click', () => (snapReq = true));
 
-  // ---------- keyboard ----------
-  addEventListener('keydown', e => {
-    if (e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox')) return;
+  // ================= KEYBOARD =================
+  function onKey(e) {
+    const t = e.target;
+    if (t && t.matches && t.matches('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === ' ') { e.preventDefault(); setScene(S.scene + 1); }
-    else if (k >= '1' && k <= '8') setScene(+k - 1);
+    if (k === ' ') { e.preventDefault(); setScene(S.scene + (e.shiftKey ? -1 : 1)); }
+    else if (k >= '1' && k <= '9') setScene(+k - 1);
+    else if (k === '0') setScene(9);
     else if (k === 'r') randomize();
-    else if (k === 'p') { newPalette(); toast('New palette'); }
+    else if (k === 'p') newPalette();
+    else if (k === 'a') cycleAuto();
     else if (k === 'f') fullscreen();
     else if (k === 'h') toggleUI();
-    else if (k === 'a') {
-      const order = ['off', 'timer', 'beats'];
-      S.auto = order[(order.indexOf(S.auto) + 1) % 3]; $('#auto').value = S.auto;
-      toast('Autopilot: ' + $('#auto').selectedOptions[0].textContent);
-    }
-    else if (k === 'k') { const o = [1, 2, 3, 4, 6, 8, 12]; P.kal.v = P.kal.t = o[(o.indexOf(P.kal.v) + 1) % o.length]; toast('Kaleidoscope ×' + P.kal.v); }
-    else if (k === 'm') { S.mirror = (S.mirror + 1) % 4; $('#mirror').value = S.mirror; }
-    else if (k === 'i') { S.invert ^= 1; $('#invert').checked = !!S.invert; }
-  });
+    else if (k === 'o') { if (!popped) { const c = document.body.classList.contains('clean'); c ? setClean(false) : (setClean(true), toastAfterClean()); } }
+    else if (k === 'escape') setClean(false);
+    else if (k === '.') MV.Media.next();
+    else if (k === ',') MV.Media.prev();
+    else if (k === 'k') { const o = [1, 2, 3, 4, 6, 8, 12]; const i = o.indexOf(Math.round(P.kal.v)); P.kal.v = P.kal.t = o[(i + 1) % o.length]; toast('Kaleidoscope ×' + P.kal.v); }
+    else if (k === 'm') setSel('mirror', (V.mirror + 1) % 4);
+    else if (k === 'i') setSel('invert', !V.invert);
+  }
+  addEventListener('keydown', onKey);
 
-  // ---------- render loop ----------
-  let last = performance.now(), frames = 0, fpsT = 0, uiT = 0;
-  const meters = [$('#mB'), $('#mM'), $('#mH')], beatDot = $('#beatDot');
+  // ================= INTRO =================
+  $('#intro').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    $('#intro').classList.add('gone');
+    MV.Audio.ensure();
+    const go = b.dataset.go;
+    if (go === 'device') { openTab('audio'); refreshDevices(true); toast('Pick your music input, then click "Listen to this input"', 4500); }
+    else if (go === 'song') goSong();
+    else if (go === 'tab') goScreen(true);
+    else if (go === 'media') { openTab('media'); q('#fMedia').click(); }
+  }));
+
+  // ================= RENDER LOOP =================
+  let last = performance.now(), lastDraw = 0, frames = 0, fpsT = 0, uiT = 0, lastRate = 1;
+  const mini = q('#miniSpec').getContext('2d');
+  const beatDot = q('#beatDot');
+  let accCss = '#8be0ff';
 
   function frame(now) {
+    requestAnimationFrame(frame);
+    const cap = +V.fps;
+    if (cap && now - lastDraw < 1000 / cap - 2) return;
+    lastDraw = now;
     const dt = Math.min(.1, (now - last) / 1000); last = now;
 
-    // ease params toward targets (randomize/chaos glide instead of snapping)
     const k = Math.min(1, dt * 1.5);
     for (const n in P) { const p = P[n]; if (p.step < 1) p.v += (p.t - p.v) * k; }
     for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) pal[i][j] += (palT[i][j] - pal[i][j]) * Math.min(1, dt * .8);
 
-    const A = MV.Audio.update(dt, now / 1000, P.sens.v);
+    const A = MV.Audio.update(dt, now / 1000, P.sens.v, P.gain.v);
     const sp = P.speed.v;
     S.T += dt * sp * (.6 + A.level * .9);
-    S.colorT += dt * P.colorSpeed.v * (.5 + A.mid);
-    S.juliaPh += dt * sp * (.05 + A.mid * .3);
+    for (let i = 0; i < 6; i++) MV.Audio.bandGain[i] = P['b' + i].v;
+    S.colorT += dt * P.colorSpeed.v * (.4 + A.upMid * 1.3);     // upper mids push color
+    S.juliaPh += dt * sp * (.05 + A.lowMid * .35);              // lower mids drift fractals
+    S.rotAcc = (S.rotAcc || 0) + dt * sp * A.lowMid * .12;       // ...and spin the view
+    S.mRot += dt * P.mSpin.v;
     if (S.scene === 1) {
-      S.zoomLn += dt * sp * (.14 + A.bass * .25);
+      S.zoomLn += dt * sp * (.14 + A.sub * .2 + A.bass * .15);
       if (S.zoomLn > 9.5) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
     }
-    if (S.auto === 'timer') { S.autoTimer += dt; if (S.autoTimer >= P.autoN.v) { S.autoTimer = 0; randomize(true); } }
+    if (V.auto === 'timer') { S.autoTimer += dt; if (S.autoTimer >= P.autoN.v) { S.autoTimer = 0; randomize(true); } }
 
-    const hasMedia = MV.Media.upload(R.gl, R.mediaTex);
-    R.resize(P.scale.v);
+    // slideshow timing
+    const Mm = MV.Media;
+    Mm.opts.xTime = P.xTime.v;
+    if (Math.abs(P.vRate.v - lastRate) > .01) { lastRate = P.vRate.v; Mm.setRate(lastRate); }
+    if (!Mm.live && Mm.lib.items.length > 1) {
+      const cur = Mm.current;
+      const timed = V.advance === 'timer' || (V.advance === 'videoEnd' && !cur.isVideo);
+      if (timed && cur.el) { S.slideT += dt; if (S.slideT >= P.slideSecs.v) { S.slideT = 0; Mm.next(); } }
+    }
+    Mm.tick(dt);
+    const M = Mm.upload(R.gl, R.mediaTex);
+    const kbDur = V.advance === 'timer' ? P.slideSecs.v : 12;
+    const kbA = Mm.kenBurns(M.A, now, kbDur, P.kb.v), kbB = Mm.kenBurns(M.B, now, kbDur, P.kb.v);
 
-    const jr = .7885 + A.bass * .012;
-    const d = P.detail.v;
-    const spot = MANDEL_SPOTS[S.spot];
-    R.draw(MV.Audio.spec, {
-      T: S.T, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: A.beat,
-      uHasMedia: hasMedia ? 1 : 0, uMediaAspect: MV.Media.state.aspect, uMediaFlip: MV.Media.state.flip ? 1 : 0,
-      uScene: S.scene,
-      uFb: P.fb.v, uFbZoom: P.fbZoom.v + A.bass * .006 * P.pulse.v, uFbRot: P.fbRot.v, uFbHue: P.fbHue.v,
+    R.resize(P.scale.v, V.res === 'auto' ? null : V.res.split('x').map(Number));
+
+    const d = P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
+    R.draw(S.scene, MV.Audio.spec, {
+      T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: A.beat,
+      uSub: A.sub, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
+      uHasMedia: M.hasA || M.hasB ? 1 : 0, uHasB: M.hasB ? 1 : 0,
+      uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
+      uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
+      uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: S.mRot,
+      uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: V.cmode, uEdge: P.mEdge.v,
+      uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: P.mFlash.v,
+      uFb: P.fb.v, uFbZoom: P.fbZoom.v + A.sub * .008 * P.pulse.v, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
       uWarp: P.warp.v, uMediaMix: P.mediaMix.v, uMediaLayer: P.mediaLayer.v, uMediaDisp: P.mediaDisp.v,
-      uBlend: S.blend, uPulse: P.pulse.v, uKal: Math.round(P.kal.v), uColorT: S.colorT,
+      uBlend: V.blend, uPulse: P.pulse.v, uKal: Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
-      uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: Math.sin(S.T * .07) * .6,
+      uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: Math.sin(S.T * .07) * .6 + S.rotAcc,
       uC: [jr * Math.cos(S.juliaPh), jr * Math.sin(S.juliaPh)],
-      uCenter: spot,
+      uCenter: MANDEL_SPOTS[S.spot],
       uK: [.8 + .15 * Math.sin(S.T * .13) + A.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
       pa: pal[0], pb: pal[1], pc: pal[2], pd: pal[3],
+      uRip: rip,
     }, {
-      uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: S.mirror, uInvert: S.invert,
+      uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: V.mirror, uInvert: V.invert ? 1 : 0,
       uBeat: A.beat, uFlash: P.flash.v, uPoster: Math.round(P.poster.v), uHigh: A.high,
-    });
+      uVib: P.vib.v, uPunch: P.punch.v, uGlow: P.glow.v * (1 + A.upMid * .6), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
+    }, M.A.i, M.B.i);
 
-    if (snapReq) {
-      snapReq = false;
-      canvas.toBlob(b => b && download(b, `muvis-${stamp()}.png`), 'image/png');
+    if (snapReq) { snapReq = false; canvas.toBlob(b => b && download(b, `muvis_${stamp()}.png`), 'image/png'); }
+
+    // ---- UI (skipped when nobody can see the panel) ----
+    const panelVisible = popped || !(document.body.classList.contains('hideui') || document.body.classList.contains('clean'));
+    if (panelVisible) {
+      for (let i = 0; i < 6; i++) { const m = sliderUI['b' + i].meter; if (m) m.style.width = Math.min(100, A.bands[i] * 75) + '%'; }
+      beatDot.style.opacity = .15 + A.beat * .85;
+      const cw = mini.canvas.width, ch = mini.canvas.height, n = 64, bw = cw / n;
+      mini.clearRect(0, 0, cw, ch);
+      mini.fillStyle = accCss;
+      for (let i = 0; i < n; i++) {
+        const v = MV.Audio.spec[Math.floor(i * 7.9)] / 255;
+        const h = Math.max(2, v * ch);
+        mini.globalAlpha = .35 + v * .65;
+        mini.fillRect(i * bw + 1, ch - h, bw - 3, h);
+      }
+      mini.globalAlpha = 1;
     }
-
-    // lightweight UI updates
-    meters[0].style.height = Math.min(100, A.bass * 70) + '%';
-    meters[1].style.height = Math.min(100, A.mid * 70) + '%';
-    meters[2].style.height = Math.min(100, A.high * 70) + '%';
-    beatDot.style.opacity = .15 + A.beat * .85;
     frames++; fpsT += dt; uiT += dt;
     if (uiT > .25) {
-      uiT = 0; syncSliders();
-      const c = i => Math.round(255 * clamp(pal[0][i] + pal[1][i] * Math.cos(6.2832 * (pal[2][i] * (S.colorT + .3) + pal[3][i])), .35, 1));
-      document.documentElement.style.setProperty('--acc', `rgb(${c(0)},${c(1)},${c(2)})`);
-      if (rec) { const s = Math.floor((now - recStart) / 1000); $('#bRec').textContent = `■ Stop ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+      uiT = 0;
+      if (panelVisible) syncSliders();
+      const c = i => Math.round(255 * clamp(pal[0][i] + pal[1][i] * Math.cos(6.2832 * (pal[2][i] * (S.colorT + .3) + pal[3][i])), .4, 1));
+      accCss = `rgb(${c(0)},${c(1)},${c(2)})`;
+      document.documentElement.style.setProperty('--acc', accCss);
+      if (popped) panel.ownerDocument.documentElement.style.setProperty('--acc', accCss);
+      const bpm = q('#chipBpm');
+      bpm.hidden = !A.bpm; if (A.bpm) bpm.textContent = A.bpm + ' BPM';
+      if (rec) { const s = Math.floor((now - recStart) / 1000); q('#bRec').textContent = `Stop ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     }
-    if (fpsT > 1) { $('#fps').textContent = `${Math.round(frames / fpsT)} fps · ${canvas.width}×${canvas.height}`; frames = 0; fpsT = 0; }
-
-    requestAnimationFrame(frame);
+    if (fpsT > 1) { q('#fps').textContent = `${Math.round(frames / fpsT)} fps · ${canvas.width}×${canvas.height} canvas`; frames = 0; fpsT = 0; }
   }
+
+  // ================= STARTUP =================
+  setScene(0, true);
+  const saved = OBS ? null : store.get(KEY);
+  if (saved) { applyState(saved); if (saved.tab) openTab(saved.tab); }
+  if (url.get('p')) { try { applyState(JSON.parse(b64d(url.get('p')))); } catch (e) { console.warn('bad preset in URL', e); } }
+  if (url.get('ch')) setSel('channel', url.get('ch'));
+  if (url.get('transparent')) setSel('transparent', url.get('transparent') !== '0');
+  if (url.get('res')) setSel('res', url.get('res'));
+  if (url.get('fps')) setSel('fps', +url.get('fps'));
+  if (url.get('gain')) P.gain.v = P.gain.t = clamp(+url.get('gain'), 0, 4);
+  if (url.get('bands')) setSel('bandMode', url.get('bands') === 'manual' ? 'manual' : 'auto');
+  if (url.get('bg')) url.get('bg').split(',').forEach((x, i) => { const p = P['b' + i]; if (p && isFinite(+x)) p.v = p.t = clamp(+x, 0, 3); });
+  if (url.has('scene')) setScene(+url.get('scene') - 1, true);
+  for (const k in SEL) selUI[k] && selUI[k]();
+  syncSliders(true); autoUI();
+
+  (async () => {
+    const want = url.get('audio');
+    if (want) {
+      try {
+        const r = await MV.Audio.useDevice(null, want === 'default' ? null : want);
+        devPref = { id: r.id, label: r.label };
+      } catch (e) { console.warn('MuVis: could not open audio input', want, e); }
+    } else if (devPref && !OBS) {
+      // reconnect to the last input automatically if the browser already allows it
+      let granted = false;
+      try { granted = (await navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch (e) {}
+      if (granted) {
+        try { await MV.Audio.useDevice(devPref.id === 'default' ? null : devPref.id, devPref.label === 'default' ? null : devPref.label); } catch (e) { console.warn(e); }
+      }
+    }
+    refreshDevices(false);
+  })();
+
+  if (OBS || saved) $('#intro').classList.add('gone');
   requestAnimationFrame(frame);
+
+  MV.app = { randomize, setScene, P, V, S, snapshot, applyState };   // handy from the console
 })();
