@@ -238,12 +238,12 @@ vec3 sMandel(vec2 p){
 vec3 sTunnel(vec2 p){
   p = kal(p, uKal);
   float r = length(p) + 1e-3, a = atan(p.y,p.x);
-  vec2 tuv = vec2(a/TAU*2. + T*.04, .35/r + T*.6);
-  float rings = spec(fract(tuv.y*.15));
-  vec3 c = pal(tuv.y*.08 + uColorT)*(.15 + rings*1.8)*(.6 + .4*sin(tuv.x*TAU*4.));
-  c += mediaT(tuv*vec2(1., .5))*uMediaMix*(.6 + uBass*.8);
-  c *= smoothstep(0., .45, r);
-  c += pal(uColorT + .5)*.02/(r*r + .02)*uBass;
+  vec2 tuv = vec2(a/TAU*2. + T*.03, .35/r + T*.2);              // gentle forward drift
+  float rings = spec(fract(tuv.y*.08))*.5 + .25;                  // rings breathe instead of strobing
+  vec3 c = pal(tuv.y*.05 + uColorT)*rings*(.75 + .25*sin(tuv.x*TAU*4.));
+  c += mediaT(tuv*vec2(1., .5))*uMediaMix*(.6 + uLevel*.25);
+  c *= smoothstep(.04, .45, r);                                   // fades out before the stripes get tight
+  c += pal(uColorT + .5)*.012/(r*r + .04)*.6;
   return c;
 }
 #endif
@@ -359,15 +359,15 @@ vec3 sDroste(vec2 p){
   p = kal(p, uKal);
   float r = length(p) + 1e-4, a = atan(p.y,p.x);
   float sc = log(3.);
-  float lr = log(r) - T*(.25 + uLevel*.2);
+  float lr = log(r) - T*.1;
   float k = floor(lr/sc), f = lr - k*sc;
-  float ang = a + f*.6 + k*.3 + T*.05;
+  float ang = a + f*.3 + k*.2 + T*.03;
   vec2 q = exp(f)*vec2(cos(ang), sin(ang));
   vec3 m = mediaP(q*.42);
-  m *= .75 + spec(fract(k*.17))*.8;
+  m *= .85 + spec(fract(k*.17))*.3;
   float edge = min(f, sc - f);
-  m += pal(k*.2 + uColorT)*smoothstep(.06, 0., edge)*(.6 + uBass*1.2);
-  return m*smoothstep(0., .08, r);
+  m += pal(k*.2 + uColorT)*smoothstep(.05, 0., edge)*.3;
+  return m*smoothstep(.03, .2, r);
 }
 #endif
 
@@ -784,21 +784,21 @@ vec3 sCorridor(vec2 p){
   vec2 a = abs(p);
   float ax = a.x/ar*1.2;
   float d = max(ax, a.y);
-  float z = .3/max(d, .02) + T*(.9 + uSub*.7);
+  float z = .3/max(d, .02) + T*.3;
   vec2 w = ax > a.y ? vec2(p.y/max(a.x, 1e-3), z) : vec2(p.x/max(a.y, 1e-3), z);
   vec2 cell = fract(w*vec2(2., 1.));
   vec3 tex = mediaT(fract(w*vec2(.5, .25)));
-  float frame = step(.06, cell.x)*step(.06, cell.y)*step(cell.x, .94)*step(cell.y, .94);
-  float fog = smoothstep(0., .5, d);
-  vec3 c = mix(pal(uColorT)*.12, tex*.8, frame)*fog;
-  c += vec3(1.)*exp(-d*9.)*(.8 + uBeat*.5);
-  return c + pal(uColorT + .5)*.004/(abs(ax - a.y) + .004)*.25*fog;
+  float frame = smoothstep(.03, .1, cell.x)*smoothstep(.03, .1, cell.y)*smoothstep(.97, .9, cell.x)*smoothstep(.97, .9, cell.y);
+  float fog = smoothstep(.06, .6, d);                             // far walls melt into soft light, no shimmer
+  vec3 c = mix(pal(uColorT)*.15, tex*.75, mix(1., frame, .5))*fog;
+  c += mix(vec3(1.), pal(uColorT), .3)*exp(-d*7.)*.5;
+  return c + pal(uColorT + .5)*.003/(abs(ax - a.y) + .006)*.12*fog;
 }
 #endif
 #if SCENE == 34
 // hyperspace star streaks with a faint nebula
 vec3 sStars(vec2 p){
-  float speed = .25 + uSub*.6 + uBass*.3;
+  float speed = .12 + uLevel*.06;
   float n1 = fbm(p*1.3 + T*.02);
   vec3 c = pal(n1 + uColorT)*smoothstep(.45, .9, fbm(p*2.1 - T*.03 + n1))*.28;
   vec2 dir = normalize(p + 1e-4);
@@ -809,12 +809,13 @@ vec3 sStars(vec2 p){
     vec2 q = p*sc + fl*13.;
     vec2 id = floor(q), f = fract(q) - .5;
     float h = hash(id + fl);
-    if(h < .6) continue;
+    if(h < .7) continue;
     vec2 d = f - (vec2(hash(id + 3.), hash(id + 7.)) - .5)*.6;
     float along = dot(d, dir), across = dot(d, vec2(-dir.y, dir.x));
-    float len = .04 + speed*z*z*length(p)*.8;
+    float len = .03 + speed*z*z*length(p)*.6;
     float st = smoothstep(.05, 0., abs(across))*smoothstep(len, 0., abs(along));
-    c += mix(vec3(1.), pal(h + uColorT), .35)*st*z*(1.4 + uHigh);
+    float life = smoothstep(0., .35, z)*smoothstep(1., .75, z);   // fade in and out, never pop
+    c += mix(vec3(1.), pal(h + uColorT), .35)*st*life*(.9 + uHigh*.3);
   }
   return c;
 }

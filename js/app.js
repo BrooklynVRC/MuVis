@@ -113,6 +113,7 @@
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
     pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    comfort:     { type: 'tog', label: 'Easy on the eyes', h: 'Softens beat flashes, zoom pulses and harsh cuts so it stays pleasant to watch. Turn off for harder, punchier visuals.', v: true, dev: 1, on: v => (MV.Media.opts.gentle = v) },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], ['cut', 'Cut (instant)'], [0, 'Crossfade'], [1, 'Dissolve'], [2, 'Zoom through'], [3, 'Spin out'], [4, 'Wipe'], [5, 'Flash'], [6, 'Melt'], [7, 'Glitch'], [8, 'Iris']], v: 'auto' },
     chaosMode:   { type: 'seg', label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
     randPal:     { type: 'tog', label: 'Also change the palette', v: true },
@@ -393,10 +394,14 @@
     let type, dur;
     if (V.sceneX === 'auto') {
       const e = typeof energy === 'function' ? energy() : .5;
-      if (e > .85) { type = pick([5, 7, 2]); dur = rand(.25, .45); }
+      if (V.comfort) {
+        if (e > .85) { type = pick([2, 0, 3]); dur = rand(.7, 1); }
+        else if (e > .6) { type = pick([0, 1, 4, 8]); dur = rand(1, 1.4); }
+        else { type = pick([0, 1, 6, 0]); dur = rand(1.8, 2.8); }
+      } else if (e > .85) { type = pick([5, 7, 2]); dur = rand(.25, .45); }
       else if (e > .6) { type = pick([2, 3, 4, 8, 1]); dur = rand(.7, 1.1); }
       else { type = pick([0, 1, 6, 0]); dur = rand(1.6, 2.6); }
-    } else if (V.sceneX === 'mix') { type = Math.floor(Math.random() * 9); dur = P.sxTime.v; }
+    } else if (V.sceneX === 'mix') { type = pick(V.comfort ? [0, 1, 2, 3, 4, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8]); dur = P.sxTime.v; }
     else { type = V.sceneX; dur = P.sxTime.v; }
     if (len) { type = V.sceneX === 'auto' || V.sceneX === 'mix' ? 0 : type; dur = Math.min(dur, len); }
     if (SX.t < 1 && SX.t > .05) return;   // already mid-transition: keep it going rather than freezing a half-blend
@@ -450,8 +455,8 @@
   function autoCut(kind) {
     const e = energy();
     let types, time;
-    if (kind === 'drop') { types = ['Flash', 'Glitch blocks', 'Hard cut']; time = .18; }
-    else if (e > .85) { types = ['Glitch blocks', 'Flash', 'Hard cut', 'Push', 'Zoom through']; time = rand(.12, .3); }
+    if (kind === 'drop') { types = V.comfort ? ['Zoom through', 'Crossfade'] : ['Flash', 'Glitch blocks', 'Hard cut']; time = V.comfort ? .5 : .18; }
+    else if (e > .85) { types = V.comfort ? ['Push', 'Zoom through', 'Wipe', 'Iris'] : ['Glitch blocks', 'Flash', 'Hard cut', 'Push', 'Zoom through']; time = V.comfort ? rand(.45, .7) : rand(.12, .3); }
     else if (e > .6) { types = ['Wipe', 'Zoom through', 'Push', 'Iris', 'Pixel morph']; time = rand(.45, .9); }
     else { types = ['Crossfade', 'Dissolve', 'Luma burn', 'Liquid']; time = rand(1.4, 2.4); }
     if (V.xType >= 0 && kind !== 'drop') types = [MV.Media.TRANSITIONS[V.xType]];
@@ -479,7 +484,7 @@
     if (!autoEditOn()) return;
     AE.beats++;
     const e = energy();
-    const need = e > .88 ? 4 : e > .68 ? 8 : e > .45 ? 16 : 32;
+    const need = (e > .88 ? 4 : e > .68 ? 8 : e > .45 ? 16 : 32) * (V.comfort ? 2 : 1);
     if (AE.beats >= need && AE.since > .45) autoCut();
   }
   function showHint() {
@@ -1290,18 +1295,23 @@
     R.resize(P.scale.v, V.res === 'auto' ? null : V.res.split('x').map(Number));
 
     const d = P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
+    // easy on the eyes: halve beat jolts, cap flashes and zoom pulses
+    const soft = V.comfort;
+    const beatV = soft ? A.beat * .45 : A.beat;
+    const pulseV = soft ? Math.min(P.pulse.v, .5) : P.pulse.v;
+    const subV = soft ? A.sub * .6 : A.sub;
     R.draw(S.scene, MV.Audio.spec, {
-      T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: A.beat,
-      uSub: A.sub, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
+      T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
+      uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
       uHasMedia: M.hasA || M.hasB ? 1 : 0, uHasB: M.hasB ? 1 : 0,
       uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
       uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
       uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: S.mRot,
       uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: V.cmode, uEdge: P.mEdge.v,
-      uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: P.mFlash.v,
-      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: P.fb.v, uFbZoom: P.fbZoom.v + A.sub * .008 * P.pulse.v, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
+      uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .1) : P.mFlash.v,
+      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: P.fb.v, uFbZoom: P.fbZoom.v + subV * .008 * pulseV, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
       uWarp: P.warp.v, uMediaMix: P.mediaMix.v, uMediaLayer: P.mediaLayer.v, uMediaDisp: P.mediaDisp.v,
-      uBlend: V.blend, uPulse: P.pulse.v, uKal: Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
+      uBlend: V.blend, uPulse: pulseV, uKal: Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
       uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: Math.sin(S.T * .07) * .6 + S.rotAcc,
       uC: [jr * Math.cos(S.juliaPh), jr * Math.sin(S.juliaPh)],
@@ -1311,9 +1321,9 @@
       uRip: rip,
     }, {
       uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: V.mirror, uInvert: V.invert ? 1 : 0,
-      uBeat: A.beat, uFlash: P.flash.v, uPoster: Math.round(P.poster.v), uHigh: A.high,
+      uBeat: beatV, uFlash: soft ? Math.min(P.flash.v, .12) : P.flash.v, uPoster: Math.round(P.poster.v), uHigh: A.high,
       uLimit: P.limit.v, uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
-      uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: A.beat * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
+      uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: beatV * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
       uVib: P.vib.v, uPunch: P.punch.v, uGlow: P.glow.v * (1 + A.upMid * .6), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
     }, M.A.i, M.B.i);
 
