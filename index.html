@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuVis</title>
+<meta name="description" content="MuVis is a browser music visualizer built on fractals, feedback trails and randomness. It reacts to your mic, songs, video soundtracks or shared tab audio, and you can mix your own images, videos, webcam or screen capture into it.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<button id="toggle" class="fab" title="Show / hide controls (H)">☰</button>
+
+<aside id="panel">
+  <header>
+    <h1>MuVis</h1>
+    <div class="meters">
+      <span><i id="mB"></i></span><span><i id="mM"></i></span><span><i id="mH"></i></span><b id="beatDot"></b>
+    </div>
+  </header>
+
+  <section>
+    <h2>Sound</h2>
+    <div class="row">
+      <button class="btn" id="bMic">Mic</button>
+      <button class="btn" id="bSong">Song file</button>
+      <button class="btn" id="bTabAudio">Tab / system audio</button>
+    </div>
+    <audio id="aud" controls hidden></audio>
+    <p class="status">Driving visuals: <span id="sAudio">Demo signal</span></p>
+  </section>
+
+  <section>
+    <h2>Visual source</h2>
+    <div class="row">
+      <button class="btn" id="bMedia">Image / video</button>
+      <button class="btn" id="bCam">Camera</button>
+      <button class="btn" id="bScreen">Screen</button>
+      <button class="btn ghost" id="bClear">Clear</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="bVidAudio" hidden>Use this video's sound</button>
+    </div>
+    <p class="status">Showing: <span id="sMedia">None</span></p>
+    <div id="g-media"></div>
+    <label class="sel">Layer blend
+      <select id="blend">
+        <option value="0">Screen</option><option value="1">Multiply</option><option value="2">Difference</option>
+        <option value="3">Visuals over media</option><option value="4">Replace</option>
+      </select>
+    </label>
+  </section>
+
+  <section>
+    <h2>Scenes</h2>
+    <div id="scenes" class="grid"></div>
+  </section>
+
+  <section>
+    <h2>Randomness</h2>
+    <div class="row">
+      <button class="btn hot" id="bRand">Randomize (R)</button>
+      <button class="btn" id="bPal">New palette (P)</button>
+    </div>
+    <label class="sel">Autopilot
+      <select id="auto">
+        <option value="off">Off</option><option value="timer" selected>Every N seconds</option><option value="beats">Every N beats</option>
+      </select>
+    </label>
+    <div id="g-random"></div>
+    <p class="hint">Click a slider's name to lock it so randomizing leaves it alone.</p>
+  </section>
+
+  <section>
+    <h2>Motion &amp; color</h2>
+    <div id="g-motion"></div>
+  </section>
+
+  <section>
+    <h2>Trails</h2>
+    <div id="g-trails"></div>
+    <div class="row"><button class="btn ghost" id="bClearTrails">Wipe trails</button></div>
+  </section>
+
+  <section>
+    <h2>Post effects</h2>
+    <div id="g-post"></div>
+    <label class="sel">Mirror
+      <select id="mirror"><option value="0">None</option><option value="1">Left ↔ right</option><option value="2">Top ↕ bottom</option><option value="3">Quad</option></select>
+    </label>
+    <label class="chk"><input type="checkbox" id="invert"> Invert colors</label>
+  </section>
+
+  <section>
+    <h2>Audio &amp; performance</h2>
+    <div id="g-perf"></div>
+    <p class="status" id="fps"></p>
+  </section>
+
+  <section>
+    <h2>Output</h2>
+    <div class="row">
+      <button class="btn" id="bFull">Fullscreen (F)</button>
+      <button class="btn" id="bRec">● Record</button>
+      <button class="btn" id="bSnap">Snapshot</button>
+    </div>
+  </section>
+
+  <footer>
+    <b>Keys</b> Space next scene · 1–8 pick scene · R randomize · P palette · A autopilot · K kaleidoscope · M mirror · I invert · F fullscreen · H hide UI · drop files anywhere
+  </footer>
+</aside>
+
+<div id="intro">
+  <div class="card">
+    <h1>MuVis</h1>
+    <p>Fractals, feedback and chaos that move with your music. Pick what it should listen to:</p>
+    <div class="grid2">
+      <button class="btn big" data-go="mic">Microphone</button>
+      <button class="btn big" data-go="song">Play a song file</button>
+      <button class="btn big" data-go="tab">Share a tab with audio</button>
+      <button class="btn big ghost" data-go="demo">Just watch</button>
+    </div>
+    <p class="hint">Then add images, video, your camera or a screen share under "Visual source". Drag and drop works too. Press H to hide the controls.</p>
+  </div>
+</div>
+
+<div id="drop">Drop an image, video or song</div>
+<div id="toast"></div>
+
+<input type="file" id="fAudio" accept="audio/*" hidden>
+<input type="file" id="fMedia" accept="image/*,video/*" hidden>
+
+<script src="js/shaders.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/media.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
