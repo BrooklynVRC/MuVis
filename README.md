@@ -87,10 +87,13 @@ The audio is split into six bands, and each one drives something different:
 ## Media
 
 - **Library:** add photos and videos one by one, or a **whole folder** (subfolders included). Drag and drop works for files and folders. Items are sorted by name. Shuffle is optional.
-- **Slideshow:** advance manually, on a **timer**, every **N beats**, or at **clip end**. Transitions: crossfade, dissolve, wipe, zoom-through, glitch blocks, luma burn, or random. Videos can start at a random point, play at 0.25–2× speed, **jump around** or **stutter** on beats, and their soundtrack can drive the visuals.
+- **Auto edit (default):** MuVis edits your photos and clips to the music. Calm parts get long, dreamy crossfades, dissolves and liquid melts. Busier parts get wipes, pushes, irises and pixel morphs. Intense parts get quick glitch, flash and hard cuts, and a drop triggers an instant flash cut. Cuts land on the beat.
+- **Other slideshow modes:** every few seconds, every few beats, when a clip ends, or only when you click.
+- **12 transitions:** crossfade, dissolve, wipe, zoom through, glitch blocks, luma burn, push, iris, pixel morph, flash, liquid, hard cut. Pick one, or "Mix it up".
+- **Videos:** start at a random point, play at 0.25–2× speed, **jump around** or **stutter** on beats, and let their soundtrack drive the visuals.
 - **Live sources:** any camera (selectable), or a screen, window or tab capture. Tab capture can bring its audio along.
 - **Placement:** cover, contain, stretch or tile, plus zoom, spin, Ken Burns drift and bass zoom.
-- **Color:** original, palette map, duotone, thermal, mono, negative, poster, hue cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat.
+- **Photo look:** natural, palette colors, two-tone, black & white, poster, heat map, negative, rainbow cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat. **Tint photos** sets how much the palette colors your media (0 keeps it natural).
 - **Mixing:** media appears *inside the fractals* (orbit traps, tunnel walls, mirrors), as an *on-top layer* (screen, multiply, difference, add, replace, or visuals over media, with an optional luma key), and can *melt into the trails*.
 
 ## Scenes
@@ -101,9 +104,20 @@ The audio is split into six bands, and each one drives something different:
 
 Media scenes still run without media, using a generated pattern in its place.
 
-## Look
+## Colors
 
-Every palette, random ones included, is checked for vividness before it's used, so nothing ends up grey or brown. The Look tab adds **Vibrance** (lifts dull colors without overcooking vivid ones), **Punch** (deep blacks), hue shift, color speed, trails (length, zoom, spin, hue drift), glow, RGB split, vignette, film grain, posterize, mirror and invert.
+**Colors come from:**
+- **Your photos (default):** the palette is pulled from what's on screen and follows every new photo. Videos and live sources update every few seconds. Press **P** to remix it.
+- **A palette:** 13 hand-picked palettes (Synthwave, Neon, Sunset, Ocean, Aurora, Tropical, Candy, Fire, Ice, Forest, Berry, Lime pop, Moonlight). Click one, or press **P** to step through them.
+- **Random:** new palettes built from color-harmony rules (analogous, complementary, triadic, split, tetradic).
+
+Palettes blend in a perceptual color space, so gradients never pass through grey or brown, and palette changes glide instead of jumping. The Look tab adds **Vibrance**, **Punch** (deeper blacks), color speed, trails, glow, RGB split, vignette, film grain, posterize, mirror and invert.
+
+## Quick vibes and simple view
+
+The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, Retro VHS, Photo slideshow, Deep space and Kaleido rave. Each one sets the scene, palette, editing style and effects together.
+
+The panel opens in **Simple view**, which shows the main settings with a one-line explanation under each. Click **All settings** at the top for everything else.
 
 ## Randomness
 
@@ -162,6 +176,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 
 ```
 index.html        UI markup and styles
+js/palette.js     palettes: named, harmony-based random, pulled from images (k-means in OKLab)
 js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
 js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), beat + BPM detection
 js/media.js       library, folders, slideshow, transitions, thumbnails, camera, screen capture
