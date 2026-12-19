@@ -178,6 +178,17 @@ The tabs are organized by job: **Sound** (what it listens to) · **Visuals** (vi
 - Values are shown in plain units (%, °, seconds).
 - The Sound tab shows whether your input is actually connected, with a live level meter.
 
+## Transitions and smoothness
+
+**Visuals → Transitions & smoothness**
+
+- **Scene transition:** how one scene turns into the next. Choose crossfade, dissolve, zoom through, spin out, wipe, flash, melt, glitch or iris, or *Mix it up*, *Cut*, or **Auto**. Auto matches the music: slow crossfades and melts when it's calm, zooms, spins and wipes as it builds, and flash or glitch cuts when it's intense.
+- **Transition length:** 0.2–4 seconds (Auto picks its own).
+- **Smoothness:** how gently settings glide when randomness or chaos changes them, from snappy (0.15 s) to slow and dreamy (5 s). Palette changes follow it too.
+- **Chaos style** (in Randomness): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
+
+Each vibe sets its own transition personality: Chill crossfades slowly, Dreamy melts, Glitchy glitch-cuts, B&W strobe rave flash-cuts, Deep space zooms through.
+
 ## Randomness
 
 - **Randomize (R):** new scene, palette and settings. Everything glides to its new values instead of jumping.

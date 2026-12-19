@@ -67,7 +67,7 @@ MV.Renderer = (canvas, onError) => {
     if (!checkLinked(e.p, e.fs, MV.SCENES[n] ? MV.SCENES[n].name : 'scene ' + n)) { e.failed = true; return false; }
     wrap(e.p);
     gl.useProgram(e.p);
-    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5);
+    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
     e.ready = true;
     return true;
   }
@@ -149,7 +149,16 @@ MV.Renderer = (canvas, onError) => {
     return { t, f };
   }
 
-  let tg = [], cur = 0, tw = 0, th = 0;
+  let tg = [], cur = 0, tw = 0, th = 0, frz = null;
+  // copy the frame on screen right now, so the next scene can transition out of it
+  function freeze() {
+    if (!frz || !tg[cur]) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tg[cur].f);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frz.f);
+    gl.blitFramebuffer(0, 0, tw, th, 0, 0, tw, th, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+  }
 
   function resize(scale, fixed) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -159,8 +168,9 @@ MV.Renderer = (canvas, onError) => {
     const s = Math.round(scale * 20) / 20;
     const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
     if (w !== tw || h !== th) {
-      tg.forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
+      tg.concat(frz ? [frz] : []).forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
       tg = [target(w, h), target(w, h)];
+      frz = target(w, h);
       tw = w; th = h;
     }
   }
@@ -185,6 +195,7 @@ MV.Renderer = (canvas, onError) => {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texA]);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
+      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, frz.t);
       sp.set('R', tw, th);
       for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -205,5 +216,5 @@ MV.Renderer = (canvas, onError) => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, clearTrails, isReady, setPalette, setOverlay, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, clearTrails, isReady, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
 };
