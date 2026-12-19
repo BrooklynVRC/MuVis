@@ -72,6 +72,8 @@ uniform vec2 uKBpan, uKBpanB;
 uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEdge, uMPix, uMBass, uKey, uMFlash;
 
 uniform float uCrisp;
+uniform sampler2D uFreeze;     // last frame of the previous scene
+uniform float uSx, uSxType;    // scene transition progress (0..1) and style
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend, uPulse;
 uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot, uFn;
 uniform vec2 uC, uCenter, uK;
@@ -818,6 +820,29 @@ vec3 sStars(vec2 p){
 }
 #endif
 
+// ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
+vec3 sceneMix(vec3 nw){
+  if(uSx >= 1.) return nw;
+  float x = uSx, e = x*x*(3. - 2.*x);
+  int t = int(uSxType + .5);
+  vec2 uv = v_uv, q = uv - .5;
+  float ar = R.x/R.y;
+  if(t == 2) q /= 1. + e*1.5;                                              // zoom through
+  if(t == 3){ q.x *= ar; q = rot(e*1.6)*q*(1. + e*.6); q.x /= ar; }        // spin out
+  if(t == 6){ q += (vec2(noise(uv*6. + T), noise(uv*6. - T + 5.)) - .5)*.22*e; q.y += e*e*.45*noise(vec2(uv.x*9., 1.)); }   // melt
+  vec3 old = texture(uFreeze, q + .5).rgb;
+  if(t == 0) return mix(old, nw, e);                                                          // crossfade
+  if(t == 1) return mix(old, nw, step(noise(uv*vec2(ar, 1.)*7.)*.9 + hash(uv*R)*.1, x));       // dissolve
+  if(t == 2) return mix(old, nw, smoothstep(.2, 1., x));                                      // zoom through
+  if(t == 3) return mix(old, nw, smoothstep(.15, .9, x));                                     // spin out
+  if(t == 4) return mix(old, nw, step(uv.x + .05*sin(uv.y*18. + T*4.), x*1.1 - .05));         // wipe
+  if(t == 5) return mix(old, nw, step(.5, x)) + exp(-pow((x - .5)*6., 2.))*.9;                // flash
+  if(t == 6) return mix(old, nw, e);                                                          // melt
+  if(t == 7) return hash(floor(uv*vec2(10., 24.)) + floor(x*16.)) < x ? nw : old;             // glitch
+  float r = length((uv - .5)*vec2(ar, 1.));                                                   // iris
+  return mix(nw, old, smoothstep(e*1.2 - .02, e*1.2 + .02, r));
+}
+
 void main(){
   float ar = R.x/R.y;
   vec2 p0 = (v_uv*2. - 1.)*vec2(ar, 1.);
@@ -938,6 +963,7 @@ void main(){
   prev = max(prev*uFb - .003, 0.);
   prev = mix(prev, min(prev*prev*1.25, prev), uCrisp);   // dim trail edges fade first, so colors don't smear together
   c = max(c, prev);
+  c = sceneMix(c);
 
   o = vec4(c, 1.);
 }`;
