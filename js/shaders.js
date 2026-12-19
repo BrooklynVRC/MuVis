@@ -595,21 +595,27 @@ MV.POST_FRAG = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 o;
-uniform sampler2D uTex;
+uniform sampler2D uTex, uPal, uOv;
 uniform vec2 R;
 uniform float uChroma, uHue, uVign, uMirror, uInvert, uBeat, uFlash, uPoster, uHigh, uGlow, uGrain, uAlpha, uTime, uBright, uVib, uPunch;
+uniform float uMono, uMonoHard;            // black & white
+uniform float uStrobe, uStrobeKind;        // 0..1 flash envelope; 0 white flash, 1 invert, 2 gate
+uniform float uBlack;                      // blackout fade
+uniform float uOvOn, uOvAlpha, uOvPulse, uOvStyle, uOvGlow, uOvKeep;
+uniform vec2 uOvAnchor;
 vec3 hueRot(vec3 c, float a){
   const vec3 k = vec3(0.57735);
   float ca = cos(a);
   return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.-ca);
 }
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
+float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 void main(){
   vec2 uv = v_uv;
   int m = int(uMirror + .5);
   if(m == 1 || m == 3) uv.x = .5 - abs(uv.x - .5);
   if(m == 2 || m == 3) uv.y = .5 - abs(uv.y - .5);
-  vec2 d = (uv - .5)*uChroma*(.006 + uBeat*.02 + uHigh*.006);
+  vec2 d = (uv - .5)*uChroma*(.006 + uBeat*.02 + uHigh*.006)*(1. - uMono);
   vec3 c = vec3(texture(uTex, uv + d).r, texture(uTex, uv).g, texture(uTex, uv - d).b);
   if(uGlow > .001){
     vec3 g = vec3(0.);
@@ -627,21 +633,58 @@ void main(){
   c *= uBright;
   // vibrance: lifts dull, greyish colors the most and leaves vivid ones alone
   c = max(c, 0.);
-  float l = dot(c, vec3(.2126, .7152, .0722));
+  float l = lum(c);
   float sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
   c = max(mix(vec3(l), c, 1. + uVib*1.1*(1. - sat)), 0.);
   // punch: gentle S-curve so darks go properly black instead of muddy
   c = clamp(c, 0., 1.);
   c = mix(c, c*c*(3. - 2.*c), uPunch);
+  // black & white: soft greyscale -> hard graphic black/white
+  if(uMono > .001){
+    float y = lum(c);
+    float hard = smoothstep(.5 - .3*(1. - uMonoHard), .5 + .3*(1. - uMonoHard) + .001, y);
+    c = mix(c, vec3(mix(y, hard, uMonoHard)), uMono);
+  }
   if(uPoster > 1.5) c = floor(c*uPoster + .5)/uPoster;
   vec2 q = uv - .5;
   c *= 1. - uVign*dot(q,q)*2.;
   c += uBeat*uFlash*.12;
   if(uInvert > .5) c = 1. - c;
+  // strobe
+  int sk = int(uStrobeKind + .5);
+  if(sk == 0) c = mix(c, vec3(1.), uStrobe);
+  else if(sk == 1) c = mix(c, 1. - c, step(.5, uStrobe));
+  else c *= uStrobe;
   c += (hash(v_uv*R + fract(uTime)*91.) - .5)*uGrain*.15;
   c = clamp(c, 0., 1.);
-  if(uAlpha > .5){
-    float a = clamp(max(c.r, max(c.g, c.b))*1.6, 0., 1.);
-    o = vec4(c*min(1., a*1.2), a);
-  } else o = vec4(c, 1.);
+  float alpha = 1.;
+  if(uAlpha > .5) alpha = clamp(max(c.r, max(c.g, c.b))*1.6, 0., 1.);
+  // blackout (the overlay can stay on top)
+  c *= 1. - uBlack;
+  alpha *= 1. - uBlack*(uAlpha > .5 ? 1. : 0.);
+
+  // overlay: event name / tagline / logo, drawn into the picture so OBS and recordings get it
+  if(uOvOn > .5 && uOvAlpha > .001){
+    vec2 ouv = (v_uv - uOvAnchor)/(1. + uOvPulse) + uOvAnchor;
+    vec4 ov = texture(uOv, ouv);
+    float g = 0.;
+    vec2 px = 1./R;
+    for(int i=0; i<10; i++){
+      float a = float(i)*.6283;
+      g += texture(uOv, ouv + vec2(cos(a), sin(a))*px*10.).a + texture(uOv, ouv + vec2(cos(a), sin(a))*px*22.).a*.6;
+    }
+    g /= 16.;
+    float keep = mix(1., uOvKeep, uBlack);
+    int st = int(uOvStyle + .5);
+    vec3 palC = texture(uPal, vec2(fract(ouv.x*.7 + uTime*.04), .5)).rgb;
+    vec3 col = ov.rgb;
+    if(st == 1) col = ov.rgb*palC*1.15;           // palette fill (text is drawn white)
+    vec3 glowC = st == 1 ? palC : vec3(1.);
+    if(uMono > .5) { col = vec3(lum(col)); glowC = vec3(1.); }
+    float A = uOvAlpha*keep;
+    c += glowC*g*uOvGlow*A*(1. - ov.a)*(1. + uBeat*.6);
+    c = c*(1. - clamp(ov.a*A, 0., 1.)) + col*A;     // overlay texture is premultiplied
+    alpha = max(alpha, clamp((ov.a + g*uOvGlow)*A, 0., 1.));
+  }
+  o = uAlpha > .5 ? vec4(min(c*min(1., alpha*1.2), vec3(alpha)), alpha) : vec4(c, 1.);
 }`;

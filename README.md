@@ -113,9 +113,32 @@ Media scenes still run without media, using a generated pattern in its place.
 
 Palettes blend in a perceptual color space, so gradients never pass through grey or brown, and palette changes glide instead of jumping. The Look tab adds **Vibrance**, **Punch** (deeper blacks), color speed, trails, glow, RGB split, vignette, film grain, posterize, mirror and invert.
 
+## Black & white and strobe
+
+**Look → Black & white / strobe** (or press **W**) turns everything greyscale. *Hard contrast* pushes it toward stark black and white. The **strobe** can fire on every beat, every 2nd beat, every bar, at double time, or free-run, in three styles: *white flash*, *invert*, or *blackout gate* (dark except on the flash). Hold **S** to strobe by hand.
+
+> Strobes can trigger seizures in people with photosensitive epilepsy. The **flash safety limit** is on by default and caps flashing at 3 per second. Turn it off only if you know your audience is safe, and warn them either way.
+
+## Event / DJ overlay
+
+The **Overlay** tab adds your **event or DJ name**, a **tagline** (date, venue, @handle) and a **logo or DJ symbol** (PNG with transparency works best). You can choose:
+
+- position: center, top, bottom or any corner
+- font: Syne, Bebas Neue, Orbitron, Monoton, Marker or Inter
+- style: white, palette colors or outline
+- size, opacity, glow, beat pulse and ALL CAPS
+- when it shows: always, every so often, only when the drop hits, or hidden (**L** toggles it)
+
+The overlay is drawn into the picture itself, so OBS, recordings and transparent mode all include it, and it can stay on screen during a blackout. The Browser Source link carries the name and tagline. Logos are too big for a link, so for a logo use Window Capture or an OBS image source.
+
+## Live tools
+
+- **Tap tempo** (Audio tab or **T**): tap 4+ times and the beat locks to your taps. Strobes, autopilot, auto edit and beat effects all follow it. Switch "Beat comes from" back to *The music* to undo.
+- **Blackout** (**B**): fades to black, optionally keeping the overlay.
+
 ## Quick vibes and simple view
 
-The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, Retro VHS, Photo slideshow, Deep space and Kaleido rave. Each one sets the scene, palette, editing style and effects together.
+The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, Retro VHS, Photo slideshow, Deep space, B&W strobe rave and Kaleido rave. Each one sets the scene, palette, editing style and effects together.
 
 The panel opens in **Simple view**, which shows the main settings with a one-line explanation under each. Click **All settings** at the top for everything else.
 
@@ -145,6 +168,11 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 | A | autopilot: off → timer → beats |
 | , / . | previous / next media |
 | K / M / I | kaleidoscope / mirror / invert |
+| W | black & white |
+| S (hold) | strobe |
+| T | tap tempo |
+| B | blackout |
+| L | overlay on/off |
 | H | hide the panel |
 | O (or Esc, or double-click) | clean output on/off |
 | F | fullscreen |
@@ -163,6 +191,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 | `fps` | `fps=60` | frame cap (`0` = uncapped) |
 | `scene` | `scene=4` | start on scene 4 |
 | `p` | (made by the link button) | a whole preset |
+| `ov` | (made by the link button) | overlay name, tagline and style |
 
 ## Troubleshooting
 

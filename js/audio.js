@@ -127,7 +127,7 @@ MV.Audio = (() => {
   const nb = BANDS.length;
   const peak = new Float32Array(nb).fill(.3), floor = new Float32Array(nb).fill(.1);
   const smooth = new Float32Array(nb), rawB = new Float32Array(nb), norm = new Float32Array(nb);
-  let mode = 'auto';
+  let mode = 'auto', detect = true;
   const bandGain = new Float32Array(nb).fill(1);
   out.bands = smooth; out.raw = rawB; out.norm = norm;
 
@@ -199,7 +199,7 @@ MV.Audio = (() => {
     out.rawBass = kb;
     bAvg = bAvg * .95 + kb * .05;
     const now = performance.now();
-    if (kb > bAvg * 1.25 + .05 && kb > .25 && now - lastBeat > 230) {
+    if (detect && kb > bAvg * 1.25 + .05 && kb > .25 && now - lastBeat > 230) {
       out.beat = 1;
       beatTimes.push(now); if (beatTimes.length > 16) beatTimes.shift();
       if (beatTimes.length > 4) {
@@ -212,7 +212,7 @@ MV.Audio = (() => {
       lastBeat = now;
       beatListeners.forEach(f => f());
     }
-    if (now - lastBeat > 4000) out.bpm = 0;
+    if (detect && now - lastBeat > 4000) out.bpm = 0;
     out.beat *= Math.exp(-dt * 7);
     return out;
   }
@@ -220,6 +220,9 @@ MV.Audio = (() => {
   return {
     ensure, listDevices, useDevice, useElement, useStreamAudio, stop, update, spec, out, BANDS, bandGain,
     setMode(m) { mode = m; },
+    // tap tempo: switch off detection and fire beats from an external clock
+    setDetect(v) { detect = v; },
+    forceBeat(bpm) { out.beat = 1; lastBeat = performance.now(); if (bpm) out.bpm = Math.round(bpm); beatListeners.forEach(f => f()); },
     onBeat: f => beatListeners.push(f),
     setChannel(c) { channel = c; route(); },
     get label() { return label; },

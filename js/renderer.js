@@ -50,7 +50,7 @@ MV.Renderer = (canvas, onError) => {
   const postP = link(vs, postFs);
   if (!checkLinked(postP, postFs, 'post')) throw new Error('post shader');
   wrap(postP);
-  gl.useProgram(postP); postP.sampler('uTex', 0);
+  gl.useProgram(postP); postP.sampler('uTex', 0); postP.sampler('uPal', 5); postP.sampler('uOv', 6);
 
   // ----- scene programs -----
   const progs = [];
@@ -118,6 +118,16 @@ MV.Renderer = (canvas, onError) => {
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
   }
+  const ovTex = tex();
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  function setOverlay(cnv) {
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, ovTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cnv);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
   const specTex = tex();
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 2, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1024));
 
@@ -184,10 +194,12 @@ MV.Renderer = (canvas, onError) => {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(postP);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, out.t);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, ovTex);
     postP.set('R', canvas.width, canvas.height);
-    for (const k in postU) postP.set(k, postU[k]);
+    for (const k in postU) { const v = postU[k]; Array.isArray(v) ? postP.set(k, ...v) : postP.set(k, v); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, clearTrails, isReady, setPalette, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, clearTrails, isReady, setPalette, setOverlay, get parallel() { return !!par; } };
 };
