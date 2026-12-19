@@ -119,6 +119,16 @@ The audio is split into six bands, and each one drives something different:
 - **Photo look:** natural, palette colors, two-tone, black & white, poster, heat map, negative, rainbow cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat. **Tint photos** sets how much the palette colors your media (0 keeps it natural).
 - **Mixing:** media appears *inside the fractals* (orbit traps, tunnel walls, mirrors), as an *on-top layer* (screen, multiply, difference, add, replace, or visuals over media, with an optional luma key), and can *melt into the trails*.
 
+## Spotify and other music apps
+
+Share your Spotify window (or any music app that shows album art or lyrics) with **Media → Screen / window**, or **Share Spotify** on the start screen. MuVis looks at the shared picture a couple of times a second and finds:
+
+- **The album cover:** the visuals use just the cover instead of the whole window, the colors come from it, and the **Album art** vibe puts it front and center. *Vinyl* turns it into a sleeve with a record spinning out of it, *Cover Float* floats it with a tilt, glow and reflection, and the other album-art scenes mirror, tunnel and honeycomb it.
+- **Lyrics** (Spotify's lyrics view): the line being sung is lifted out of the screen and floats over the show with a soft backing so it stays readable. **Styled** adds a glow in the palette colors, a color split on the beat and a little wobble on the bass. *Clean* just shows the words. Position: bottom, middle or top.
+- **New songs:** when the cover changes, MuVis moves to a new scene with new colors.
+
+**Album cover & lyrics** (Media tab): *Auto* also switches to the Album art vibe the first time it finds a cover. *Find only* uses the cover and lyrics without changing your settings. Your chosen music input keeps playing; sharing a screen for its picture doesn't take over the audio. Nothing reads the app itself, only the pixels you share, so it works with other players too.
+
 ## Scenes
 
 **Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace · Ink Bloom (ink swirling in water) · Lava Lamp (blobs that merge and split) · Pulse Ridges (mountain lines drawn by the spectrum)
@@ -126,6 +136,8 @@ The audio is split into six bands, and each one drives something different:
 **Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Split · Honeycomb (your media through hexagon windows that light up with the spectrum)
 
 **Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels (rotates between three panel layouts, including a screentone panel). Try the **Anime**, **Anime OP** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
+
+**Album art:** Vinyl (the cover as a sleeve with a record spinning out) · Cover Float (floating cover with glow, reflection and spectrum bars). Many media scenes are tagged for album art too.
 
 **Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (with X lens flares on the beat) · Light Ring (stadium lights around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (panes colored by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula) · Aurora Curtains (northern lights over a starry sky) · Synthwave Sun (striped retro sun over a scrolling neon grid)
 
@@ -167,7 +179,25 @@ The overlay is drawn into the picture itself, so OBS, recordings and transparent
 
 ## Quick vibes and simple view
 
-The Scenes tab starts with **one-click vibes**: Chill, Party, Dreamy, Glitchy, Retro VHS, Photo slideshow, Deep space, Anime OP, Anime, Shonen hype, B&W strobe rave and Kaleido rave. Each one sets the scene, palette, editing style and effects together.
+The Visuals tab starts with **one-click vibes**. Each one is a full identity, not just a starting point: its own set of scenes, its own palettes (the colored stripe on each button), its own scene and photo transitions, and its own pace and look. Autopilot, Randomize and Chaos stay inside the vibe, so Chill stays slow and oceanic and Glitchy stays glitchy.
+
+| Vibe | Feels like | Fits |
+|---|---|---|
+| Chill | slow ocean drift, long soft trails, morphs and melts | ambient, lo-fi, slow songs |
+| Dreamy | candy haze, bokeh, petals, dissolves | dream pop, soft vocals |
+| Deep space | hyperspace, nebulas, fractal dives, zooms | deep house, ambient electronic |
+| Retro VHS | tape wobble, synthwave sun, grain, bitshifts | synthwave, lo-fi, 80s |
+| Party | club lights, neon streaks, shockwaves on drops | house, pop, dance |
+| Kaleido rave | mirrored mandalas that fold on every beat | techno, trance |
+| Glitchy | datamosh, stutters, pixel sorting | dubstep, glitch, hyperpop |
+| Anime OP | light streaks, lenses, manga panels | J-pop, anime openings |
+| Anime | cel shading, sakura petals, sparkles | lighter pop |
+| Shonen hype | speed lines, bold colors, shattering cuts | fast rock, metal, drum & bass |
+| Album art | built around the cover you share | anything playing in Spotify |
+
+Plus Photo slideshow, B&W strobe rave and Scene tour.
+
+**Match the music** (the switch above the vibes) listens to what's playing (how hard and steady the beat is, the tempo, how busy and how bright the sound is), picks the vibe that fits, and changes vibe when the music changes. It shows what it's hearing under the buttons, waits a bit before switching so it doesn't flip-flop, and re-checks when a new song starts. Within any vibe, beat flashes, color split and glow also follow the song's energy: quieter parts calm down and drops hit harder.
 
 The panel opens in **Simple view**, which shows the main settings with a one-line explanation under each. Click **All settings** at the top for everything else.
 
@@ -198,14 +228,17 @@ Beats, motion, glitches and bitshifts keep their punch. The strobe is a separate
   - **Pixel sort:** bright pixels streak down as the new scene rains in.
   - **Chroma warp:** the color channels zoom apart.
   - **Shatter:** the frame breaks into flying shards.
+  - **Shockwave:** a ring blasts out from the center and the new scene rides in behind it.
+  - **Kaleido fold:** the old frame folds into a spinning kaleidoscope and dissolves.
+  - **Burn:** the old frame burns away along glowing edges.
   - Also melt, zoom through, spin out, glitch blocks, flash, iris, wipe, dissolve, crossfade, *Mix it up* and *Cut*.
-  - **Auto** matches the music: morphs and melts when it's calm, bitshift, pixel sort and shatter as it builds, glitch slices on the hits.
+  - **Auto** matches the music: morphs and melts when it's calm, bitshift, pixel sort and shatter as it builds, glitch slices on the hits. Lengths lock to the tempo (4 beats when calm, 2 when building, 1 on the hits), and each vibe uses its own favorite transitions.
   - Every transition **lurches forward on each beat**, and a big **drop** moves the show to a new scene (when autopilot is on).
 - **Transition length:** 0.2–4 seconds (Auto picks its own).
 - **Smoothness:** how gently settings glide when randomness or chaos changes them, from snappy (0.15 s) to slow and dreamy (5 s). Palette changes follow it too.
 - **Chaos style** (in Randomness): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
 
-Each vibe sets its own transition personality: Chill crossfades slowly, Dreamy melts, Glitchy glitch-cuts, B&W strobe rave flash-cuts, Deep space zooms through.
+Each vibe sets its own transition personality: Chill morphs and melts, Dreamy dissolves and chroma-warps, Glitchy glitch-cuts and pixel-sorts, Kaleido rave folds, Party sends shockwaves, Deep space zooms and irises.
 
 ## Randomness
 
@@ -282,6 +315,7 @@ js/palette.js     palettes: named, harmony-based random, pulled from images (k-m
 js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
 js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), beat + BPM detection
 js/media.js       library, folders, slideshow, transitions, thumbnails, camera, screen capture
+js/screenai.js    finds the album cover and lyrics in a shared screen
 js/renderer.js    WebGL2 setup, ping-pong feedback buffers, uniforms
 js/app.js         parameters, randomness, UI, presets, OBS link, pop-out, render loop
 ```

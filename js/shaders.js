@@ -15,15 +15,15 @@ MV.SCENES = [
   { name: 'Liquid Wave' },
   { name: 'Media Glitch', m: true },
   { name: 'Apollonian Lace' },
-  { name: 'Media Mandala', m: true },
-  { name: 'Droste Zoom', m: true },
+  { name: 'Media Mandala', m: true , tags: ['cover'] },
+  { name: 'Droste Zoom', m: true , tags: ['cover'] },
   { name: 'Mosaic Grid', m: true },
   { name: 'Complex Mirror', m: true },
   { name: 'Neon Edges', m: true },
-  { name: 'Ripple Pool', m: true },
-  { name: 'Halftone Pop', m: true },
+  { name: 'Ripple Pool', m: true , tags: ['cover'] },
+  { name: 'Halftone Pop', m: true , tags: ['cover'] },
   { name: 'VHS Tape', m: true },
-  { name: 'Fractal Mirror', m: true },
+  { name: 'Fractal Mirror', m: true , tags: ['cover'] },
   { name: 'Shattered Glass', m: true },
   { name: 'Pixel Rain', m: true },
   { name: 'Anime Cel', m: true, anime: true },
@@ -31,23 +31,25 @@ MV.SCENES = [
   { name: 'Sakura Drift', m: true, anime: true },
   { name: 'Sparkle Burst', m: true, anime: true },
   { name: 'Manga Panels', m: true, anime: true },
-  { name: 'Picture Tunnel', m: true },
-  { name: 'LED Wall', m: true },
-  { name: 'Prism Split', m: true },
+  { name: 'Picture Tunnel', m: true , tags: ['cover'] },
+  { name: 'LED Wall', m: true , tags: ['cover'] },
+  { name: 'Prism Split', m: true , tags: ['cover'] },
   { name: 'Light Trails', grp: 'lights', tags: ['lights', 'space', 'op'] },
   { name: 'Bokeh Lights', grp: 'lights', tags: ['lights', 'op'] },
-  { name: 'Light Ring', grp: 'lights', tags: ['lights', 'op'] },
-  { name: 'Triangle Mirror', m: true, grp: 'lights', tags: ['op'] },
+  { name: 'Light Ring', grp: 'lights', tags: ['cover', 'lights', 'op'] },
+  { name: 'Triangle Mirror', m: true, grp: 'lights', tags: ['cover', 'op'] },
   { name: 'Fisheye Lens', m: true, grp: 'lights', tags: ['op'] },
-  { name: 'Stained Glass', m: true, grp: 'lights', tags: ['op'] },
+  { name: 'Stained Glass', m: true, grp: 'lights', tags: ['cover', 'op'] },
   { name: 'Mirror Corridor', m: true, grp: 'lights', tags: ['lights', 'op'] },
   { name: 'Starfield Warp', grp: 'lights', tags: ['lights', 'space'] },
   { name: 'Aurora Curtains', grp: 'lights', tags: ['lights', 'space'] },
   { name: 'Synthwave Sun', grp: 'lights', tags: ['lights'] },
   { name: 'Ink Bloom' },
-  { name: 'Honeycomb', m: true },
+  { name: 'Honeycomb', m: true , tags: ['cover'] },
   { name: 'Lava Lamp' },
   { name: 'Pulse Ridges' },
+  { name: 'Vinyl', m: true, tags: ['cover'] },
+  { name: 'Cover Float', m: true, tags: ['cover'] },
 ];
 // extra tags on older scenes (used by the scene pools)
 MV.SCENES[1].tags = ['space']; MV.SCENES[4].tags = ['space']; MV.SCENES[7].tags = ['space'];
@@ -73,6 +75,7 @@ uniform sampler2D uPrev, uMedia, uSpec, uMediaB;
 
 // media: two slots (current A, previous B) for transitions
 uniform float uHasMedia, uHasB, uAspA, uAspB, uFlipA, uFlipB, uXf, uXType;
+uniform vec4 uCropA, uCropB;   // part of each picture to use (album cover in a screen share), texture uv
 uniform float uKBz, uKBzB;
 uniform vec2 uKBpan, uKBpanB;
 uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEdge, uMPix, uMBass, uKey, uMFlash;
@@ -120,7 +123,7 @@ vec2 kal(vec2 p, float n){
 
 // ---------- media pipeline ----------
 // suv: screen-space uv (0..1). Applies zoom/spin/Ken Burns, fit mode, pixelate, wrap.
-vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 kbp){
+vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 kbp, vec4 crop){
   float ar = R.x/R.y;
   vec2 m = suv - .5;
   m.x *= ar; m = rot(uMRot)*m; m.x /= ar;
@@ -135,12 +138,14 @@ vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 k
   if(uMPix > .001){ vec2 px = mix(320., 10., uMPix)*vec2(max(asp,1.), max(1./asp,1.)); uv = (floor(uv*px) + .5)/px; }
   uv = 1. - abs(mod(uv, 2.) - 1.);   // mirror wrap
   if(flip > .5) uv.x = 1. - uv.x;
-  return textureLod(tex, uv, 0.).rgb;
+  return textureLod(tex, crop.xy + uv*crop.zw, 0.).rgb;
 }
+vec3 sampleTexA(vec2 suv, float asp, float flip, float kbz, vec2 kbp){ return sampleTex(uMedia, suv, asp, flip, kbz, kbp, uCropA); }
+vec3 sampleTexB(vec2 suv, float asp, float flip, float kbz, vec2 kbp){ return sampleTex(uMediaB, suv, asp, flip, kbz, kbp, uCropB); }
 
 // both slots + transition (types match MV.Media.TRANSITIONS)
 vec3 mediaRaw(vec2 suv){
-  if(uHasB < .5 || uXf >= 1.) return sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan);
+  if(uHasB < .5 || uXf >= 1.) return sampleTexA(suv, uAspA, uFlipA, uKBz, uKBpan);
   int t = int(uXType + .5);
   float x = uXf, e = x*x*(3. - 2.*x);
   vec2 sa = suv, sb = suv;
@@ -152,14 +157,14 @@ vec3 mediaRaw(vec2 suv){
   if(t == 12){ float row = floor(suv.y*18.); float sh = floor((hash(vec2(row, floor(x*12.))) - .5)*sp*.5*24.)/24.; sb.x += sh; sa.x += sh*.5; }   // bitshift
   if(t == 13){                                                                                  // morph: old photo flows along the new one's shapes
     float e2 = .004;
-    float la = lum(sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan));
-    vec2 gr = vec2(lum(sampleTex(uMedia, suv + vec2(e2, 0.), uAspA, uFlipA, uKBz, uKBpan)) - la, lum(sampleTex(uMedia, suv + vec2(0., e2), uAspA, uFlipA, uKBz, uKBpan)) - la)/e2;
+    float la = lum(sampleTexA(suv, uAspA, uFlipA, uKBz, uKBpan));
+    vec2 gr = vec2(lum(sampleTexA(suv + vec2(e2, 0.), uAspA, uFlipA, uKBz, uKBpan)) - la, lum(sampleTexA(suv + vec2(0., e2), uAspA, uFlipA, uKBz, uKBpan)) - la)/e2;
     sb -= gr*.03*sp; sa += gr*.012*sp*(1. - x);
   }
   if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.)))); float off = (hash(vec2(sl, floor(T*12.))) - .5)*.3*sp; sb.x += off; sa.x -= off*.5; }   // glitch slice
-  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); sb.y += step(.55 - sp*.3, lum(sampleTex(uMediaB, suv, uAspB, uFlipB, uKBzB, uKBpanB)))*e*(.15 + hc*.5); }   // pixel sort
-  vec3 a = sampleTex(uMedia, sa, uAspA, uFlipA, uKBz, uKBpan);
-  vec3 b = sampleTex(uMediaB, sb, uAspB, uFlipB, uKBzB, uKBpanB);
+  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); sb.y += step(.55 - sp*.3, lum(sampleTexB(suv, uAspB, uFlipB, uKBzB, uKBpanB)))*e*(.15 + hc*.5); }   // pixel sort
+  vec3 a = sampleTexA(sa, uAspA, uFlipA, uKBz, uKBpan);
+  vec3 b = sampleTexB(sb, uAspB, uFlipB, uKBzB, uKBpanB);
   if(t == 0) return mix(b, a, e);                                                            // crossfade
   if(t == 1) return mix(b, a, step(noise(suv*vec2(R.x/R.y,1.)*9.)*.9 + hash(suv*R)*.1, x)); // dissolve
   if(t == 2) return mix(b, a, step(suv.x + .04*sin(suv.y*25. + T*3.), x*1.12 - .04));     // wipe
@@ -178,11 +183,11 @@ vec3 mediaRaw(vec2 suv){
   if(t == 13){ float n = noise(suv*vec2(R.x/R.y, 1.)*5. + T*.3);                             // morph
                return mix(b, a, smoothstep(0., .25, lum(a)*.7 + n*.3 - (1. - x*1.25))); }
   if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.))));               // glitch slice
-               vec3 bs = vec3(sampleTex(uMediaB, sb + vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).r, b.g, sampleTex(uMediaB, sb - vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).b);
+               vec3 bs = vec3(sampleTexB(sb + vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).r, b.g, sampleTexB(sb - vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).b);
                return mix(bs, a, step(hash(vec2(sl, floor(T*12.)))*.8 + .1, x)); }
   if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); return mix(b, a, step(1. - x*1.3 + hc*.3, suv.y)); }   // pixel sort
   vec2 q = suv - .5;                                                                          // chroma warp
-  vec3 bw = vec3(sampleTex(uMediaB, q/(1. + e*.8) + .5, uAspB, uFlipB, uKBzB, uKBpanB).r, sampleTex(uMediaB, q/(1. + e*.4) + .5, uAspB, uFlipB, uKBzB, uKBpanB).g, b.b);
+  vec3 bw = vec3(sampleTexB(q/(1. + e*.8) + .5, uAspB, uFlipB, uKBzB, uKBpanB).r, sampleTexB(q/(1. + e*.4) + .5, uAspB, uFlipB, uKBzB, uKBpanB).g, b.b);
   return mix(bw, a, smoothstep(.25, 1., x));
 }
 
@@ -221,6 +226,15 @@ vec3 mediaT(vec2 suv){
 }
 // centered aspect coords -> media color
 vec3 mediaP(vec2 p){ return mediaT(p/vec2(R.x/R.y,1.)*.5 + .5); }
+// the current picture as a centered square (the album cover when one was found); q in 0..1
+vec3 coverTex(vec2 q){
+  if(uHasMedia < .5) return mediaT(q);
+  vec2 m = q - .5;
+  if(uAspA > 1.) m.x /= uAspA; else m.y *= uAspA;
+  vec2 uv = clamp(m + .5, 0., 1.);
+  if(uFlipA > .5) uv.x = 1. - uv.x;
+  return grade(textureLod(uMedia, uCropA.xy + uv*uCropA.zw, 0.).rgb);
+}
 
 // ---------- fractal scenes ----------
 #if SCENE == 0
@@ -974,6 +988,75 @@ vec3 sRidges(vec2 p){
 }
 #endif
 
+#if SCENE == 41
+// the album cover as a sleeve, with a spinning record sliding out of it
+vec3 sVinyl(vec2 p){
+  vec3 c = coverTex(vec2(.5) + p*.12 + vec2(sin(T*.07), cos(T*.05))*.04)*.16*(1. - .3*length(p));
+  float ar = R.x/R.y;
+  float h = .6;
+  vec2 c1 = vec2(-min(.58, ar*.34), 0.);
+  vec2 c2 = c1 + vec2(h*(1.02 + .06*sin(T*.21)), 0.);
+  float rr = h*.96*(1. + uBeat*.015);
+  // record
+  vec2 d = p - c2; float r = length(d);
+  float spin = T*2.4*(.7 + uLevel*.5);
+  if(r < rr){
+    float a0 = atan(d.y, d.x);
+    float t = (r - rr*.34)/(rr*.66);
+    float groove = .5 + .5*sin(r*520.);
+    float sheen = pow(max(0., cos(2.*(a0 - .8))), 10.) + .5*pow(max(0., cos(2.*(a0 + 1.2))), 16.);
+    vec3 vin = vec3(.03) + vec3(.07)*groove;
+    vin += mix(vec3(.8), pal(t*.6 + uColorT), .6)*sheen*(.3 + .6*spec(clamp(t, 0., 1.)*.8 + .02));
+    vin += vec3(.25)*smoothstep(.012, 0., abs(r - rr + .01));                   // rim light
+    vin += pal(t + uColorT + .3)*smoothstep(.55, 1., spec(clamp(t, 0., 1.)*.8 + .02))*.12*groove;
+    if(r < rr*.34){
+      vec2 q = rot(spin)*d/(rr*.68) + .5;
+      vin = coverTex(q)*(.9 + uBeat*.1);
+      vin *= smoothstep(.0, .015, abs(r - rr*.05) - .01);   // spindle hole
+    }
+    c = mix(c, vin, smoothstep(rr, rr - .006, r));
+  }
+  // sleeve shadow then sleeve
+  vec2 e = abs(p - c1 - vec2(.025, -.03)) - h;
+  c *= 1. - .6*exp(-max(max(e.x, e.y), 0.)*14.);
+  vec2 sq = (p - c1)/(2.*h) + .5;
+  vec2 ins = step(vec2(0.), sq)*step(sq, vec2(1.));
+  vec3 sleeve = coverTex(sq) + .06*exp(-abs(sq.x - .5 - sin(T*.3)*.7)*20.);
+  c = mix(c, sleeve, ins.x*ins.y);
+  return c;
+}
+#endif
+#if SCENE == 42
+// the album cover floating with a gentle 3D tilt, glow and reflection
+vec3 sFloat(vec2 p){
+  vec2 bq = vec2(.5) + p*.16 + vec2(sin(T*.05), cos(T*.04))*.06;
+  vec3 c = (coverTex(bq) + coverTex(bq + vec2(.07, .03)) + coverTex(bq - vec2(.05, .06)) + coverTex(bq + vec2(-.06, .05)))*.25;
+  c *= .3*(1. - .35*length(p));
+  float s = .58*(1. + uBeat*.025 + uSub*.03);
+  vec2 cc = vec2(0., .1 + sin(T*.5)*.025);
+  vec2 q = p - cc;
+  float w = 1. + q.x*sin(T*.23)*.22 + q.y*sin(T*.31)*.16;
+  vec2 uv = q/w/(2.*s) + .5;
+  vec2 o = max(abs(uv - .5) - .5, 0.);
+  float out_ = length(o);
+  // glow and soft shadow around the cover
+  c += pal(uColorT + uv.x*.3)*exp(-out_*14.)*(.12 + uBass*.15);
+  if(out_ <= 0.){
+    c = coverTex(uv);
+    c += .14*exp(-pow((uv.x + uv.y) - fract(T*.12)*4. + 1., 2.)*60.);    // a light glint sweeping across
+  } else if(uv.y < 0. && uv.y > -.4 && uv.x > 0. && uv.x < 1.){
+    c += coverTex(vec2(uv.x, -uv.y))*.22*(1. + uv.y/.4);                  // reflection
+  }
+  // spectrum bars along the bottom
+  float bx = (p.x/(R.x/R.y))*.5 + .5;
+  float bi = floor(bx*56.);
+  float bh = spec(bi/56.*.75 + .01)*.32;
+  float bar = step(p.y, -1. + bh)*step(.18, fract(bx*56.));
+  c += pal(bi/56. + uColorT)*bar*.55;
+  return c;
+}
+#endif
+
 // ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
 vec3 sceneMix(vec3 nw){
   if(uSx >= 1.) return nw;
@@ -1034,6 +1117,30 @@ vec3 sceneMix(vec3 nw){
   if(t == 13){                                              // chroma warp: the color channels zoom apart
     vec3 o2 = vec3(textureLod(uFreeze, q/(1. + e*.8) + .5, 0.).r, textureLod(uFreeze, q/(1. + e*.4) + .5, 0.).g, textureLod(uFreeze, rot(e*.3)*q/(1. + e*.1) + .5, 0.).b);
     return mix(o2, nw, smoothstep(.25, 1., x));
+  }
+  if(t == 15){                                              // shockwave: a ring blasts out from the center and the new scene rides it in
+    vec2 d = q*vec2(ar, 1.); float r = length(d);
+    float front = e*1.45;
+    float w = exp(-pow((r - front)*8., 2.));
+    vec3 o2 = textureLod(uFreeze, uv + d/max(r, 1e-4)*w*.06*(1. + uBass), 0.).rgb;
+    vec3 col = mix(nw, o2, smoothstep(front - .03, front + .03, r));
+    return col + pal(r*.8 + uColorT)*w*.35*sp;
+  }
+  if(t == 16){                                              // kaleido fold: the old frame folds into a spinning kaleidoscope and dissolves
+    vec2 pp = q*vec2(ar, 1.); float a = atan(pp.y, pp.x), r = length(pp);
+    float seg = 6.2832/6.;
+    float af = abs(mod(a + e*1.1, seg) - seg*.5) + e*1.1;
+    vec2 k = vec2(cos(af), sin(af))*r*(1. - e*.35);
+    vec2 plain = rot(e*1.1)*pp*(1. - e*.35);
+    vec3 o2 = mix(textureLod(uFreeze, plain/vec2(ar, 1.) + .5, 0.).rgb, textureLod(uFreeze, k/vec2(ar, 1.) + .5, 0.).rgb, smoothstep(0., .5, x));
+    return mix(o2, nw, smoothstep(.35, 1., x));
+  }
+  if(t == 17){                                              // burn: the old frame burns away along glowing edges
+    vec2 pp = uv*vec2(ar, 1.);
+    float n = noise(pp*3.5 + 7.)*.65 + noise(pp*10.)*.35;
+    float th = x*1.3 - .15;
+    float edge = smoothstep(.07, 0., abs(n - th));
+    return mix(old, nw, step(n, th)) + pal(n*2. + uColorT)*edge*1.3*sp;
   }
   // 14 shatter: the old frame breaks into shards that fly outward
   vec2 g = uv*vec2(ar, 1.)*5., gid = floor(g), gf = fract(g);
@@ -1144,6 +1251,10 @@ void main(){
   c = sLava(p);
 #elif SCENE == 40
   c = sRidges(p0/(1. + uSub*.05*uPulse));   // horizon scenes stay upright
+#elif SCENE == 41
+  c = sVinyl(p0);
+#elif SCENE == 42
+  c = sFloat(p0);
 #endif
 
   // tonemap on the brightest channel so colors keep their hue and saturation
@@ -1205,6 +1316,10 @@ uniform float uStrobe, uStrobeKind;        // 0..1 flash envelope; 0 white flash
 uniform float uBlack;                      // blackout fade
 uniform float uOvOn, uOvAlpha, uOvPulse, uOvStyle, uOvGlow, uOvKeep;
 uniform vec2 uOvAnchor;
+uniform sampler2D uLyrTex;                 // the shared screen (lyrics come from it)
+uniform float uLyrOn, uLyrFx, uLyrBass;    // fade 0..1, 1 styled / 0 clean, bass for the wobble
+uniform vec4 uLyrSrc, uLyrDst;             // where the lyrics are in the screen (texture uv), where to draw them
+uniform vec3 uLyrBg;                       // the lyrics background color
 vec3 hueRot(vec3 c, float a){
   const vec3 k = vec3(0.57735);
   float ca = cos(a);
@@ -1212,6 +1327,12 @@ vec3 hueRot(vec3 c, float a){
 }
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float lum(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+// lyric text pulled out of the screen: only what's brighter than the background (the line being sung)
+float lyrMask(vec2 q){
+  if(q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return 0.;
+  vec3 s = textureLod(uLyrTex, uLyrSrc.xy + q*uLyrSrc.zw, 0.).rgb;
+  return smoothstep(.1, .32, lum(s) - lum(uLyrBg));
+}
 void main(){
   vec2 uv = v_uv;
   int m = int(uMirror + .5);
@@ -1275,6 +1396,30 @@ void main(){
   alpha *= 1. - uBlack*(uAlpha > .5 ? 1. : 0.);
 
   // overlay: event name / tagline / logo, drawn into the picture so OBS and recordings get it
+  if(uLyrOn > .001){
+    vec2 q = (v_uv - uLyrDst.xy)/uLyrDst.zw;
+    if(q.x > -.08 && q.x < 1.08 && q.y > -.15 && q.y < 1.15){
+      float fx = uLyrFx;
+      q.x += fx*sin(q.y*9. + uTime*2.2)*.004*(1. + uLyrBass*3.);
+      vec2 px = 1./(uLyrDst.zw*R);
+      float sh = fx*(.0015 + uBeat*.005);
+      float mR = lyrMask(q + vec2(sh, 0.)), mG = lyrMask(q), mB = lyrMask(q - vec2(sh, 0.));
+      float halo = 0.;
+      for(int i=0; i<10; i++){
+        float a = float(i)*.6283;
+        halo += lyrMask(q + vec2(cos(a), sin(a))*px*9.) + lyrMask(q + vec2(cos(a), sin(a))*px*20.)*.7;
+      }
+      halo = clamp(halo/9., 0., 1.);
+      float keep = 1. - uBlack;
+      float A = uLyrOn*keep;
+      c *= 1. - halo*.7*A;                                                     // darken behind the words so they read
+      vec3 glowC = textureLod(uPal, vec2(fract(q.x*.6 + uTime*.05), .5), 0.).rgb;
+      if(uMono > .5) glowC = vec3(1.);
+      c += glowC*halo*fx*.55*A*(1. + uBeat*.8);
+      vec3 txt = fx > .5 ? vec3(mR, mG, mB) : vec3(mG);
+      c = c*(1. - mG*A) + txt*A;
+    }
+  }
   if(uOvOn > .5 && uOvAlpha > .001){
     vec2 ouv = (v_uv - uOvAnchor)/(1. + uOvPulse) + uOvAnchor;
     vec4 ov = textureLod(uOv, ouv, 0.);

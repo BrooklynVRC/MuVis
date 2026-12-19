@@ -25,6 +25,7 @@ MV.Renderer = (canvas, onError) => {
       if (v[0] instanceof Float32Array) gl.uniform3fv(l, v[0]);
       else if (v.length === 1) gl.uniform1f(l, v[0]);
       else if (v.length === 2) gl.uniform2f(l, v[0], v[1]);
+      else if (v.length === 4) gl.uniform4f(l, v[0], v[1], v[2], v[3]);
       else gl.uniform3f(l, v[0], v[1], v[2]);
     };
     p.sampler = (n, unit) => gl.uniform1i(gl.getUniformLocation(p, n), unit);
@@ -50,7 +51,7 @@ MV.Renderer = (canvas, onError) => {
   const postP = link(vs, postFs);
   if (!checkLinked(postP, postFs, 'post')) throw new Error('post shader');
   wrap(postP);
-  gl.useProgram(postP); postP.sampler('uTex', 0); postP.sampler('uPal', 5); postP.sampler('uOv', 6); postP.sampler('uEma', 8);
+  gl.useProgram(postP); postP.sampler('uTex', 0); postP.sampler('uPal', 5); postP.sampler('uOv', 6); postP.sampler('uEma', 8); postP.sampler('uLyrTex', 9);
   const emaFs = shader(gl.FRAGMENT_SHADER, MV.EMA_FRAG);
   const emaP = link(vs, emaFs);
   if (!checkLinked(emaP, emaFs, 'brightness average')) throw new Error('ema shader');
@@ -74,7 +75,32 @@ MV.Renderer = (canvas, onError) => {
     gl.useProgram(e.p);
     e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
     e.ready = true;
+    prime(e.p);
     return true;
+  }
+  // Draw a new program once into a tiny hidden target. Some drivers (Direct3D through ANGLE on Windows)
+  // only finish building a shader on its first draw; doing it here keeps that hitch out of scene changes.
+  let primeT = null;
+  const soft = (() => {   // software rendering compiles on the CPU at first draw; priming everything would stall it
+    try { const i = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return false; }
+  })();
+  function prime(p) {
+    if (soft) return;
+    if (!primeT) {
+      const t = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (useHalf) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 4, 4, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 4, 4, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      primeT = { t, f };
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, primeT.f);
+    gl.viewport(0, 0, 4, 4);
+    gl.useProgram(p);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   // With parallel compile, every scene starts compiling right away in the background.
   // Without it, the current scene compiles first and the rest warm up one at a time.
@@ -247,6 +273,7 @@ MV.Renderer = (canvas, onError) => {
     postP.set('uMaxLod', maxLod);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, ovTex);
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, mediaTex[postU.lyrSlot || 0]);
     postP.set('R', canvas.width, canvas.height);
     for (const k in postU) { const v = postU[k]; Array.isArray(v) ? postP.set(k, ...v) : postP.set(k, v); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);

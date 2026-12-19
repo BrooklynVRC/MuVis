@@ -1,7 +1,7 @@
 {
   "name": "muvis",
   "productName": "MuVis",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "Fractal music visualizer with photo/video input, made for OBS and live sets.",
   "homepage": "https://github.com/BrooklynVRC/MuVis",
   "author": "BrooklynVRC",

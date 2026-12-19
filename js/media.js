@@ -44,7 +44,7 @@ MV.Media = (() => {
     s.tok = ++token;
     if (s.stream) s.stream.getVideoTracks().forEach(t => t.stop());
     if (s.el === s.video) { s.video.pause(); s.video.removeAttribute('src'); s.video.load(); }
-    Object.assign(s, { el: null, stream: null, ready: false, up: false, isVideo: false, dirty: false, name: '', flip: false });
+    Object.assign(s, { el: null, stream: null, ready: false, up: false, isVideo: false, dirty: false, name: '', flip: false, screen: false });
   }
 
   // swap roles; the new current slot is cleaned and returned
@@ -205,6 +205,7 @@ MV.Media = (() => {
   async function screen(md) {
     const stream = await (md || navigator.mediaDevices).getDisplayMedia({ video: { frameRate: 60 }, audio: true });
     showStream(stream, 'Screen share', false);
+    slots[cur].screen = true;
     return stream;
   }
   function backToLibrary() { if (lib.items.length) show(Math.max(0, lib.pos)); }
