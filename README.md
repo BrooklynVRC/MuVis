@@ -110,9 +110,9 @@ The audio is split into six bands, and each one drives something different:
 ## Media
 
 - **Library:** add photos and videos one by one, or a **whole folder** (subfolders included). Drag and drop works for files and folders. Items are sorted by name. Shuffle is optional.
-- **Auto edit (default):** MuVis edits your photos and clips to the music. Calm parts get long, dreamy crossfades, dissolves and liquid melts. Busier parts get wipes, pushes, irises and pixel morphs. Intense parts get quick glitch, flash and hard cuts, and a drop triggers an instant flash cut. Cuts land on the beat.
+- **Auto edit (default):** MuVis edits your photos and clips to the music. Calm parts morph and melt from one photo into the next. Busier parts bitshift, pixel-sort and chroma-warp. Intense parts get glitch slices and hard cuts, and a drop triggers an instant glitch cut. Cuts land on the beat.
 - **Other slideshow modes:** every few seconds, every few beats, when a clip ends, or only when you click.
-- **12 transitions:** crossfade, dissolve, wipe, zoom through, glitch blocks, luma burn, push, iris, pixel morph, flash, liquid, hard cut. Pick one, or "Mix it up".
+- **17 photo transitions:** bitshift, morph, glitch slice, pixel sort and chroma warp, plus crossfade, dissolve, wipe, zoom through, glitch blocks, luma burn, push, iris, pixel morph, flash, liquid and hard cut. Pick one, or "Mix it up".
 - **Videos:** start at a random point, play at 0.25–2× speed, **jump around** or **stutter** on beats, and let their soundtrack drive the visuals.
 - **Live sources:** any camera (selectable), or a screen, window or tab capture. Tab capture can bring its audio along.
 - **Placement:** cover, contain, stretch or tile, plus zoom, spin, Ken Burns drift and bass zoom.
@@ -180,19 +180,27 @@ The tabs are organized by job: **Sound** (what it listens to) · **Visuals** (vi
 
 ## Easy on the eyes
 
-**Visuals → Transitions & smoothness → Easy on the eyes** is on by default. It keeps MuVis pleasant to watch on a stream or a big screen:
+**Visuals → Transitions & smoothness → Easy on the eyes** is on by default. It's a **flash guard**, not a dimmer:
 
-- beat jolts are halved, and beat flashes and zoom pulses are capped
-- glitch, flash and hard cuts are left out of the random and Auto transitions
-- auto edit cuts half as often
+- MuVis keeps a running average of how bright the picture is and caps any frame that suddenly jumps far above it, so there are no whole-screen white flashes
+- white-flash cuts are left out of Auto and random transitions
 
-Turn it off when you want harder, punchier visuals for a rave. The strobe is a separate, explicit setting with its own safety limit.
+Beats, motion, glitches and bitshifts keep their punch. Turn it off for maximum intensity. The strobe is a separate, explicit setting with its own 3-flashes-a-second safety limit.
 
 ## Transitions and smoothness
 
 **Visuals → Transitions & smoothness**
 
-- **Scene transition:** how one scene turns into the next. Choose crossfade, dissolve, zoom through, spin out, wipe, flash, melt, glitch or iris, or *Mix it up*, *Cut*, or **Auto**. Auto matches the music: slow crossfades and melts when it's calm, zooms, spins and wipes as it builds, and flash or glitch cuts when it's intense.
+- **Scene transition:** how one scene turns into the next.
+  - **Morph:** the old frame flows along the new effect's own motion while the new scene's brightest shapes surface first.
+  - **Bitshift:** rows slide in quantized steps and the colors crunch down.
+  - **Glitch slice:** slices jolt and split color on the beat.
+  - **Pixel sort:** bright pixels streak down as the new scene rains in.
+  - **Chroma warp:** the color channels zoom apart.
+  - **Shatter:** the frame breaks into flying shards.
+  - Also melt, zoom through, spin out, glitch blocks, flash, iris, wipe, dissolve, crossfade, *Mix it up* and *Cut*.
+  - **Auto** matches the music: morphs and melts when it's calm, bitshift, pixel sort and shatter as it builds, glitch slices on the hits.
+  - Every transition **lurches forward on each beat**, and a big **drop** moves the show to a new scene (when autopilot is on).
 - **Transition length:** 0.2–4 seconds (Auto picks its own).
 - **Smoothness:** how gently settings glide when randomness or chaos changes them, from snappy (0.15 s) to slow and dreamy (5 s). Palette changes follow it too.
 - **Chaos style** (in Randomness): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
@@ -258,6 +266,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 - **"Device is busy":** another app has it in exclusive mode. Untick *Allow applications to take exclusive control* in that device's Windows sound properties.
 - **Choppy:** lower *Render quality* or *Fractal detail*, or set the frame rate to 30.
 - **Window Capture freezes:** the output window is covered or minimized. See the note in Option A.
+- **Something went wrong:** Output → **Copy error report** copies the details to paste into a bug report.
 - **Browser Source is silent:** OBS wasn't started with `--use-fake-ui-for-media-stream`, or the `audio=` name doesn't match. Check the link.
 
 ## Code layout

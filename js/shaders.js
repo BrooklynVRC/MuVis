@@ -142,6 +142,16 @@ vec3 mediaRaw(vec2 suv){
   if(t == 6){ sb = suv + vec2(e, 0.); sa = suv - vec2(1. - e, 0.); }             // push
   if(t == 8){ float pz = mix(420., 14., 1. - abs(2.*x - 1.)); vec2 g = vec2(pz*R.x/R.y, pz); sa = sb = (floor(suv*g) + .5)/g; } // pixel morph
   if(t == 10){ vec2 w = (vec2(noise(suv*5. + T), noise(suv*5. - T + 9.)) - .5)*.3*sin(x*PI); sa += w; sb -= w; } // liquid
+  float sp = sin(x*PI);
+  if(t == 12){ float row = floor(suv.y*18.); float sh = floor((hash(vec2(row, floor(x*12.))) - .5)*sp*.5*24.)/24.; sb.x += sh; sa.x += sh*.5; }   // bitshift
+  if(t == 13){                                                                                  // morph: old photo flows along the new one's shapes
+    float e2 = .004;
+    float la = lum(sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan));
+    vec2 gr = vec2(lum(sampleTex(uMedia, suv + vec2(e2, 0.), uAspA, uFlipA, uKBz, uKBpan)) - la, lum(sampleTex(uMedia, suv + vec2(0., e2), uAspA, uFlipA, uKBz, uKBpan)) - la)/e2;
+    sb -= gr*.03*sp; sa += gr*.012*sp*(1. - x);
+  }
+  if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.)))); float off = (hash(vec2(sl, floor(T*12.))) - .5)*.3*sp; sb.x += off; sa.x -= off*.5; }   // glitch slice
+  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); sb.y += step(.55 - sp*.3, lum(sampleTex(uMediaB, suv, uAspB, uFlipB, uKBzB, uKBpanB)))*e*(.15 + hc*.5); }   // pixel sort
   vec3 a = sampleTex(uMedia, sa, uAspA, uFlipA, uKBz, uKBpan);
   vec3 b = sampleTex(uMediaB, sb, uAspB, uFlipB, uKBzB, uKBpanB);
   if(t == 0) return mix(b, a, e);                                                            // crossfade
@@ -156,7 +166,18 @@ vec3 mediaRaw(vec2 suv){
   if(t == 8) return mix(b, a, smoothstep(.4, .6, x));                                     // pixel morph
   if(t == 9) return mix(b, a, step(.5, x)) + exp(-pow((x - .5)*7., 2.))*1.2;              // flash
   if(t == 10) return mix(b, a, e);                                                        // liquid
-  return x > .001 ? a : b;                                                                // cut
+  if(t == 11) return x > .001 ? a : b;                                                    // cut
+  if(t == 12){ float lv = mix(32., 3., sp); vec3 bb = floor(b*lv)/lv;                       // bitshift
+               return mix(bb, a, step(hash(vec2(floor(suv.y*18.), 7.)), x*1.15 - .07)); }
+  if(t == 13){ float n = noise(suv*vec2(R.x/R.y, 1.)*5. + T*.3);                             // morph
+               return mix(b, a, smoothstep(0., .25, lum(a)*.7 + n*.3 - (1. - x*1.25))); }
+  if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.))));               // glitch slice
+               vec3 bs = vec3(sampleTex(uMediaB, sb + vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).r, b.g, sampleTex(uMediaB, sb - vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).b);
+               return mix(bs, a, step(hash(vec2(sl, floor(T*12.)))*.8 + .1, x)); }
+  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); return mix(b, a, step(1. - x*1.3 + hc*.3, suv.y)); }   // pixel sort
+  vec2 q = suv - .5;                                                                          // chroma warp
+  vec3 bw = vec3(sampleTex(uMediaB, q/(1. + e*.8) + .5, uAspB, uFlipB, uKBzB, uKBpanB).r, sampleTex(uMediaB, q/(1. + e*.4) + .5, uAspB, uFlipB, uKBzB, uKBpanB).g, b.b);
+  return mix(bw, a, smoothstep(.25, 1., x));
 }
 
 vec3 grade(vec3 c){
@@ -840,8 +861,64 @@ vec3 sceneMix(vec3 nw){
   if(t == 5) return mix(old, nw, step(.5, x)) + exp(-pow((x - .5)*6., 2.))*.9;                // flash
   if(t == 6) return mix(old, nw, e);                                                          // melt
   if(t == 7) return hash(floor(uv*vec2(10., 24.)) + floor(x*16.)) < x ? nw : old;             // glitch
-  float r = length((uv - .5)*vec2(ar, 1.));                                                   // iris
-  return mix(nw, old, smoothstep(e*1.2 - .02, e*1.2 + .02, r));
+  if(t == 8){ float r = length((uv - .5)*vec2(ar, 1.));                                       // iris
+              return mix(nw, old, smoothstep(e*1.2 - .02, e*1.2 + .02, r)); }
+  float sp = sin(x*PI);                                     // peaks in the middle of the transition
+  if(t == 9){                                               // bitshift: rows slide in quantized steps, colors crunch, rows snap over
+    float rows = 14. + 26.*hash(vec2(floor(x*6.), 2.));
+    float row = floor(uv.y*rows);
+    float h = hash(vec2(row, floor(x*12.)));
+    float sh = floor((h - .5)*sp*(1. + uBass)*.5*24.)/24.;
+    vec2 u2 = uv + vec2(sh, 0.);
+    vec3 o2 = vec3(texture(uFreeze, u2 + vec2(.012*sp, 0.)).r, texture(uFreeze, u2).g, texture(uFreeze, u2 - vec2(.012*sp, 0.)).b);
+    float lv = mix(32., 3., sp);
+    o2 = floor(o2*lv)/lv;
+    return mix(o2, nw, step(hash(vec2(row, 7.)), x*1.15 - .07));
+  }
+  if(t == 10){                                              // morph: old frame flows along the new effect's own motion,
+    vec2 pp = q*vec2(ar, 1.);                               // and the new scene's brightest shapes surface first
+    vec2 flow = vec2(sin(pp.y*3. + T*.9), cos(pp.x*3. + T*1.1))*(.05 + uWarp*.08);
+    vec2 q2 = rot(uFbRot*40.*e)*(q + flow*e)/(1. + (uFbZoom - 1.)*30.*e);
+    vec3 o2 = texture(uFreeze, q2 + .5).rgb;
+    float n = noise(uv*vec2(ar, 1.)*5. + T*.3);
+    return mix(o2, nw, smoothstep(0., .25, lum(nw)*.7 + n*.3 - (1. - x*1.25)));
+  }
+  if(t == 11){                                              // glitch slices that jolt on the beat
+    float sl = floor(uv.y*(10. + 20.*hash(vec2(floor(T*8.), 3.))));
+    float h = hash(vec2(sl, floor(T*12.)));
+    float off = (h - .5)*.3*sp*(1. + uBeat*2.);
+    vec2 u2 = uv + vec2(off, 0.);
+    vec3 o2 = vec3(texture(uFreeze, u2 + vec2(.02*sp, 0.)).r, texture(uFreeze, u2).g, texture(uFreeze, u2 - vec2(.02*sp, 0.)).b);
+    vec3 col = mix(o2, nw, step(h*.8 + .1, x));
+    return col + step(.97 - sp*.05, hash(vec2(sl, floor(T*20.))))*.12*sp;
+  }
+  if(t == 12){                                              // pixel sort: bright old pixels streak down, the new scene rains in
+    float colm = floor(uv.x*R.x/3.);
+    float hc = hash(vec2(colm, 1.));
+    float stre = step(.55 - sp*.3, lum(texture(uFreeze, uv).rgb))*e*(.15 + hc*.5);
+    vec3 o2 = texture(uFreeze, uv + vec2(0., stre)).rgb;
+    return mix(o2, nw, step(1. - x*1.3 + hc*.3, uv.y));
+  }
+  if(t == 13){                                              // chroma warp: the color channels zoom apart
+    vec3 o2 = vec3(texture(uFreeze, q/(1. + e*.8) + .5).r, texture(uFreeze, q/(1. + e*.4) + .5).g, texture(uFreeze, rot(e*.3)*q/(1. + e*.1) + .5).b);
+    return mix(o2, nw, smoothstep(.25, 1., x));
+  }
+  // 14 shatter: the old frame breaks into shards that fly outward
+  vec2 g = uv*vec2(ar, 1.)*5., gid = floor(g), gf = fract(g);
+  float md = 8.;
+  vec2 mid = vec2(0.);
+  for(int yy=-1; yy<=1; yy++) for(int xx=-1; xx<=1; xx++){
+    vec2 o = vec2(xx, yy);
+    vec2 hh = vec2(hash(gid + o), hash(gid + o + 11.));
+    float d = length(o + hh - gf);
+    if(d < md){ md = d; mid = gid + o + hh; }
+  }
+  float hs = hash(floor(mid));
+  float lt = clamp((x - hs*.4)/(1. - hs*.36), 0., 1.);
+  vec2 cc = mid/5./vec2(ar, 1.);
+  vec2 dirv = normalize(cc - .5 + 1e-3);
+  vec3 o2 = texture(uFreeze, cc + rot(-lt*(hs - .5)*2.)*(uv - cc - dirv*lt*lt*.5)/(1. + lt*.4)).rgb;
+  return mix(o2, nw, smoothstep(.55, 1., lt));
 }
 
 void main(){
@@ -978,6 +1055,8 @@ uniform vec2 R;
 uniform float uChroma, uHue, uVign, uMirror, uInvert, uBeat, uFlash, uPoster, uHigh, uGlow, uGrain, uAlpha, uTime, uBright, uVib, uPunch;
 uniform float uMono, uMonoHard;            // black & white
 uniform float uLimit, uMaxLod;             // brightness limiter (uses the frame's average brightness)
+uniform sampler2D uEma;                    // recent average brightness (1x1)
+uniform float uGuard;                      // flash guard: caps sudden whole-screen brightness jumps
 uniform float uStrobe, uStrobeKind;        // 0..1 flash envelope; 0 white flash, 1 invert, 2 gate
 uniform float uBlack;                      // blackout fade
 uniform float uOvOn, uOvAlpha, uOvPulse, uOvStyle, uOvGlow, uOvKeep;
@@ -1032,6 +1111,13 @@ void main(){
   vec2 q = uv - .5;
   c *= 1. - uVign*dot(q,q)*2.;
   c += uBeat*uFlash*.12;
+  if(uGuard > .001){
+    // compare this frame's brightness with the recent average and cap sudden spikes
+    float cur = lum(textureLod(uTex, vec2(.5), uMaxLod).rgb)*uBright + uBeat*uFlash*.12;
+    float ema = texture(uEma, vec2(.5)).r;
+    float allowed = ema*1.45 + .05;
+    if(cur > allowed) c *= mix(1., allowed/cur, uGuard);
+  }
   if(uInvert > .5) c = 1. - c;
   // strobe
   int sk = int(uStrobeKind + .5);
@@ -1070,4 +1156,17 @@ void main(){
     alpha = max(alpha, clamp((ov.a + g*uOvGlow)*A, 0., 1.));
   }
   o = uAlpha > .5 ? vec4(min(c*min(1., alpha*1.2), vec3(alpha)), alpha) : vec4(c, 1.);
+}`;
+
+// keeps a running average of frame brightness for the flash guard
+MV.EMA_FRAG = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 o;
+uniform sampler2D uTex, uPrevEma;
+uniform float uMaxLod, uK;
+void main(){
+  float cur = dot(textureLod(uTex, vec2(.5), uMaxLod).rgb, vec3(.2126, .7152, .0722));
+  float prev = texture(uPrevEma, vec2(.5)).r;
+  o = vec4(mix(prev, cur, uK), 0., 0., 1.);
 }`;

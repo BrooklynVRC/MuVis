@@ -50,7 +50,12 @@ MV.Renderer = (canvas, onError) => {
   const postP = link(vs, postFs);
   if (!checkLinked(postP, postFs, 'post')) throw new Error('post shader');
   wrap(postP);
-  gl.useProgram(postP); postP.sampler('uTex', 0); postP.sampler('uPal', 5); postP.sampler('uOv', 6);
+  gl.useProgram(postP); postP.sampler('uTex', 0); postP.sampler('uPal', 5); postP.sampler('uOv', 6); postP.sampler('uEma', 8);
+  const emaFs = shader(gl.FRAGMENT_SHADER, MV.EMA_FRAG);
+  const emaP = link(vs, emaFs);
+  if (!checkLinked(emaP, emaFs, 'brightness average')) throw new Error('ema shader');
+  wrap(emaP);
+  gl.useProgram(emaP); emaP.sampler('uTex', 0); emaP.sampler('uPrevEma', 1);
 
   // ----- scene programs -----
   const progs = [];
@@ -150,6 +155,18 @@ MV.Renderer = (canvas, onError) => {
   }
 
   let tg = [], cur = 0, tw = 0, th = 0, frz = null;
+  // 1x1 running average of brightness (ping-pong)
+  const ema = [0, 1].map(() => {
+    const t = tex();
+    if (useHalf) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.viewport(0, 0, 1, 1); gl.clearColor(.3, .3, .3, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    return { t, f };
+  });
+  let emaCur = 0;
   // copy the frame on screen right now, so the next scene can transition out of it
   function freeze() {
     if (!frz || !tg[cur]) return;
@@ -208,7 +225,22 @@ MV.Renderer = (canvas, onError) => {
     gl.useProgram(postP);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, out.t);
     gl.generateMipmap(gl.TEXTURE_2D);   // smallest mip = average brightness of the frame
-    postP.set('uMaxLod', Math.floor(Math.log2(Math.max(tw, th))));
+    const maxLod = Math.floor(Math.log2(Math.max(tw, th)));
+    // update the running brightness average
+    const en = ema[emaCur ^ 1], ep = ema[emaCur];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, en.f);
+    gl.viewport(0, 0, 1, 1);
+    gl.useProgram(emaP);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, ep.t);
+    emaP.set('uMaxLod', maxLod); emaP.set('uK', postU.emaK || .03);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    emaCur ^= 1;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(postP);
+    gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, en.t);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, out.t);
+    postP.set('uMaxLod', maxLod);
     gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, ovTex);
     postP.set('R', canvas.width, canvas.height);

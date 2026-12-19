@@ -18,7 +18,7 @@ MV.Media = (() => {
     shuffle: false,
     gentle: true,        // easy on the eyes: no glitch/flash in random transitions
   };
-  const TRANSITIONS = ['Crossfade', 'Dissolve', 'Wipe', 'Zoom through', 'Glitch blocks', 'Luma burn', 'Push', 'Iris', 'Pixel morph', 'Flash', 'Liquid', 'Hard cut'];
+  const TRANSITIONS = ['Crossfade', 'Dissolve', 'Wipe', 'Zoom through', 'Glitch blocks', 'Luma burn', 'Push', 'Iris', 'Pixel morph', 'Flash', 'Liquid', 'Hard cut', 'Bitshift', 'Morph', 'Glitch slice', 'Pixel sort', 'Chroma warp'];
   const CUT = 11;
 
   let token = 0;
@@ -56,7 +56,8 @@ MV.Media = (() => {
     s.name = name; s.shownAt = performance.now();
     s.kb = { z0: rnd(0, .3), z1: rnd(0, .3), p0: [rnd(-.05, .05), rnd(-.05, .05)], p1: [rnd(-.05, .05), rnd(-.05, .05)] };
     // random never picks a hard cut; in "easy on the eyes" mode it also skips glitch and flash
-    const pool = opts.gentle ? [0, 1, 2, 3, 5, 6, 7, 8, 10] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    // "mix it up" leans on the music-video style ones; easy on the eyes only drops the white flash
+    const pool = opts.gentle ? [12, 13, 14, 15, 16, 4, 3, 10, 8, 13, 12] : [12, 13, 14, 15, 16, 4, 9, 3, 10, 8];
     xType = opts.xType < 0 ? pool[Math.floor(Math.random() * pool.length)] : opts.xType;
     xf = old.el ? 0 : 1;
     if (!old.el) release(old);

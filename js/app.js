@@ -113,8 +113,8 @@
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
     pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
-    comfort:     { type: 'tog', label: 'Easy on the eyes', h: 'Softens beat flashes, zoom pulses and harsh cuts so it stays pleasant to watch. Turn off for harder, punchier visuals.', v: true, dev: 1, on: v => (MV.Media.opts.gentle = v) },
-    sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], ['cut', 'Cut (instant)'], [0, 'Crossfade'], [1, 'Dissolve'], [2, 'Zoom through'], [3, 'Spin out'], [4, 'Wipe'], [5, 'Flash'], [6, 'Melt'], [7, 'Glitch'], [8, 'Iris']], v: 'auto' },
+    comfort:     { type: 'tog', label: 'Easy on the eyes', h: 'Flash guard: stops sudden whole-screen brightness spikes and white-flash cuts. Beats, motion and glitches keep their punch.', v: true, dev: 1, on: v => (MV.Media.opts.gentle = v) },
+    sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
     randPal:     { type: 'tog', label: 'Also change the palette', v: true },
     randLook:    { type: 'tog', label: 'Also change the photo look', v: true, adv: 1 },
@@ -394,14 +394,11 @@
     let type, dur;
     if (V.sceneX === 'auto') {
       const e = typeof energy === 'function' ? energy() : .5;
-      if (V.comfort) {
-        if (e > .85) { type = pick([2, 0, 3]); dur = rand(.7, 1); }
-        else if (e > .6) { type = pick([0, 1, 4, 8]); dur = rand(1, 1.4); }
-        else { type = pick([0, 1, 6, 0]); dur = rand(1.8, 2.8); }
-      } else if (e > .85) { type = pick([5, 7, 2]); dur = rand(.25, .45); }
-      else if (e > .6) { type = pick([2, 3, 4, 8, 1]); dur = rand(.7, 1.1); }
-      else { type = pick([0, 1, 6, 0]); dur = rand(1.6, 2.6); }
-    } else if (V.sceneX === 'mix') { type = pick(V.comfort ? [0, 1, 2, 3, 4, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 7, 8]); dur = P.sxTime.v; }
+      // calm: things flow into each other; building: shift, sort and shatter; intense: glitch hits
+      if (e > .85) { type = pick(V.comfort ? [11, 9, 14, 7] : [11, 9, 5, 14, 7]); dur = rand(.35, .6); }
+      else if (e > .6) { type = pick([9, 12, 14, 10, 13, 2]); dur = rand(.8, 1.2); }
+      else { type = pick([10, 13, 6, 10, 3]); dur = rand(1.6, 2.6); }
+    } else if (V.sceneX === 'mix') { type = pick(V.comfort ? [9, 10, 11, 12, 13, 14, 6, 2, 3] : [9, 10, 11, 12, 13, 14, 6, 2, 3, 5]); dur = P.sxTime.v; }
     else { type = V.sceneX; dur = P.sxTime.v; }
     if (len) { type = V.sceneX === 'auto' || V.sceneX === 'mix' ? 0 : type; dur = Math.min(dur, len); }
     if (SX.t < 1 && SX.t > .05) return;   // already mid-transition: keep it going rather than freezing a half-blend
@@ -455,10 +452,10 @@
   function autoCut(kind) {
     const e = energy();
     let types, time;
-    if (kind === 'drop') { types = V.comfort ? ['Zoom through', 'Crossfade'] : ['Flash', 'Glitch blocks', 'Hard cut']; time = V.comfort ? .5 : .18; }
-    else if (e > .85) { types = V.comfort ? ['Push', 'Zoom through', 'Wipe', 'Iris'] : ['Glitch blocks', 'Flash', 'Hard cut', 'Push', 'Zoom through']; time = V.comfort ? rand(.45, .7) : rand(.12, .3); }
-    else if (e > .6) { types = ['Wipe', 'Zoom through', 'Push', 'Iris', 'Pixel morph']; time = rand(.45, .9); }
-    else { types = ['Crossfade', 'Dissolve', 'Luma burn', 'Liquid']; time = rand(1.4, 2.4); }
+    if (kind === 'drop') { types = V.comfort ? ['Glitch slice', 'Bitshift'] : ['Glitch slice', 'Flash', 'Hard cut', 'Bitshift']; time = V.comfort ? .35 : .2; }
+    else if (e > .85) { types = V.comfort ? ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks'] : ['Glitch slice', 'Bitshift', 'Hard cut', 'Flash', 'Glitch blocks']; time = rand(.2, .4); }
+    else if (e > .6) { types = ['Bitshift', 'Morph', 'Pixel sort', 'Chroma warp', 'Zoom through', 'Pixel morph']; time = rand(.5, .9); }
+    else { types = ['Morph', 'Chroma warp', 'Liquid', 'Luma burn']; time = rand(1.4, 2.4); }
     if (V.xType >= 0 && kind !== 'drop') types = [MV.Media.TRANSITIONS[V.xType]];
     MV.Media.opts.xType = XT[pick(types)];
     MV.Media.opts.xTime = time;
@@ -484,7 +481,7 @@
     if (!autoEditOn()) return;
     AE.beats++;
     const e = energy();
-    const need = (e > .88 ? 4 : e > .68 ? 8 : e > .45 ? 16 : 32) * (V.comfort ? 2 : 1);
+    const need = e > .88 ? 4 : e > .68 ? 8 : e > .45 ? 16 : 32;
     if (AE.beats >= need && AE.since > .45) autoCut();
   }
   function showHint() {
@@ -518,18 +515,18 @@
 
   // ================= QUICK VIBES =================
   const VIBES = {
-    'Chill':           { d: 'Slow, smooth, ocean colors', s: { app: 'muvis', scene: 0, palName: 'Ocean', P: { smooth: .8, sxTime: 2.5, speed: .6, chaos: .1, fb: .85, glow: .35, chroma: .2, flash: .1, warp: .4, autoN: 22, colorSpeed: .08, xTime: 2 }, V: { sceneX: 0, chaosMode: 'gentle', auto: 'timer', pool: 'all', advance: 'auto', mirror: 0 } } },
+    'Chill':           { d: 'Slow, smooth, ocean colors', s: { app: 'muvis', scene: 0, palName: 'Ocean', P: { smooth: .8, sxTime: 2.5, speed: .6, chaos: .1, fb: .85, glow: .35, chroma: .2, flash: .1, warp: .4, autoN: 22, colorSpeed: .08, xTime: 2 }, V: { sceneX: 10, chaosMode: 'gentle', auto: 'timer', pool: 'all', advance: 'auto', mirror: 0 } } },
     'Party':           { d: 'Neon light trails, punchy beats', s: { app: 'muvis', scene: 27, palName: 'Neon', P: { smooth: .35, speed: 1.3, chaos: .6, fb: .78, crisp: .6, glow: .35, chroma: .6, flash: .3, mFlash: .25, autoN: 8, colorSpeed: .22, limit: .85 }, V: { sceneX: 'auto', chaosMode: 'wild', auto: 'beats', pool: 'lights', advance: 'auto', mirror: 0 } } },
     'Dreamy':          { d: 'Soft glow, long trails, candy colors', s: { app: 'muvis', scene: 9, palName: 'Candy', P: { smooth: .85, sxTime: 3, speed: .5, chaos: .15, fb: .9, fbZoom: 1.006, glow: .45, chroma: .25, flash: .08, grain: .12, warp: .9, colorSpeed: .06, tint: .35, punch: .45 }, V: { sceneX: 6, chaosMode: 'gentle', auto: 'timer', pool: 'all', advance: 'auto', xType: 0 } } },
-    'Glitchy':         { d: 'Datamosh, stutters, RGB split', s: { app: 'muvis', scene: 6, palName: 'Lime pop', P: { smooth: .2, sxTime: .4, chaos: .7, chroma: 2, fb: .7, glow: .3, flash: .4, mediaDisp: .4 }, V: { sceneX: 7, chaosMode: 'wild', auto: 'beats', pool: 'media', beatAct: 'stutter', advance: 'beats', xType: 4 } } },
-    'Retro VHS':       { d: 'Tape wobble, grain and warm colors', s: { app: 'muvis', scene: 15, palName: 'Sunset', P: { grain: .5, chroma: 1.3, vign: .7, punch: .5, fb: .45, glow: .25, mediaLayer: 0, mSat: .9 }, V: { auto: 'off', pool: 'media', advance: 'auto', cmode: 0 } } },
+    'Glitchy':         { d: 'Datamosh, stutters, RGB split', s: { app: 'muvis', scene: 6, palName: 'Lime pop', P: { smooth: .2, sxTime: .4, chaos: .7, chroma: 2, fb: .7, glow: .3, flash: .4, mediaDisp: .4 }, V: { sceneX: 11, chaosMode: 'wild', auto: 'beats', pool: 'media', beatAct: 'stutter', advance: 'beats', xType: 4 } } },
+    'Retro VHS':       { d: 'Tape wobble, grain and warm colors', s: { app: 'muvis', scene: 15, palName: 'Sunset', P: { grain: .5, chroma: 1.3, vign: .7, punch: .5, fb: .45, glow: .25, mediaLayer: 0, mSat: .9 }, V: { sceneX: 9, auto: 'off', pool: 'media', advance: 'auto', cmode: 0 } } },
     'Photo slideshow': { d: 'Your photos up front, colors match them', s: { app: 'muvis', scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
-    'Deep space':      { d: 'Hyperspace stars, nebulas, fractal dives', s: { app: 'muvis', scene: 34, palName: 'Aurora', P: { smooth: .7, sxTime: 2, fb: .7, crisp: .5, glow: .35, chroma: .35, speed: 1.1, mediaLayer: 0, autoN: 12, chaos: .4, limit: .7 }, V: { sceneX: 2, chaosMode: 'gentle', auto: 'timer', pool: 'space', mirror: 0 } } },
+    'Deep space':      { d: 'Hyperspace stars, nebulas, fractal dives', s: { app: 'muvis', scene: 34, palName: 'Aurora', P: { smooth: .7, sxTime: 2, fb: .7, crisp: .5, glow: .35, chroma: .35, speed: 1.1, mediaLayer: 0, autoN: 12, chaos: .4, limit: .7 }, V: { sceneX: 13, chaosMode: 'gentle', auto: 'timer', pool: 'space', mirror: 0 } } },
     'Anime OP':        { d: 'Light streaks, lenses, mirrors, manga panels', s: { app: 'muvis', scene: 31, P: { smooth: .45, fb: .65, crisp: .5, glow: .35, chroma: .9, flash: .2, tint: .15, kb: .6, chaos: .4, autoN: 8, mediaLayer: 0, limit: .7, punch: .45 }, V: { sceneX: 'auto', auto: 'beats', pool: 'op', advance: 'auto', palMode: 'image', mirror: 0 } } },
     'Anime':           { d: 'Cel shading, sakura petals, sparkles', s: { app: 'muvis', scene: 19, palName: 'Sakura', P: { tint: .3, glow: .5, fb: .55, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, autoN: 12, punch: .4 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', cmode: 0, mirror: 0 } } },
     'Shonen hype':     { d: 'Speed lines, bold colors, hard cuts', s: { app: 'muvis', scene: 23, palName: 'Shonen', P: { tint: .2, glow: .4, fb: .5, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, autoN: 8, punch: .6, mediaLayer: 0 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', xType: -1 } } },
-    'B&W strobe rave': { d: 'Black and white, strobes on the beat', s: { app: 'muvis', scene: 3, palName: 'Moonlight', P: { smooth: .3, sxTime: .35, monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { sceneX: 5, mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', pool: 'fractal', mirror: 0 } } },
-    'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
+    'B&W strobe rave': { d: 'Black and white, strobes on the beat', s: { app: 'muvis', scene: 3, palName: 'Moonlight', P: { smooth: .3, sxTime: .35, monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { sceneX: 9, mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', pool: 'fractal', mirror: 0 } } },
+    'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { sceneX: 14, auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
   };
   function applyVibe(name) {
     const v = VIBES[name].s;
@@ -612,7 +609,12 @@
   const OV = { title: '', tag: '', logo: null, logoImg: null, anchor: [.5, .5], dirty: true, empty: true, alpha: 0, vis: 0, burstUntil: 0, key: '', tok: 0 };
   const ovCanvas = document.createElement('canvas');
   function ovDirty() { OV.dirty = true; }
-  function onDrop() { OV.burstUntil = performance.now() + 5000; }
+  function onDrop() {
+    const now = performance.now();
+    OV.burstUntil = now + 5000;
+    // a big drop moves the show on: new scene, transitioned to the music
+    if (V.auto !== 'off' && now - (S.lastDropScene || 0) > 8000) { S.lastDropScene = now; randomize(true); }
+  }
   function setOverlayContent(o) {
     if (typeof o.title === 'string') { OV.title = o.title; q('#ovTitle').value = o.title; }
     if (typeof o.tag === 'string') { OV.tag = o.tag; q('#ovTag').value = o.tag; }
@@ -787,6 +789,21 @@
     h.appendChild(b);
   });
   q('#chipAudio').addEventListener('click', () => { openTab('audio'); document.body.classList.remove('hideui'); });
+
+  // ================= ERRORS AND GPU RESETS =================
+  // Anything unexpected shows a short message instead of silently freezing, and is kept for "Copy error report".
+  const ERRS = [];
+  function reportError(where, err) {
+    const msg = `${new Date().toLocaleTimeString()} ${where}: ${(err && (err.stack || err.message)) || err}`;
+    ERRS.push(msg); if (ERRS.length > 20) ERRS.shift();
+    console.error(msg);
+    if (ERRS.length < 4 || ERRS.length % 10 === 0) toast('Something went wrong (' + where + '). MuVis kept running. Output → Copy error report has details.', 5000);
+  }
+  addEventListener('error', e => reportError('page', e.error || e.message));
+  addEventListener('unhandledrejection', e => reportError('task', e.reason));
+  // if the graphics driver resets, reload with the same settings instead of freezing
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); reportError('graphics', 'the GPU reset'); });
+  canvas.addEventListener('webglcontextrestored', () => { save(); location.reload(); });
 
   // ================= AUDIO SOURCES =================
   const aud = q('#aud');
@@ -1193,6 +1210,10 @@
     q('#bRec').classList.add('rec');
   });
   q('#bSnap').addEventListener('click', () => (snapReq = true));
+  q('#bErr').addEventListener('click', async () => {
+    const txt = `MuVis error report\n${navigator.userAgent}\n${ERRS.length ? ERRS.join('\n') : 'No errors recorded.'}`;
+    toast((await copyText(txt)) ? (ERRS.length ? 'Error report copied. Paste it to whoever is helping you.' : 'No errors recorded so far.') : txt.slice(0, 300), 5000);
+  });
 
   // ================= KEYBOARD =================
   function onKey(e) {
@@ -1246,6 +1267,9 @@
 
   function frame(now) {
     requestAnimationFrame(frame);
+    try { frameBody(now); } catch (e) { reportError('render', e); }
+  }
+  function frameBody(now) {
     const cap = +V.fps;
     if (cap && now - lastDraw < 1000 / cap - 2) return;
     lastDraw = now;
@@ -1260,7 +1284,7 @@
     S.black += ((S.blackT ? 1 : 0) - S.black) * Math.min(1, dt * 4);
     overlayTick(now, dt);
     MV.Palette.ease(PAL.cur, PAL.tgt, Math.min(1, dt / (glide * 1.2)));
-    if (SX.t < 1) SX.t = Math.min(1, SX.t + dt / SX.dur);
+    if (SX.t < 1) SX.t = Math.min(1, SX.t + dt / SX.dur * (1 + MV.Audio.out.beat * 2));   // lurches forward on each beat
     R.setPalette(MV.Palette.build(PAL.cur));
 
     const A = MV.Audio.update(dt, now / 1000, P.sens.v, P.gain.v);
@@ -1287,7 +1311,7 @@
       const timed = V.advance === 'timer' || (V.advance === 'videoEnd' && !cur.isVideo);
       if (timed && cur.el) { S.slideT += dt; if (S.slideT >= P.slideSecs.v) { S.slideT = 0; Mm.next(); } }
     }
-    Mm.tick(dt);
+    Mm.tick(dt * (1 + MV.Audio.out.beat * 1.5));
     const M = Mm.upload(R.gl, R.mediaTex);
     const kbDur = V.advance === 'timer' ? P.slideSecs.v : V.advance === 'auto' ? 8 : 12;
     const kbA = Mm.kenBurns(M.A, now, kbDur, P.kb.v), kbB = Mm.kenBurns(M.B, now, kbDur, P.kb.v);
@@ -1297,9 +1321,9 @@
     const d = P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
     // easy on the eyes: halve beat jolts, cap flashes and zoom pulses
     const soft = V.comfort;
-    const beatV = soft ? A.beat * .45 : A.beat;
-    const pulseV = soft ? Math.min(P.pulse.v, .5) : P.pulse.v;
-    const subV = soft ? A.sub * .6 : A.sub;
+    const beatV = soft ? A.beat * .85 : A.beat;
+    const pulseV = soft ? Math.min(P.pulse.v, 1.2) : P.pulse.v;
+    const subV = A.sub;
     R.draw(S.scene, MV.Audio.spec, {
       T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
@@ -1308,7 +1332,7 @@
       uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
       uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: S.mRot,
       uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: V.cmode, uEdge: P.mEdge.v,
-      uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .1) : P.mFlash.v,
+      uMPix: P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
       uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: P.fb.v, uFbZoom: P.fbZoom.v + subV * .008 * pulseV, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
       uWarp: P.warp.v, uMediaMix: P.mediaMix.v, uMediaLayer: P.mediaLayer.v, uMediaDisp: P.mediaDisp.v,
       uBlend: V.blend, uPulse: pulseV, uKal: Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
@@ -1321,7 +1345,7 @@
       uRip: rip,
     }, {
       uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: V.mirror, uInvert: V.invert ? 1 : 0,
-      uBeat: beatV, uFlash: soft ? Math.min(P.flash.v, .12) : P.flash.v, uPoster: Math.round(P.poster.v), uHigh: A.high,
+      uBeat: beatV, uFlash: soft ? Math.min(P.flash.v, .35) : P.flash.v, uGuard: soft ? 1 : 0, emaK: Math.min(1, dt * 1.4), uPoster: Math.round(P.poster.v), uHigh: A.high,
       uLimit: P.limit.v, uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
       uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: beatV * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
       uVib: P.vib.v, uPunch: P.punch.v, uGlow: P.glow.v * (1 + A.upMid * .6), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
