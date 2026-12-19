@@ -7,7 +7,7 @@
 <meta name="description" content="MuVis is a browser music visualizer built on fractals, feedback trails and randomness, made for OBS. It listens to any audio input device, a song, a video soundtrack or shared tab audio, and mixes in your photos, videos, folders, webcam or screen capture.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Syne:wght@700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Syne:wght@700;800&family=Bebas+Neue&family=Orbitron:wght@700&family=Monoton&family=Permanent+Marker&display=swap" media="print" onload="this.media='all'">
 <style id="muvis-css">
 /* MuVis UI */
 :root {
@@ -55,7 +55,7 @@ body.popped { overflow: hidden; background: #0c0c12; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button {
-  flex: 1; font: 500 12.5px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 0;
+  flex: 1; font: 500 12px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 0;
   padding: 10px 2px 11px; cursor: pointer; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s;
 }
 .tabs button:hover { color: var(--ink); }
@@ -234,6 +234,14 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
 .vibe:hover { border-color: var(--acc); background: rgba(255,255,255,.12); }
 .sl .subl { line-height: 1.35; }
 
+.lbl { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+input.wide { width: 100%; font-size: 14px; padding: 9px 10px; }
+.logoprev { display: block; max-height: 64px; max-width: 100%; margin: 4px 0 6px; border-radius: 6px; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0/12px 12px; }
+.btn.tap { min-width: 92px; padding: 12px 14px; font-size: 14px; font-weight: 600; }
+.btn.tap.on { background: var(--acc); color: #0a0a10; }
+.tapbpm { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.hint.warn { color: #ffb4a8; }
+
 @media (max-width: 640px) {
   #panel { width: auto; right: 10px; left: 10px; top: auto; bottom: 10px; height: 62vh; }
   body.hideui #panel, body.clean #panel { transform: translateY(70vh); }
@@ -264,6 +272,7 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
       <button data-tab="scenes">Scenes</button>
       <button data-tab="media">Media</button>
       <button data-tab="look">Look</button>
+      <button data-tab="overlay">Overlay</button>
       <button data-tab="output">Output</button>
     </nav>
   </header>
@@ -284,6 +293,15 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
         </div>
         <div data-sel="channel"></div>
         <p class="hint">Music on its own input? Pick it here, e.g. <i>CABLE Output</i>, <i>Voicemeeter Out B2</i>, <i>Stereo Mix</i> or <i>BlackHole</i>. To grab a playback device, route that app to a virtual cable first.</p>
+      </div>
+      <div class="card">
+        <h3>Tempo</h3>
+        <div class="row">
+          <button class="btn tap" id="bTap" title="Tap tempo (T)">Tap <kbd>T</kbd></button>
+          <span class="tapbpm grow" id="tapBpm">Tap along to the beat</span>
+        </div>
+        <div data-sel="beatSrc"></div>
+        <p class="hint">Tap 4 or more times to lock the beat to your taps. Great when the beat detection is unsure, or for a live DJ set.</p>
       </div>
       <div class="card">
         <h3>Other sources</h3>
@@ -399,6 +417,16 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
     <!-- LOOK -->
     <section data-pane="look" class="pane">
       <div class="card">
+        <h3>Black &amp; white / strobe <kbd>W</kbd></h3>
+        <div data-sel="mono"></div>
+        <div data-sel="strobe"></div>
+        <div data-sel="strobeKind"></div>
+        <div class="sliders" data-g="mono"></div>
+        <div data-sel="strobeSafe"></div>
+        <div class="row"><button class="btn grow" id="bStrobeHold">Hold to strobe <kbd>S</kbd></button></div>
+        <p class="hint warn">Strobes can trigger seizures in people with photosensitive epilepsy. Warn your audience, and keep the safety limit on unless you know it's safe.</p>
+      </div>
+      <div class="card">
         <h3>Colors</h3>
         <div id="palNow" class="palnow" title="Current palette"></div>
         <div data-sel="palMode"></div>
@@ -425,6 +453,31 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
         <div class="sliders" data-g="post"></div>
         <div data-sel="mirror"></div>
         <div data-sel="invert"></div>
+      </div>
+    </section>
+
+    <!-- OVERLAY -->
+    <section data-pane="overlay" class="pane">
+      <div class="card">
+        <h3>Event / DJ overlay <kbd>L</kbd></h3>
+        <label class="lbl" for="ovTitle">Event or DJ name</label>
+        <input id="ovTitle" class="wide" placeholder="e.g. NIGHT SHIFT or DJ NOVA" maxlength="60" autocomplete="off">
+        <label class="lbl" for="ovTag">Tagline</label>
+        <input id="ovTag" class="wide" placeholder="Date, venue, @handle or hashtag" maxlength="80" autocomplete="off">
+        <label class="lbl">Logo or DJ symbol</label>
+        <div class="row">
+          <button class="btn grow" id="bLogo">Add logo (PNG, JPG, SVG)</button>
+          <button class="btn ghost" id="bLogoClear" hidden>Remove</button>
+        </div>
+        <img id="logoPrev" class="logoprev" alt="Logo preview" hidden>
+        <div data-sel="ovShow"></div>
+        <div data-sel="ovPos"></div>
+        <div data-sel="ovFont"></div>
+        <div data-sel="ovStyle"></div>
+        <div class="sliders" data-g="ov"></div>
+        <div data-sel="ovCaps"></div>
+        <div data-sel="ovKeep"></div>
+        <p class="hint">The overlay is drawn into the picture, so OBS, recordings and transparent mode all include it. A PNG with a transparent background works best for logos.</p>
       </div>
     </section>
 
@@ -460,6 +513,13 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
         <textarea id="presetText" rows="3" hidden placeholder="Paste a MuVis preset here, then click Import again" aria-label="Preset text"></textarea>
       </div>
       <div class="card">
+        <h3>Live controls</h3>
+        <div class="row">
+          <button class="btn grow" id="bBlack">Blackout (B)</button>
+        </div>
+        <p class="hint">Blackout fades to black (the overlay can stay on screen). Hold S to strobe, T to tap the tempo, L to show or hide the overlay.</p>
+      </div>
+      <div class="card">
         <h3>Capture</h3>
         <div class="row">
           <button class="btn grow" id="bFull">Fullscreen <kbd>F</kbd></button>
@@ -477,6 +537,11 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
           <dt>A</dt><dd>autopilot mode</dd>
           <dt>, / .</dt><dd>previous / next media</dd>
           <dt>K M I</dt><dd>kaleidoscope, mirror, invert</dd>
+          <dt>W</dt><dd>black &amp; white</dd>
+          <dt>S (hold)</dt><dd>strobe</dd>
+          <dt>T</dt><dd>tap tempo</dd>
+          <dt>B</dt><dd>blackout</dd>
+          <dt>L</dt><dd>overlay on / off</dd>
           <dt>H / O</dt><dd>hide panel / clean output</dd>
           <dt>F</dt><dd>fullscreen</dd>
         </dl>
@@ -494,6 +559,7 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
   <input type="file" id="fAudio" accept="audio/*" hidden>
   <input type="file" id="fMedia" accept="image/*,video/*" multiple hidden>
   <input type="file" id="fFolder" webkitdirectory directory multiple hidden>
+  <input type="file" id="fLogo" accept="image/*" hidden>
   <div id="toast" role="status"></div>
 </aside>
 

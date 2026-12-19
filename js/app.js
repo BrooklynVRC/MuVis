@@ -91,6 +91,14 @@
     grain:      { g: 'post',   label: 'Film grain',        min: 0, max: 1, v: .1, adv: 1 },
     poster:     { g: 'post',   label: 'Posterize',         h: 'Fewer colors for a print look. 0 = off.', min: 0, max: 16, v: 0, step: 1, adv: 1 },
     oBright:    { g: 'post',   label: 'Output brightness', min: .4, max: 1.6, v: 1, adv: 1 },
+    monoHard:   { g: 'mono',   label: 'Hard contrast',     h: 'Pushes greys toward pure black and white.', min: 0, max: 1, v: .6 },
+    strobeAmt:  { g: 'mono',   label: 'Strobe strength',   min: 0, max: 1, v: .9 },
+    strobeHz:   { g: 'mono',   label: 'Free-run speed',    h: 'Flashes per second in Free-run (the safety limit still caps it at 3).', min: 1, max: 15, v: 6, step: .5, adv: 1 },
+    ovSize:     { g: 'ov',     label: 'Size',              min: .3, max: 2.5, v: 1 },
+    ovAlpha:    { g: 'ov',     label: 'Opacity',           min: 0, max: 1, v: 1 },
+    ovGlow:     { g: 'ov',     label: 'Glow',              min: 0, max: 1.5, v: .5 },
+    ovPulse:    { g: 'ov',     label: 'Beat pulse',        h: 'The overlay bumps on each beat.', min: 0, max: 1, v: .35 },
+    ovEvery:    { g: 'ov',     label: 'Show every',        h: 'For "Every so often": seconds between appearances (each one lasts 6 s).', min: 10, max: 180, v: 45, step: 5 },
     scale:      { g: 'perf',   label: 'Render quality',    h: 'Lower this if things stutter.', min: .35, max: 1, v: .75 },
   };
   for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; p.step = p.step || (p.max - p.min) / 200; }
@@ -114,6 +122,17 @@
     blend:       { type: 'select', label: 'Top photo blend', opts: [[0, 'Light (screen)'], [3, 'Visuals over photo'], [4, 'Add'], [1, 'Multiply'], [2, 'Difference'], [5, 'Photo only']], v: 0 },
     cmode:       { type: 'select', label: 'Photo color style', opts: [[0, 'Natural'], [1, 'Palette colors'], [2, 'Two-tone'], [4, 'Black & white'], [6, 'Poster'], [3, 'Heat map'], [5, 'Negative'], [7, 'Rainbow cycle']], v: 0 },
     palMode:     { type: 'seg', label: 'Colors come from', opts: [['image', 'Your photos'], ['preset', 'A palette'], ['random', 'Random']], v: 'image', on: v => paletteMode(v) },
+    mono:        { type: 'tog', label: 'Black & white', v: false },
+    strobe:      { type: 'select', label: 'Strobe', opts: [['off', 'Off'], ['beat', 'Every beat'], ['2', 'Every 2nd beat'], ['bar', 'Every bar (4 beats)'], ['8th', 'Double time'], ['free', 'Free-run']], v: 'off', on: v => strobeWarn(v) },
+    strobeKind:  { type: 'seg', label: 'Strobe style', opts: [[0, 'White flash'], [1, 'Invert'], [2, 'Blackout gate']], v: 0 },
+    strobeSafe:  { type: 'tog', label: 'Flash safety limit (max 3 flashes a second)', v: true, dev: 1 },
+    beatSrc:     { type: 'seg', label: 'Beat comes from', opts: [['detect', 'The music'], ['tap', 'My taps']], v: 'detect', dev: 1, on: v => { MV.Audio.setDetect(v === 'detect'); tapUI(); } },
+    ovShow:      { type: 'select', label: 'Show', opts: [['always', 'Always'], ['every', 'Every so often'], ['drops', 'When the drop hits'], ['off', 'Hidden']], v: 'always', dev: 1 },
+    ovPos:       { type: 'select', label: 'Position', opts: [['center', 'Center'], ['bottom', 'Bottom'], ['top', 'Top'], ['bl', 'Bottom left'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tr', 'Top right']], v: 'center', dev: 1, on: () => ovDirty() },
+    ovFont:      { type: 'select', label: 'Font', opts: [['Syne', 'Syne (bold, modern)'], ['Bebas Neue', 'Bebas Neue (tall)'], ['Orbitron', 'Orbitron (techno)'], ['Monoton', 'Monoton (neon lines)'], ['Permanent Marker', 'Marker (hand-drawn)'], ['Inter', 'Inter (clean)']], v: 'Syne', dev: 1, on: () => ovDirty() },
+    ovStyle:     { type: 'seg', label: 'Style', opts: [[0, 'White'], [1, 'Palette colors'], [2, 'Outline']], v: 0, dev: 1, on: () => ovDirty() },
+    ovCaps:      { type: 'tog', label: 'ALL CAPS', v: true, dev: 1, on: () => ovDirty() },
+    ovKeep:      { type: 'tog', label: 'Keep it on screen during blackout', v: true, dev: 1 },
     mirror:      { type: 'seg', label: 'Mirror', opts: [[0, 'None'], [1, 'Left ↔ right'], [2, 'Top ↕ bottom'], [3, 'Quad']], v: 0 },
     invert:      { type: 'tog', label: 'Invert colors', v: false, adv: 1 },
     transparent: { type: 'tog', label: 'Transparent background (overlay)', v: false, dev: 1, on: v => document.body.classList.toggle('transparent', v) },
@@ -176,7 +195,7 @@
     [-0.743643887037151, 0.13182590420533], [-0.10109636384562, 0.95628651080914], [-1.2505704, 0.0201216],
     [-0.7746806106269, -0.1374168856037], [0.001643721971153, -0.822467633298876], [-1.768778833, -0.001738996],
   ];
-  const S = { scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0, fn: 0, mRot: 0, autoTimer: 0, beatCount: 0, slideT: 0, slideBeat: 0 };
+  const S = { black: 0, blackT: false, beatPh: 0, beatN: 0, scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0, fn: 0, mRot: 0, autoTimer: 0, beatCount: 0, slideT: 0, slideBeat: 0 };
   const fav = new Set();
   const rip = new Float32Array(18); for (let i = 0; i < 6; i++) rip[i * 3 + 2] = -100;
   let ripI = 0;
@@ -352,6 +371,7 @@
     const lib = MV.Media.lib;
     if (V.advance === 'beats' && !MV.Media.live && lib.items.length > 1 && ++S.slideBeat >= P.slideBeats.v) { S.slideBeat = 0; MV.Media.next(); }
     if (V.advance === 'auto') autoEditBeat();
+    strobeOnBeat();
     if (V.beatAct === 'jump') MV.Media.jumpRandom();
     else if (V.beatAct === 'stutter') MV.Media.stutter();
     const ar = canvas.width / canvas.height;
@@ -408,11 +428,13 @@
     AE.slow += (A.level - AE.slow) * Math.min(1, dt * .15);
     AE.peak = Math.max(AE.peak * Math.pow(.97, dt), AE.fast, .2);
     AE.since += dt;
-    if (!autoEditOn()) return;
     const e = energy();
+    const isDrop = e > .75 && AE.fast > AE.slow * 1.45;
+    if (isDrop && performance.now() - (AE.lastDrop || 0) > 4000) { AE.lastDrop = performance.now(); onDrop(); }
+    if (!autoEditOn()) return;
     const maxS = e > .8 ? 5 : e > .6 ? 8 : 12;
     if (AE.since > maxS) autoCut();
-    else if (AE.since > 1.5 && e > .75 && AE.fast > AE.slow * 1.45) autoCut('drop');
+    else if (AE.since > 1.5 && isDrop) autoCut('drop');
   }
   function autoEditBeat() {
     if (!autoEditOn()) return;
@@ -459,10 +481,12 @@
     'Retro VHS':       { d: 'Tape wobble, grain and warm colors', s: { app: 'muvis', scene: 15, palName: 'Sunset', P: { grain: .5, chroma: 1.3, vign: .7, punch: .5, fb: .45, glow: .25, mediaLayer: 0, mSat: .9 }, V: { auto: 'off', pool: 'media', advance: 'auto', cmode: 0 } } },
     'Photo slideshow': { d: 'Your photos up front, colors match them', s: { app: 'muvis', scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
     'Deep space':      { d: 'Endless fractal zooms in aurora colors', s: { app: 'muvis', scene: 1, palName: 'Aurora', P: { fb: .9, fbZoom: 1.02, glow: .5, chroma: .4, speed: 1, mediaLayer: 0, autoN: 18 }, V: { auto: 'timer', pool: 'fractal', mirror: 0 } } },
+    'B&W strobe rave': { d: 'Black and white, strobes on the beat', s: { app: 'muvis', scene: 3, palName: 'Moonlight', P: { monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', pool: 'fractal', mirror: 0 } } },
     'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
   };
   function applyVibe(name) {
-    applyState(Object.assign({ instant: false }, VIBES[name].s));
+    const v = VIBES[name].s;
+    applyState(Object.assign({ instant: false }, v, { V: Object.assign({ mono: false, strobe: 'off' }, v.V) }));
     toast('Vibe: ' + name);
     saveSoon();
   }
@@ -477,6 +501,171 @@
   }
   q('#bAdv').addEventListener('click', () => { setSimple(!panel.classList.contains('simple')); saveSoon(); });
   setSimple(true);
+
+  // ================= STROBE (with flash safety limit) =================
+  const ST = { last: -1e9, value: 0, hold: false, warned: false };
+  function strobeWarn(v) {
+    if (v !== 'off' && !ST.warned) {
+      ST.warned = true;
+      toast('Strobe on. Flashing light can trigger seizures in people with photosensitive epilepsy. Let your audience know, and keep the safety limit on.', 7000);
+    }
+  }
+  function strobeFire(now) {
+    if (V.strobeSafe && now - ST.last < 334) return;   // never more than 3 flashes a second
+    ST.last = now;
+  }
+  function strobeOnBeat() {
+    const now = performance.now();
+    S.beatN++;
+    const m = V.strobe;
+    if (m === 'beat') strobeFire(now);
+    else if (m === '2' && S.beatN % 2 === 0) strobeFire(now);
+    else if (m === 'bar' && S.beatN % 4 === 0) strobeFire(now);
+    else if (m === '8th') { strobeFire(now); const bpm = (V.beatSrc === 'tap' && TAP.bpm) || MV.Audio.out.bpm || 120; setTimeout(() => strobeFire(performance.now()), 30000 / bpm); }
+  }
+  function strobeTick(now) {
+    const active = V.strobe !== 'off' || ST.hold;
+    if (ST.hold || V.strobe === 'free') { const hz = ST.hold ? 12 : P.strobeHz.v; if (now - ST.last >= 1000 / hz) strobeFire(now); }
+    const t = (now - ST.last) / 1000;
+    const env = t < .04 ? 1 : Math.exp(-(t - .04) / .035);
+    const amt = P.strobeAmt.v;
+    if (V.strobeKind === 2) ST.value = active ? 1 - (1 - env) * amt : 1;   // gate: dark between flashes
+    else ST.value = active ? env * amt : 0;
+  }
+  function toggleBlackout() {
+    S.blackT = !S.blackT;
+    q('#bBlack').classList.toggle('rec', S.blackT);
+    q('#bBlack').textContent = S.blackT ? 'Bring it back (B)' : 'Blackout (B)';
+  }
+  q('#bBlack').addEventListener('click', toggleBlackout);
+  q('#bStrobeHold').addEventListener('pointerdown', () => (ST.hold = true));
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => q('#bStrobeHold').addEventListener(ev, () => (ST.hold = false)));
+
+  // ================= TAP TEMPO =================
+  const TAP = { times: [], bpm: 0 };
+  function tap() {
+    const now = performance.now();
+    if (TAP.times.length && now - TAP.times[TAP.times.length - 1] > 2000) TAP.times = [];
+    TAP.times.push(now);
+    if (TAP.times.length > 8) TAP.times.shift();
+    if (TAP.times.length >= 2) TAP.bpm = 60000 / ((TAP.times[TAP.times.length - 1] - TAP.times[0]) / (TAP.times.length - 1));
+    S.beatPh = 0;
+    if (V.beatSrc !== 'tap' && TAP.times.length >= 4) { setSel('beatSrc', 'tap'); toast('Beat locked to your taps. Switch "Beat comes from" back to The music to undo.', 4000); }
+    if (V.beatSrc === 'tap' && TAP.bpm) MV.Audio.forceBeat(TAP.bpm);
+    tapUI();
+    const b = q('#bTap'); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120);
+  }
+  function tapUI() {
+    const el = q('#tapBpm');
+    if (el) el.textContent = TAP.bpm ? `${Math.round(TAP.bpm)} BPM${V.beatSrc === 'tap' ? ' · locked' : ''}` : 'Tap along to the beat';
+  }
+  q('#bTap').addEventListener('pointerdown', e => { e.preventDefault(); tap(); });
+
+  // ================= OVERLAY (event name / tagline / logo) =================
+  const OV = { title: '', tag: '', logo: null, logoImg: null, anchor: [.5, .5], dirty: true, empty: true, alpha: 0, vis: 0, burstUntil: 0, key: '', tok: 0 };
+  const ovCanvas = document.createElement('canvas');
+  function ovDirty() { OV.dirty = true; }
+  function onDrop() { OV.burstUntil = performance.now() + 5000; }
+  function setOverlayContent(o) {
+    if (typeof o.title === 'string') { OV.title = o.title; q('#ovTitle').value = o.title; }
+    if (typeof o.tag === 'string') { OV.tag = o.tag; q('#ovTag').value = o.tag; }
+    if (o.logo !== undefined) setLogo(o.logo);
+    ovDirty();
+  }
+  function setLogo(dataUrl) {
+    OV.logo = dataUrl || null;
+    OV.logoImg = null;
+    q('#logoPrev').hidden = !OV.logo;
+    q('#bLogoClear').hidden = !OV.logo;
+    if (!OV.logo) { ovDirty(); return; }
+    q('#logoPrev').src = OV.logo;
+    const img = new Image();
+    img.onload = () => { OV.logoImg = img; ovDirty(); };
+    img.src = OV.logo;
+  }
+  q('#ovTitle').addEventListener('input', e => { OV.title = e.target.value; ovDirty(); saveSoon(); });
+  q('#ovTag').addEventListener('input', e => { OV.tag = e.target.value; ovDirty(); saveSoon(); });
+  q('#bLogo').addEventListener('click', () => q('#fLogo').click());
+  q('#bLogoClear').addEventListener('click', () => { setLogo(null); saveSoon(); });
+  q('#fLogo').addEventListener('change', e => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      // keep it small enough to save with your settings
+      const k = Math.min(1, 640 / Math.max(img.naturalWidth || 640, img.naturalHeight || 640));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((img.naturalWidth || 640) * k)); c.height = Math.max(1, Math.round((img.naturalHeight || 640) * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      setLogo(c.toDataURL('image/png'));
+      URL.revokeObjectURL(img.src);
+      saveSoon();
+      toast('Logo added');
+    };
+    img.onerror = () => toast('That logo couldn\'t be read. Try a PNG, JPG or SVG.');
+    img.src = URL.createObjectURL(f);
+  });
+
+  async function drawOverlay() {
+    const tok = ++OV.tok;
+    const W = Math.min(1920, canvas.width), H = Math.max(2, Math.round(W * canvas.height / canvas.width));
+    const title = V.ovCaps ? OV.title.toUpperCase() : OV.title;
+    const tag = V.ovCaps ? OV.tag.toUpperCase() : OV.tag;
+    const logo = OV.logoImg;
+    if (!title.trim() && !tag.trim() && !logo) { OV.empty = true; return; }
+    const fam = `"${V.ovFont}", Inter, system-ui, sans-serif`;
+    try { await Promise.race([document.fonts.load(`700 48px "${V.ovFont}"`), new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
+    if (tok !== OV.tok) return;
+    ovCanvas.width = W; ovCanvas.height = H;
+    const x = ovCanvas.getContext('2d');
+    x.clearRect(0, 0, W, H);
+    const corner = /^(bl|br|tl|tr)$/.test(V.ovPos);
+    const sz = P.ovSize.v * (corner ? .55 : 1);
+    const tS = H * .1 * sz, gS = tS * .34, gap = tS * .28;
+    const spacing = (el, em) => { if ('letterSpacing' in x) x.letterSpacing = em; };
+    x.font = `700 ${tS}px ${fam}`; spacing(x, '0.03em');
+    const tw = title ? x.measureText(title).width : 0;
+    x.font = `600 ${gS}px ${fam}`; spacing(x, '0.22em');
+    const gw = tag ? x.measureText(tag).width : 0;
+    const lh = logo ? (title || tag ? tS * 1.6 : tS * 2.6) : 0;
+    const lw = logo ? lh * (logo.naturalWidth || 1) / (logo.naturalHeight || 1) : 0;
+    const bw = Math.max(tw, gw, lw);
+    const bh = (logo ? lh : 0) + (logo && (title || tag) ? gap : 0) + (title ? tS : 0) + (tag ? (title ? gap * .6 : 0) + gS : 0);
+    const m = H * .06;
+    const pos = V.ovPos;
+    const cx = pos === 'bl' || pos === 'tl' ? m + bw / 2 : pos === 'br' || pos === 'tr' ? W - m - bw / 2 : W / 2;
+    const cy = pos === 'top' || pos === 'tl' || pos === 'tr' ? m + bh / 2 : pos === 'bottom' || pos === 'bl' || pos === 'br' ? H - m - bh / 2 : H / 2;
+    const align = pos === 'bl' || pos === 'tl' ? 'left' : pos === 'br' || pos === 'tr' ? 'right' : 'center';
+    const ax = align === 'left' ? cx - bw / 2 : align === 'right' ? cx + bw / 2 : cx;
+    let y = cy - bh / 2;
+    x.textAlign = align; x.textBaseline = 'top';
+    x.fillStyle = '#fff'; x.strokeStyle = '#fff';
+    if (logo) {
+      const lx = align === 'left' ? ax : align === 'right' ? ax - lw : ax - lw / 2;
+      x.drawImage(logo, lx, y, lw, lh);
+      y += lh + (title || tag ? gap : 0);
+    }
+    const put = (txt, size, weight, em) => {
+      x.font = `${weight} ${size}px ${fam}`; spacing(x, em);
+      if (V.ovStyle === 2) { x.lineWidth = Math.max(2, size * .035); x.strokeText(txt, ax, y); }
+      else x.fillText(txt, ax, y);
+    };
+    if (title) { put(title, tS, 700, '0.03em'); y += tS + (tag ? gap * .6 : 0); }
+    if (tag) { x.globalAlpha = .88; put(tag, gS, 600, '0.22em'); x.globalAlpha = 1; }
+    OV.anchor = [cx / W, 1 - cy / H];
+    OV.empty = false;
+    R.setOverlay(ovCanvas);
+  }
+  function overlayTick(now, dt) {
+    const key = canvas.width + 'x' + canvas.height + ':' + P.ovSize.v.toFixed(3);
+    if (OV.dirty || key !== OV.key) { OV.dirty = false; OV.key = key; drawOverlay(); }
+    let target = 1;
+    if (V.ovShow === 'off' || OV.empty) target = 0;
+    else if (V.ovShow === 'every') target = ((now / 1000) % P.ovEvery.v) < 6 ? 1 : 0;
+    else if (V.ovShow === 'drops') target = now < OV.burstUntil ? 1 : 0;
+    OV.vis += (target - OV.vis) * Math.min(1, dt * 3);
+    OV.alpha = OV.vis * P.ovAlpha.v;
+  }
 
   // ================= AUDIO SOURCES =================
   const aud = q('#aud');
@@ -683,6 +872,7 @@
     q('#bPop').textContent = 'Dock controls';
     q('#qHide').textContent = 'Dock';
     w.addEventListener('keydown', onKey);
+    w.addEventListener('keyup', onKeyUp);
     w.addEventListener('pagehide', dock);
     wireDrop(w);
     w.focus();
@@ -705,13 +895,13 @@
   function snapshot(kind) {
     const o = { app: 'muvis', v: 2, P: {}, V: {}, scene: S.scene, palName: PAL.name, palStops: PAL.tgt, locked: [] };
     for (const k in P) {
-      if (kind === 'look' && (P[k].g === 'audio' || P[k].g === 'bands')) continue;
+      if (kind === 'look' && (P[k].g === 'audio' || P[k].g === 'bands' || P[k].g === 'ov')) continue;
       if (kind === 'look' && k === 'scale') continue;
       o.P[k] = +(+P[k].t).toFixed(4);
       if (P[k].locked) o.locked.push(k);
     }
     for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
-    if (kind === 'full') { o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    if (kind === 'full') { o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
     return o;
   }
   function applyState(o) {
@@ -727,6 +917,7 @@
     if (PAL.mode === 'random') setPalTarget(goodStops ? o.palStops : MV.Palette.random());
     if (o.instant !== false) PAL.cur = PAL.tgt.map(x => x.slice());
     if (typeof o.simple === 'boolean') setSimple(o.simple);
+    if (o.ov) setOverlayContent(o.ov);
     palUI();
     if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); buildScenes(); }
     if (typeof o.scene === 'number') setScene(o.scene, true);
@@ -796,6 +987,12 @@
     const bg = [0, 1, 2, 3, 4, 5].map(i => (+P['b' + i].v).toFixed(2));
     if (bg.some(x => x !== '1.00')) ps.set('bg', bg.join(','));
     ps.set('p', b64e(JSON.stringify(snapshot('look'))));
+    if (OV.title || OV.tag) {
+      const ov = { title: OV.title, tag: OV.tag, V: {}, P: {} };
+      for (const k in SEL) if (k.startsWith('ov')) ov.V[k] = V[k];
+      for (const k in P) if (P[k].g === 'ov') ov.P[k] = +(+P[k].v).toFixed(3);
+      ps.set('ov', b64e(JSON.stringify(ov)));
+    }
     return u.toString() + '?' + ps.toString();
   }
   q('#bObsLink').addEventListener('click', async () => {
@@ -854,8 +1051,16 @@
     else if (k === 'k') { const o = [1, 2, 3, 4, 6, 8, 12]; const i = o.indexOf(Math.round(P.kal.v)); P.kal.v = P.kal.t = o[(i + 1) % o.length]; toast('Kaleidoscope ×' + P.kal.v); }
     else if (k === 'm') setSel('mirror', (V.mirror + 1) % 4);
     else if (k === 'i') setSel('invert', !V.invert);
+    else if (k === 'w') setSel('mono', !V.mono);
+    else if (k === 'b') toggleBlackout();
+    else if (k === 't') tap();
+    else if (k === 's' && !e.repeat) ST.hold = true;
+    else if (k === 'l') setSel('ovShow', V.ovShow === 'off' ? 'always' : 'off');
   }
   addEventListener('keydown', onKey);
+  function onKeyUp(e) { if (e.key.toLowerCase() === 's') ST.hold = false; }
+  addEventListener('keyup', onKeyUp);
+  addEventListener('blur', () => (ST.hold = false));
 
   // ================= INTRO =================
   $('#intro').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
@@ -884,6 +1089,10 @@
     const k = Math.min(1, dt * 1.5);
     for (const n in P) { const p = P[n]; if (p.step < 1) p.v += (p.t - p.v) * k; }
     trackImagePalette(now);
+    if (V.beatSrc === 'tap' && TAP.bpm) { S.beatPh += dt * TAP.bpm / 60; if (S.beatPh >= 1) { S.beatPh -= 1; MV.Audio.forceBeat(TAP.bpm); } }
+    strobeTick(now);
+    S.black += ((S.blackT ? 1 : 0) - S.black) * Math.min(1, dt * 4);
+    overlayTick(now, dt);
     MV.Palette.ease(PAL.cur, PAL.tgt, Math.min(1, dt * 1.2));
     R.setPalette(MV.Palette.build(PAL.cur));
 
@@ -941,6 +1150,8 @@
     }, {
       uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: V.mirror, uInvert: V.invert ? 1 : 0,
       uBeat: A.beat, uFlash: P.flash.v, uPoster: Math.round(P.poster.v), uHigh: A.high,
+      uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
+      uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: A.beat * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
       uVib: P.vib.v, uPunch: P.punch.v, uGlow: P.glow.v * (1 + A.upMid * .6), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
     }, M.A.i, M.B.i);
 
@@ -990,9 +1201,10 @@
   if (url.get('bands')) setSel('bandMode', url.get('bands') === 'manual' ? 'manual' : 'auto');
   if (url.get('bg')) url.get('bg').split(',').forEach((x, i) => { const p = P['b' + i]; if (p && isFinite(+x)) p.v = p.t = clamp(+x, 0, 3); });
   if (url.has('scene')) setScene(+url.get('scene') - 1, true);
+  if (url.get('ov')) { try { const ov = JSON.parse(b64d(url.get('ov'))); for (const k in ov.V || {}) setSel(k, ov.V[k]); for (const k in ov.P || {}) if (P[k]) P[k].v = P[k].t = +ov.P[k]; setOverlayContent(ov); } catch (e) { console.warn('bad overlay in URL', e); } }
   for (const k in SEL) selUI[k] && selUI[k]();
   syncSliders(true); autoUI();
-  palUI(); showHint();
+  palUI(); showHint(); tapUI();
 
   (async () => {
     const want = url.get('audio');
@@ -1015,5 +1227,5 @@
   if (OBS || saved) $('#intro').classList.add('gone');
   requestAnimationFrame(frame);
 
-  MV.app = { randomize, setScene, P, V, S, snapshot, applyState };   // handy from the console
+  MV.app = { randomize, setScene, P, V, S, ST, OV, snapshot, applyState };   // handy from the console
 })();
