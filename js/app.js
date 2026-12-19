@@ -1008,11 +1008,16 @@
   function wireDrop(win) {
     let n = 0;
     const body = win.document.body;
-    win.addEventListener('dragenter', e => { e.preventDefault(); n++; document.body.classList.add('dragging'); });
-    win.addEventListener('dragleave', () => { if (--n <= 0) { n = 0; document.body.classList.remove('dragging'); } });
-    win.addEventListener('dragover', e => e.preventDefault());
+    // only real files from outside count; dragging a slider, selected text or an image inside the page doesn't
+    const isFiles = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+    win.addEventListener('dragstart', e => { if (!e.target.closest || !e.target.closest('[draggable="true"]')) e.preventDefault(); });
+    win.addEventListener('dragenter', e => { if (!isFiles(e)) return; e.preventDefault(); n++; document.body.classList.add('dragging'); });
+    win.addEventListener('dragleave', e => { if (!isFiles(e)) return; if (--n <= 0) { n = 0; document.body.classList.remove('dragging'); } });
+    win.addEventListener('dragover', e => { if (isFiles(e)) e.preventDefault(); });
+    win.addEventListener('dragend', () => { n = 0; document.body.classList.remove('dragging'); });
     win.addEventListener('drop', async e => {
       e.preventDefault(); n = 0; document.body.classList.remove('dragging');
+      if (!isFiles(e)) return;
       const files = await MV.Media.filesFromDrop(e.dataTransfer);
       const audio = files.filter(f => (f.type || '').startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(f.name));
       const media = files.filter(f => !audio.includes(f));
