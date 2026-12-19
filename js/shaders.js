@@ -42,6 +42,12 @@ MV.SCENES = [
   { name: 'Stained Glass', m: true, grp: 'lights', tags: ['op'] },
   { name: 'Mirror Corridor', m: true, grp: 'lights', tags: ['lights', 'op'] },
   { name: 'Starfield Warp', grp: 'lights', tags: ['lights', 'space'] },
+  { name: 'Aurora Curtains', grp: 'lights', tags: ['lights', 'space'] },
+  { name: 'Synthwave Sun', grp: 'lights', tags: ['lights'] },
+  { name: 'Ink Bloom' },
+  { name: 'Honeycomb', m: true },
+  { name: 'Lava Lamp' },
+  { name: 'Pulse Ridges' },
 ];
 // extra tags on older scenes (used by the scene pools)
 MV.SCENES[1].tags = ['space']; MV.SCENES[4].tags = ['space']; MV.SCENES[7].tags = ['space'];
@@ -842,6 +848,132 @@ vec3 sStars(vec2 p){
 }
 #endif
 
+#if SCENE == 35
+// aurora curtains rippling over a starry sky
+vec3 sAurora(vec2 p){
+  vec2 sg = floor(p*70.);
+  float tw = step(.994, hash(sg))*(.55 + .45*sin(T*1.5 + hash(sg + 3.)*40.));
+  vec3 c = vec3(tw)*.45*smoothstep(-.3, .9, p.y);
+  for(int i=0; i<4; i++){
+    float fi = float(i);
+    float x = p.x*(.75 + fi*.12) + fi*1.9;
+    float h = -.35 + fi*.17 + .35*fbm(vec2(x*.8 - T*.04*(1. + fi*.3), fi*3.7)) + .05*sin(x*2.3 + T*.25)*(1. + uBass*.8);
+    float d = p.y - h;
+    float curtain = smoothstep(-.025, .015, d)*exp(-max(d, 0.)*(3.2 - fi*.35));
+    float rays = .45 + .55*noise(vec2(x*16., T*.3 + fi*5.));
+    vec3 col = pal(fi*.17 + uColorT + max(d, 0.)*.5);
+    c += col*curtain*rays*(.3 + spec(.04 + fi*.14)*.9);
+  }
+  return c + mediaP(p)*uMediaMix*.08;
+}
+#endif
+#if SCENE == 36
+// retro sun over a scrolling neon grid
+vec3 sSynth(vec2 p){
+  float hz = -.12;
+  vec3 c = pal(uColorT + .6)*.1*smoothstep(.95, hz, p.y);
+  // striped sun
+  vec2 sp = p - vec2(0., .22);
+  float sr = .46 + uSub*.03, sd = length(sp);
+  float gap = clamp(-sp.y/sr, 0., 1.)*.55;
+  float slat = step(gap, fract(sp.y*11. + T*.25));
+  vec3 sun = mix(pal(uColorT + .05), pal(uColorT + .3), smoothstep(sr, -sr, sp.y));
+  c += sun*smoothstep(sr, sr - .008, sd)*slat*(.85 + uBass*.2) + sun*.05/(abs(sd - sr) + .05)*.15;
+  // mountains in front of the sun
+  float mt = hz + .02 + .2*fbm(vec2(p.x*1.6 + 3., 2.))*smoothstep(.05, .9, abs(p.x));
+  float hill = step(p.y, mt)*step(hz, p.y);
+  c = mix(c, pal(uColorT + .65)*.05 + pal(uColorT + .4)*.35*exp(-(mt - p.y)*60.), hill);
+  // the grid
+  float dz = max(hz - p.y, .002);
+  vec2 g = vec2(p.x/dz*.35, .35/dz + T*(.7 + uLevel*.5));
+  vec2 gw = fwidth(g)*1.2;
+  vec2 gl = abs(fract(g) - .5);
+  float ln = max(1. - smoothstep(0., gw.x*1.5, .5 - gl.x), 1. - smoothstep(0., gw.y*1.5, .5 - gl.y));
+  float fade = smoothstep(0., .35, hz - p.y);
+  vec3 gc = pal(uColorT + .45)*ln*fade*(.7 + uBeat*.4) + pal(uColorT + .6)*.06*fade;
+  c = p.y < hz ? gc + pal(uColorT + .5)*.25*exp(-(hz - p.y)*25.) : c;
+  return c;
+}
+#endif
+#if SCENE == 37
+// swirling ink blooming in water
+vec3 sInk(vec2 p){
+  float t = T*.05;
+  vec2 b = p*1.1;
+  vec2 q = vec2(fbm(b + t), fbm(b - t + 5.2));
+  vec2 r = vec2(fbm(b + q*2.2 + vec2(1.7, 9.2) + t*1.4 + uBass*.15), fbm(b + q*2.2 + vec2(8.3, 2.8) - t));
+  float f = fbm(b + r*2.4);
+  vec3 col = pal(f*1.4 + length(r)*.6 + uColorT);
+  float ink = smoothstep(.38, .78, f);
+  float edge = exp(-abs(f - .55)*35.);
+  ink = .12 + ink*.88;
+  return col*ink*(.75 + spec(.15)*.6) + mix(col, vec3(1.), .3)*edge*(.3 + uHigh*.6) + mediaP(p)*uMediaMix*.08;
+}
+#endif
+#if SCENE == 38
+// honeycomb windows onto your media, lit by the spectrum
+vec4 hexCell(vec2 p){
+  vec2 sz = vec2(1., 1.7320508), h = sz*.5;
+  vec2 a = mod(p, sz) - h, b = mod(p - h, sz) - h;
+  vec2 g = dot(a, a) < dot(b, b) ? a : b;
+  return vec4(g, p - g);
+}
+vec3 sHoney(vec2 p){
+  float sc = 4.5;
+  vec2 off = vec2(T*.04, T*.07);
+  vec4 hc = hexCell(p*sc + off);
+  vec2 g = hc.xy, id = hc.zw;
+  vec2 cp = (id - off)/sc;
+  vec2 ag = abs(g);
+  float hd = max(dot(ag, vec2(.5, .8660254)), ag.x);
+  float hh = hash(id);
+  float f = clamp(length(cp)/1.8, 0., 1.);
+  float lvl = spec(f*.8 + .02);
+  float inner = smoothstep(.47, .45, hd);
+  vec3 m = mediaP(cp + g/sc*(1. - .25*lvl));
+  vec3 rim = pal(hh*.25 + f + uColorT);
+  return m*inner*(.3 + lvl*.9) + rim*exp(-abs(hd - .48)*70.)*(.25 + lvl*1.1);
+}
+#endif
+#if SCENE == 39
+// lava lamp blobs merging and splitting
+vec3 sLava(vec2 p){
+  float ar = R.x/R.y, f = 0.;
+  for(int i=0; i<7; i++){
+    float fi = float(i);
+    vec2 c0 = vec2(sin(T*.11*(1. + fi*.17) + fi*2.1)*ar*.55, sin(T*.08*(1. + fi*.23) + fi*1.3)*.72);
+    float r = .17 + .08*hash(vec2(fi, 2.)) + spec(fi*.11 + .02)*.05;
+    vec2 d = p - c0;
+    f += r*r/(dot(d, d) + 1e-4);
+  }
+  float body = smoothstep(.85, 1.15, f);
+  float rim = exp(-abs(f - 1.)*5.);
+  vec3 col = pal(min(f, 6.)*.08 + p.y*.15 + uColorT);
+  vec3 bg = pal(uColorT + .5)*.05*(1. - length(p)*.35);
+  return bg + col*body*(.45 + .25*smoothstep(1., 5., f)) + mix(col, vec3(1.), .3)*rim*(.25 + uHigh*.45) + mediaP(p)*uMediaMix*.06;
+}
+#endif
+#if SCENE == 40
+// mountain ridges drawn by the spectrum, one line per band
+vec3 sRidges(vec2 p){
+  vec3 c = vec3(0.);
+  float x = p.x/.95;
+  float side = smoothstep(1.2, 1.05, abs(x));
+  for(int i=0; i<22; i++){
+    float fi = float(i);
+    float y0 = .78 - fi*.074;
+    float env = exp(-x*x*3.5);
+    float n = noise(vec2(x*5.5 + fi*3.1, T*.3 + fi*.7));
+    float amp = env*(.03 + (n*.7 + .3)*spec(fi/22.*.75 + .02)*.32);
+    float d = p.y - (y0 + amp*side);
+    c *= smoothstep(-.006, .002, d);                 // nearer ridges hide the ones behind
+    float ln = smoothstep(.007, 0., abs(d))*side;
+    c += mix(vec3(1.), pal(fi*.035 + uColorT), .55)*ln*(.55 + env*.7);
+  }
+  return c;
+}
+#endif
+
 // ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
 vec3 sceneMix(vec3 nw){
   if(uSx >= 1.) return nw;
@@ -1000,6 +1132,18 @@ void main(){
   c = sCorridor(p);
 #elif SCENE == 34
   c = sStars(p);
+#elif SCENE == 35
+  c = sAurora(p0/(1. + uSub*.05*uPulse));   // horizon scenes stay upright
+#elif SCENE == 36
+  c = sSynth(p0/(1. + uSub*.05*uPulse));   // horizon scenes stay upright
+#elif SCENE == 37
+  c = sInk(p);
+#elif SCENE == 38
+  c = sHoney(p);
+#elif SCENE == 39
+  c = sLava(p);
+#elif SCENE == 40
+  c = sRidges(p0/(1. + uSub*.05*uPulse));   // horizon scenes stay upright
 #endif
 
   // tonemap on the brightest channel so colors keep their hue and saturation

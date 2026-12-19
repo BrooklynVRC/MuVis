@@ -112,6 +112,7 @@
     channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
+    order:       { type: 'seg', label: 'Next scene', h: 'Every scene plays each one in turn, then starts over. Shuffled plays every scene once in a random order before any repeats. Autopilot sets the pace.', opts: [['random', 'Random'], ['tour', 'Every scene'], ['shuffle', 'Shuffled']], v: 'random', on: v => { S.deck = null; if (v !== 'random' && V.auto === 'off') setSel('auto', 'timer'); } },
     pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
@@ -351,9 +352,26 @@
       default: return MV.Media.hasAny ? all : fr;
     }
   }
+  // which scene comes next: random, every scene in order, or every scene shuffled (no repeats until all have played)
+  function nextScene() {
+    if (V.order !== 'tour' && V.order !== 'shuffle') {
+      const pool = scenePool().filter(i => i !== S.scene);
+      return pool.length ? pick(pool) : -1;
+    }
+    const list = V.pool === 'auto' ? MV.SCENES.map((_, i) => i) : scenePool();
+    if (!list.length) return -1;
+    if (V.order === 'tour') return list.find(i => i > S.scene) ?? list[0];
+    const key = V.pool + ':' + list.length;
+    if (!S.deck || !S.deck.length || S.deckKey !== key) {
+      S.deckKey = key;
+      S.deck = list.filter(i => i !== S.scene);
+      for (let i = S.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.deck[i], S.deck[j]] = [S.deck[j], S.deck[i]]; }
+    }
+    return S.deck.length ? S.deck.shift() : -1;
+  }
   function randomize(quiet) {
-    const pool = scenePool().filter(i => i !== S.scene);
-    if (pool.length) setScene(pick(pool), true);
+    const nx = nextScene();
+    if (nx >= 0) setScene(nx, V.order === 'random');
     for (const k in P) {
       const p = P[k];
       if (p.locked || (p.look && !V.randLook)) continue;
@@ -528,11 +546,12 @@
     'Anime':           { d: 'Cel shading, sakura petals, sparkles', s: { app: 'muvis', scene: 19, palName: 'Sakura', P: { tint: .3, glow: .5, fb: .55, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, autoN: 12, punch: .4 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', cmode: 0, mirror: 0 } } },
     'Shonen hype':     { d: 'Speed lines, bold colors, hard cuts', s: { app: 'muvis', scene: 23, palName: 'Shonen', P: { tint: .2, glow: .4, fb: .5, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, autoN: 8, punch: .6, mediaLayer: 0 }, V: { auto: 'beats', pool: 'anime', advance: 'auto', xType: -1 } } },
     'B&W strobe rave': { d: 'Black and white, strobes on the beat', s: { app: 'muvis', scene: 3, palName: 'Moonlight', P: { smooth: .3, sxTime: .35, monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { sceneX: 9, mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', pool: 'fractal', mirror: 0 } } },
+    'Scene tour':      { d: 'Plays every scene in turn, 20 s each', s: { app: 'muvis', scene: 0, P: { autoN: 20, smooth: .6, sxTime: 1.6, chaos: .3 }, V: { auto: 'timer', order: 'tour', pool: 'all', sceneX: 'mix', chaosMode: 'gentle' } } },
     'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { sceneX: 14, auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
   };
   function applyVibe(name) {
     const v = VIBES[name].s;
-    applyState(Object.assign({ instant: false }, v, { V: Object.assign({ mono: false, strobe: 'off', sceneX: 'auto', chaosMode: 'beat' }, v.V), P: Object.assign({ crisp: .4, limit: .7, smooth: .5 }, v.P) }));
+    applyState(Object.assign({ instant: false }, v, { V: Object.assign({ mono: false, strobe: 'off', sceneX: 'auto', chaosMode: 'beat', order: 'random' }, v.V), P: Object.assign({ crisp: .4, limit: .7, smooth: .5 }, v.P) }));
     toast('Vibe: ' + name);
     saveSoon();
   }

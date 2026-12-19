@@ -121,13 +121,13 @@ The audio is split into six bands, and each one drives something different:
 
 ## Scenes
 
-**Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace
+**Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace · Ink Bloom (ink swirling in water) · Lava Lamp (blobs that merge and split) · Pulse Ridges (mountain lines drawn by the spectrum)
 
-**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Split
+**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Split · Honeycomb (your media through hexagon windows that light up with the spectrum)
 
 **Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels (rotates between three panel layouts, including a screentone panel). Try the **Anime**, **Anime OP** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
 
-**Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (with X lens flares on the beat) · Light Ring (stadium lights around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (panes colored by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula)
+**Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (with X lens flares on the beat) · Light Ring (stadium lights around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (panes colored by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula) · Aurora Curtains (northern lights over a starry sky) · Synthwave Sun (striped retro sun over a scrolling neon grid)
 
 Media scenes still run without media, using a generated pattern in its place.
 
@@ -211,6 +211,7 @@ Each vibe sets its own transition personality: Chill crossfades slowly, Dreamy m
 
 - **Randomize (R):** new scene, palette and settings. Everything glides to its new values instead of jumping.
 - **Autopilot:** randomize every N seconds or every N beats.
+- **Next scene:** *Random*, *Every scene* (plays each scene in turn, then starts over) or *Shuffled* (every scene once in a random order before any repeats). The **Scene tour** vibe plays every scene for 20 seconds each.
 - **Chaos:** small nudges on every beat, with the occasional palette or kaleidoscope change.
 - **Scene pool:** auto, all, fractals only, media scenes only, or your ★ favorites.
 - Click any slider's name to **lock** it so randomizing leaves it alone. Double-click a slider to reset it.
