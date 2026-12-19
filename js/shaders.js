@@ -34,7 +34,18 @@ MV.SCENES = [
   { name: 'Picture Tunnel', m: true },
   { name: 'LED Wall', m: true },
   { name: 'Prism Split', m: true },
+  { name: 'Light Trails', grp: 'lights', tags: ['lights', 'space', 'op'] },
+  { name: 'Bokeh Lights', grp: 'lights', tags: ['lights', 'op'] },
+  { name: 'Light Ring', grp: 'lights', tags: ['lights', 'op'] },
+  { name: 'Triangle Mirror', m: true, grp: 'lights', tags: ['op'] },
+  { name: 'Fisheye Lens', m: true, grp: 'lights', tags: ['op'] },
+  { name: 'Stained Glass', m: true, grp: 'lights', tags: ['op'] },
+  { name: 'Mirror Corridor', m: true, grp: 'lights', tags: ['lights', 'op'] },
+  { name: 'Starfield Warp', grp: 'lights', tags: ['lights', 'space'] },
 ];
+// extra tags on older scenes (used by the scene pools)
+MV.SCENES[1].tags = ['space']; MV.SCENES[4].tags = ['space']; MV.SCENES[7].tags = ['space'];
+MV.SCENES[19].tags = ['op']; MV.SCENES[23].tags = ['op'];
 
 MV.VERT = `#version 300 es
 in vec2 a;
@@ -60,6 +71,7 @@ uniform float uKBz, uKBzB;
 uniform vec2 uKBpan, uKBpanB;
 uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEdge, uMPix, uMBass, uKey, uMFlash;
 
+uniform float uCrisp;
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend, uPulse;
 uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot, uFn;
 uniform vec2 uC, uCenter, uK;
@@ -530,15 +542,15 @@ vec3 sCel(vec2 p){
 #if SCENE == 20
 // manga speed lines that burst on the bass
 vec3 sSpeed(vec2 p){
-  float z = 1. + uSub*.25 + uBeat*.08;
+  float z = 1. + uSub*.15 + uBeat*.05;
   vec3 m = mediaP(p/z);
   float a = atan(p.y, p.x), r = length(p);
   float k = a/TAU*180.;
   float n = hash(vec2(floor(k), floor(T*14.)));
-  float line = step(.6 - uLevel*.25 - uBeat*.15, n)*smoothstep(.3 + uBass*.12, 1.3, r);
-  line *= smoothstep(.5, .3, abs(fract(k) - .5));
-  vec3 c = mix(m, vec3(1.), line*.9);
-  c += pal(uColorT)*exp(-r*4.)*uBeat*.5;
+  float line = step(.8 - uBeat*.12 - uLevel*.05, n)*smoothstep(.55 + uBass*.1, 1.4, r);   // fewer, only toward the edges
+  line *= smoothstep(.5, .4, abs(fract(k) - .5));                                           // thinner
+  vec3 c = mix(m, vec3(1.), line*.5);                                                       // softer
+  c += pal(uColorT)*exp(-r*4.)*uBeat*.3;
   return c;
 }
 #endif
@@ -581,15 +593,34 @@ vec3 sSparkle(vec2 p){
 }
 #endif
 #if SCENE == 23
-// manga panels: three framed views of your media
+// manga panels: rotates between three layouts, each panel framing your media differently
+vec3 panelView(int i, vec2 p){
+  if(i == 0) return mediaP(p*.7 + vec2(.1, 0.));                                  // wide shot
+  if(i == 1) return vec3(lum(mediaP(p*1.6 - vec2(.3, .4))));                      // black & white close-up
+  if(i == 2){ vec3 c = mediaP(rot(.1)*p*1.2 + vec2(-.2, .3)); return mix(c, c*pal(.3 + uColorT)*1.5, .4); }   // tinted
+  vec3 c = mediaP(p*1.1 + vec2(.25, -.15));                                        // screentone print
+  float d = step(length(fract(rot(.785)*p*80.) - .5), .5*(1. - lum(c)));
+  return mix(vec3(.96), vec3(.06), d);
+}
 vec3 sPanels(vec2 p){
-  float g1 = p.x - .25*p.y + .2 - .1*sin(T*.2);
-  float g2 = p.y + .15*p.x - .1;
-  vec3 c;
-  float gut;
-  if(g1 < 0.){ c = mediaP(p*.7 + vec2(.1, 0.)); gut = abs(g1); }
-  else if(g2 > 0.){ c = vec3(lum(mediaP(p*1.6 - vec2(.3, .4)))); gut = min(abs(g1), abs(g2)); }
-  else { c = mediaP(rot(.1)*p*1.2 + vec2(-.2, .3)); c = mix(c, c*pal(.3 + uColorT)*1.5, .4); gut = min(abs(g1), abs(g2)); }
+  int lay = int(mod(floor(T*.08), 3.));
+  float g1, g2, gut;
+  int id;
+  if(lay == 0){
+    g1 = p.x - .25*p.y + .2 - .1*sin(T*.2); g2 = p.y + .15*p.x - .1;
+    id = g1 < 0. ? 0 : (g2 > 0. ? 1 : 2);
+    gut = g1 < 0. ? abs(g1) : min(abs(g1), abs(g2));
+  } else if(lay == 1){
+    g1 = p.x + .2*p.y - .05; g2 = p.y - .1*p.x + .05*sin(T*.3);
+    id = (g1 < 0. ? 0 : 1) + (g2 < 0. ? 2 : 0);
+    if(id == 3) id = 3;
+    gut = min(abs(g1), abs(g2));
+  } else {
+    g1 = p.x + .3*p.y + .5; g2 = p.x + .3*p.y - .45;
+    id = g1 < 0. ? 0 : (g2 < 0. ? 3 : 2);
+    gut = min(abs(g1), abs(g2));
+  }
+  vec3 c = panelView(id, p);
   float bw = .018 + uBeat*.01;
   float gutter = smoothstep(bw, bw - .004, gut);
   float ink = smoothstep(bw + .012, bw + .006, gut) - gutter;
@@ -635,6 +666,155 @@ vec3 sPrism(vec2 p){
   vec2 dir = vec2(cos(T*.3), sin(T*.3))*(.04 + uBass*.06);
   vec3 c = vec3(mediaP(q + dir).r, mediaP(q).g, mediaP(q - dir).b);
   return c*1.1 + pal(length(q) + uColorT)*.08*uHigh;
+}
+#endif
+
+#if SCENE == 27
+// neon light streaks spiraling on black
+vec3 sTrails(vec2 p){
+  vec3 c = vec3(0.);
+  float r = length(p) + 1e-3, a = atan(p.y, p.x), lr = log(r + .05);
+  for(int i=0; i<5; i++){
+    float fi = float(i);
+    float dirn = mod(fi, 2.)*2. - 1.;
+    float k = 3. + fi;
+    float ang = a*k + lr*(3. + fi)*dirn - T*(.7 + fi*.18)*dirn;
+    float s = abs(sin(ang*.5));
+    float core = smoothstep(.06, 0., s*(.4 + r));          // crisp bright streak
+    float halo = .05/(s*(.4 + r*1.2) + .05);               // soft glow around it
+    float dash = .3 + .7*smoothstep(-.4, .8, sin(lr*8. - T*(4. + fi) + fi*2.));   // long arcs, not dots
+    float fade = smoothstep(.04, .25, r)*smoothstep(2., .55, r);
+    vec3 col = pal(fi*.21 + r*.25 + uColorT);
+    c += (mix(col, vec3(1.), core*.5)*core*1.4 + col*halo*.35)*dash*fade*(.45 + spec(fi*.15)*1.2);
+  }
+  return c + mediaP(p)*uMediaMix*.1;
+}
+#endif
+#if SCENE == 28
+// soft bokeh orbs with an X lens flare on the beat
+vec3 sBokeh(vec2 p){
+  vec3 c = mediaP(p)*uMediaMix*.2;
+  float ar = R.x/R.y;
+  for(int i=0; i<18; i++){
+    float fi = float(i);
+    vec2 pos = (vec2(hash(vec2(fi, 7.)), hash(vec2(fi, 13.)))*2. - 1.)*vec2(ar, 1.)*.95 + .15*vec2(sin(T*.3 + fi), cos(T*.25 + fi*1.7));
+    float rad = (.06 + hash(vec2(fi, 3.))*.16)*(1. + spec(hash(vec2(fi, 9.))*.6)*.35);
+    float d = length(p - pos);
+    float disk = smoothstep(rad, rad*.86, d);
+    float rim = smoothstep(rad*.65, rad*.95, d)*disk;
+    c += pal(hash(vec2(fi, 5.)) + uColorT)*(disk*.45 + rim*.6)*(.45 + .8*spec(hash(vec2(fi, 11.))));
+  }
+  vec2 q1 = rot(.6)*p, q2 = rot(-.6)*p;
+  float x = .0025/(abs(q1.y) + .0025)*exp(-abs(q1.x)*1.6) + .0025/(abs(q2.y) + .0025)*exp(-abs(q2.x)*1.6);
+  return c + pal(uColorT + .5)*x*(.12 + uBeat*.5);
+}
+#endif
+#if SCENE == 29
+// a ring of stadium lights around your media, chasing with the beat
+vec3 sRing(vec2 p){
+  float r = length(p), a = atan(p.y, p.x);
+  float R0 = .36 + uSub*.04;
+  vec3 c = mediaP(p*1.4)*smoothstep(R0, R0 - .02, r)*(.5 + uMediaMix*.5);
+  for(int k=0; k<2; k++){
+    float fk = float(k);
+    float n = 24. + fk*12., rr = R0 + .13 + fk*.17;
+    float aa = a + T*(.12 - fk*.22);
+    float u = aa/TAU*n;
+    float d = length(vec2((fract(u) - .5)*TAU/n*rr, r - rr));
+    float id = floor(u);
+    float lit = .35 + .65*step(.5, fract(id*.25 + T*(.6 + fk*.4)))*(.6 + uBeat*.8);
+    vec3 bulb = mix(vec3(1.), pal(id*.05 + uColorT), .4);
+    c += bulb*(smoothstep(.02, .011, d) + .004/(d + .004)*.25)*lit*(.6 + spec(fk*.3 + .1)*.7);
+  }
+  return c + pal(uColorT)*.03/(abs(r - R0) + .03)*.12;
+}
+#endif
+#if SCENE == 30
+// triangle-mirror kaleidoscope with thin colored edges
+vec3 sTriMirror(vec2 p){
+  p = rot(T*.05)*p*(1.1 + .15*sin(T*.13));
+  vec2 q = p*1.6 + vec2(T*.05, 0.);
+  vec2 a = vec2(q.x - q.y*.57735, q.y*1.1547);
+  vec2 f = 1. - abs(mod(a, 2.) - 1.);
+  if(f.x + f.y > 1.) f = vec2(1. - f.y, 1. - f.x);
+  vec2 t = vec2(f.x + f.y*.5, f.y*.8660254);
+  vec3 m = mediaP((t - vec2(.5, .29))*1.6);
+  float e = min(min(f.x, f.y), 1. - f.x - f.y);
+  vec3 c = mix(m*1.05 + .03, pal(uColorT + .02)*1.2, smoothstep(.012, 0., e)*.9);
+  return c + pal(uColorT)*smoothstep(.06, 0., e)*uBeat*.25;
+}
+#endif
+#if SCENE == 31
+// fisheye lens with color fringing at the edges and lens rings
+vec3 sFisheye(vec2 p){
+  float r = length(p);
+  vec2 q = rot(T*.08 + uLowMid*.15)*p*(1. + (1.1 + uSub*.3)*r*r)*.55;
+  float ca = .015 + .05*r*r + uBeat*.015;
+  vec3 c = vec3(mediaP(q*(1. + ca)).r, mediaP(q).g, mediaP(q*(1. - ca)).b);
+  float rings = sin(r*26. - T*3.)*.5 + .5;
+  c += pal(r*.6 + uColorT)*smoothstep(.92, 1., rings)*.2*smoothstep(.3, 1., r);
+  c *= mix(.12, 1., smoothstep(1.02, .86, r));
+  return c + pal(uColorT + .5)*.02/(abs(r - .97) + .02)*.2;
+}
+#endif
+#if SCENE == 32
+// stained glass: each pane takes its color from your media
+vec3 sStained(vec2 p){
+  vec2 g = p*4.5, id = floor(g), f = fract(g);
+  float md = 8., md2 = 8.;
+  vec2 mid = vec2(0.), mpt = vec2(0.);
+  for(int y=-1; y<=1; y++) for(int x=-1; x<=1; x++){
+    vec2 o = vec2(x, y);
+    vec2 h = .5 + .35*sin(T*.2 + TAU*vec2(hash(id + o), hash(id + o + 19.)));
+    float d = length(o + h - f);
+    if(d < md){ md2 = md; md = d; mid = id + o; mpt = (id + o + h)/4.5; } else if(d < md2) md2 = d;
+  }
+  float hh = hash(mid);
+  vec3 glass = mix(mediaP(mpt), pal(hh + uColorT), .3);
+  glass = max(mix(vec3(lum(glass)), glass, 1.5), 0.)*(.7 + .5*spec(hh*.8))*(1. - .3*md);
+  return glass*smoothstep(.03, .06, md2 - md) + pal(uColorT)*.03/(length(p) + .3)*uBeat;
+}
+#endif
+#if SCENE == 33
+// mirrored corridor rushing toward a bright light
+vec3 sCorridor(vec2 p){
+  float ar = R.x/R.y;
+  vec2 a = abs(p);
+  float ax = a.x/ar*1.2;
+  float d = max(ax, a.y);
+  float z = .3/max(d, .02) + T*(.9 + uSub*.7);
+  vec2 w = ax > a.y ? vec2(p.y/max(a.x, 1e-3), z) : vec2(p.x/max(a.y, 1e-3), z);
+  vec2 cell = fract(w*vec2(2., 1.));
+  vec3 tex = mediaT(fract(w*vec2(.5, .25)));
+  float frame = step(.06, cell.x)*step(.06, cell.y)*step(cell.x, .94)*step(cell.y, .94);
+  float fog = smoothstep(0., .5, d);
+  vec3 c = mix(pal(uColorT)*.12, tex*.8, frame)*fog;
+  c += vec3(1.)*exp(-d*9.)*(.8 + uBeat*.5);
+  return c + pal(uColorT + .5)*.004/(abs(ax - a.y) + .004)*.25*fog;
+}
+#endif
+#if SCENE == 34
+// hyperspace star streaks with a faint nebula
+vec3 sStars(vec2 p){
+  float speed = .25 + uSub*.6 + uBass*.3;
+  float n1 = fbm(p*1.3 + T*.02);
+  vec3 c = pal(n1 + uColorT)*smoothstep(.45, .9, fbm(p*2.1 - T*.03 + n1))*.28;
+  vec2 dir = normalize(p + 1e-4);
+  for(int L=0; L<4; L++){
+    float fl = float(L);
+    float z = fract(T*speed*.12 + fl*.25);
+    float sc = mix(16., 1., z);
+    vec2 q = p*sc + fl*13.;
+    vec2 id = floor(q), f = fract(q) - .5;
+    float h = hash(id + fl);
+    if(h < .6) continue;
+    vec2 d = f - (vec2(hash(id + 3.), hash(id + 7.)) - .5)*.6;
+    float along = dot(d, dir), across = dot(d, vec2(-dir.y, dir.x));
+    float len = .04 + speed*z*z*length(p)*.8;
+    float st = smoothstep(.05, 0., abs(across))*smoothstep(len, 0., abs(along));
+    c += mix(vec3(1.), pal(h + uColorT), .35)*st*z*(1.4 + uHigh);
+  }
+  return c;
 }
 #endif
 
@@ -701,6 +881,22 @@ void main(){
   c = sLED(p);
 #elif SCENE == 26
   c = sPrism(p);
+#elif SCENE == 27
+  c = sTrails(p);
+#elif SCENE == 28
+  c = sBokeh(p);
+#elif SCENE == 29
+  c = sRing(p);
+#elif SCENE == 30
+  c = sTriMirror(p);
+#elif SCENE == 31
+  c = sFisheye(p);
+#elif SCENE == 32
+  c = sStained(p);
+#elif SCENE == 33
+  c = sCorridor(p);
+#elif SCENE == 34
+  c = sStars(p);
 #endif
 
   // tonemap on the brightest channel so colors keep their hue and saturation
@@ -740,6 +936,7 @@ void main(){
   vec3 prev = texture(uPrev, fp + .5).rgb;
   prev = hueRot(prev, uFbHue);
   prev = max(prev*uFb - .003, 0.);
+  prev = mix(prev, min(prev*prev*1.25, prev), uCrisp);   // dim trail edges fade first, so colors don't smear together
   c = max(c, prev);
 
   o = vec4(c, 1.);
@@ -753,6 +950,7 @@ uniform sampler2D uTex, uPal, uOv;
 uniform vec2 R;
 uniform float uChroma, uHue, uVign, uMirror, uInvert, uBeat, uFlash, uPoster, uHigh, uGlow, uGrain, uAlpha, uTime, uBright, uVib, uPunch;
 uniform float uMono, uMonoHard;            // black & white
+uniform float uLimit, uMaxLod;             // brightness limiter (uses the frame's average brightness)
 uniform float uStrobe, uStrobeKind;        // 0..1 flash envelope; 0 white flash, 1 invert, 2 gate
 uniform float uBlack;                      // blackout fade
 uniform float uOvOn, uOvAlpha, uOvPulse, uOvStyle, uOvGlow, uOvKeep;
@@ -778,10 +976,14 @@ void main(){
       float a = float(i)*.5236;
       for(int j=1; j<=2; j++){
         vec3 t = texture(uTex, uv + vec2(cos(a), sin(a))*px*float(j)*14.*(1. + uBeat)).rgb;
-        g += max(t - .45, 0.);
+        g += max(t - .55, 0.);
       }
     }
-    c += g/24.*uGlow*2.5;
+    c += g/24.*uGlow*1.8;
+  }
+  if(uLimit > .001){
+    float al = lum(textureLod(uTex, vec2(.5), uMaxLod).rgb);
+    c *= mix(1., clamp(.42/max(al, .01), .45, 1.), uLimit);
   }
   c = hueRot(c, uHue);
   c *= uBright;
