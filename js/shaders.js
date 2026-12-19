@@ -55,14 +55,15 @@ uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEd
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend, uPulse;
 uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot, uFn;
 uniform vec2 uC, uCenter, uK;
-uniform vec3 pa, pb, pc, pd;
+uniform sampler2D uPal;   // 256x1 looping palette gradient
+uniform float uTint;      // how much the palette tints photos/videos
 uniform vec3 uRip[6];
 
 #define TAU 6.28318530718
 #define PI 3.14159265359
 
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
-vec3 pal(float t){ return pa + pb*cos(TAU*(pc*t + pd)); }
+vec3 pal(float t){ return texture(uPal, vec2(fract(t), .5)).rgb; }
 float spec(float x){ return texture(uSpec, vec2(clamp(x,0.,1.), .25)).r; }
 float wave(float x){ return texture(uSpec, vec2(fract(x), .75)).r*2.-1.; }
 float lum(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
@@ -109,21 +110,31 @@ vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 k
   return texture(tex, uv).rgb;
 }
 
-// both slots + transition
+// both slots + transition (types match MV.Media.TRANSITIONS)
 vec3 mediaRaw(vec2 suv){
-  vec3 a = sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan);
-  if(uHasB < .5 || uXf >= 1.) return a;
+  if(uHasB < .5 || uXf >= 1.) return sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan);
   int t = int(uXType + .5);
-  float x = uXf;
-  vec2 sb = suv;
-  if(t == 3) sb = (suv - .5)/(1. + x*2.) + .5;
+  float x = uXf, e = x*x*(3. - 2.*x);
+  vec2 sa = suv, sb = suv;
+  if(t == 3) sb = (suv - .5)/(1. + x*2.) + .5;                                  // zoom through
+  if(t == 6){ sb = suv + vec2(e, 0.); sa = suv - vec2(1. - e, 0.); }             // push
+  if(t == 8){ float pz = mix(420., 14., 1. - abs(2.*x - 1.)); vec2 g = vec2(pz*R.x/R.y, pz); sa = sb = (floor(suv*g) + .5)/g; } // pixel morph
+  if(t == 10){ vec2 w = (vec2(noise(suv*5. + T), noise(suv*5. - T + 9.)) - .5)*.3*sin(x*PI); sa += w; sb -= w; } // liquid
+  vec3 a = sampleTex(uMedia, sa, uAspA, uFlipA, uKBz, uKBpan);
   vec3 b = sampleTex(uMediaB, sb, uAspB, uFlipB, uKBzB, uKBpanB);
-  if(t == 0) return mix(b, a, smoothstep(0., 1., x));                                    // crossfade
+  if(t == 0) return mix(b, a, e);                                                            // crossfade
   if(t == 1) return mix(b, a, step(noise(suv*vec2(R.x/R.y,1.)*9.)*.9 + hash(suv*R)*.1, x)); // dissolve
   if(t == 2) return mix(b, a, step(suv.x + .04*sin(suv.y*25. + T*3.), x*1.12 - .04));     // wipe
   if(t == 3) return mix(b, a, smoothstep(.35, 1., x));                                    // zoom through
   if(t == 4) return hash(floor(suv*vec2(8.,22.)) + floor(x*14.)) < x ? a : b;             // glitch blocks
-  return mix(b, a, step(lum(b), x*1.05));                                                 // luma burn
+  if(t == 5) return mix(b, a, step(lum(b), x*1.05));                                      // luma burn
+  if(t == 6) return suv.x < 1. - e ? b : a;                                               // push
+  if(t == 7){ float r = length((suv - .5)*vec2(R.x/R.y, 1.)); float rad = e*1.15;         // iris
+              return mix(a, b, smoothstep(rad - .015, rad + .015, r)); }
+  if(t == 8) return mix(b, a, smoothstep(.4, .6, x));                                     // pixel morph
+  if(t == 9) return mix(b, a, step(.5, x)) + exp(-pow((x - .5)*7., 2.))*1.2;              // flash
+  if(t == 10) return mix(b, a, e);                                                        // liquid
+  return x > .001 ? a : b;                                                                // cut
 }
 
 vec3 grade(vec3 c){
@@ -301,7 +312,7 @@ vec3 sGlitch(vec2 p){
   float s = .012*(.3 + uHigh*2.);
   vec3 m = vec3(mediaP(q + vec2(s,0.)).r, mediaP(q).g, mediaP(q - vec2(s,0.)).b);
   vec3 tint = pal(n*.5 + uColorT);
-  return mix(m, m*tint*1.8, .3 + .3*sin(T*.2)) + blk*pal(uColorT + .5)*.15;
+  return mix(m, m*tint*1.8, uTint*(.6 + .4*sin(T*.2))) + blk*pal(uColorT + .5)*.15;
 }
 #endif
 
@@ -351,7 +362,7 @@ vec3 sMosaic(vec2 p){
   vec3 mini = mediaP(f*2.*vec2(R.x/R.y,1.)*.98);
   vec3 c = mix(part, mini, step(.82, hash(id + floor(T*.25))));
   c *= .45 + s*1.6;
-  c = mix(c, c*pal(h + uColorT)*1.6, .3);
+  c = mix(c, c*pal(h + uColorT)*1.6, uTint);
   float frame = smoothstep(.5, .46, max(abs(f.x), abs(f.y)));
   return c*frame + pal(h + uColorT + .5)*(1. - frame)*.15;
 }
@@ -435,7 +446,7 @@ vec3 sVHS(vec2 p){
   vec3 c = vec3(mediaP(pp + vec2(s,0.)).r, mediaP(pp).g, mediaP(pp - vec2(s,0.)).b);
   c *= .82 + .18*sin(uv.y*R.y*PI*.5);
   c += (hash(uv*R + fract(T)) - .5)*.1;
-  c = mix(c, vec3(lum(c))*pal(.1 + uColorT)*1.6, .2);
+  c = mix(c, vec3(lum(c))*pal(.1 + uColorT)*1.6, uTint*.6);
   float band = smoothstep(.04, 0., abs(fract(uv.y*.5 - T*.05) - .5));
   return c + band*.08;
 }
@@ -475,7 +486,7 @@ vec3 sShards(vec2 p){
   vec2 q = rot((h - .5)*(.5 + uBeat*.8))*p*(1. + (h - .5)*.6) + (vec2(hash(mid + 3.), hash(mid + 7.)) - .5)*.35;
   vec3 m = mediaP(q);
   m *= .7 + spec(h*.8)*.8;
-  m = mix(m, m*pal(h + uColorT)*1.6, .3);
+  m = mix(m, m*pal(h + uColorT)*1.6, uTint);
   return m + pal(h + uColorT + .5)*smoothstep(.07, 0., edge)*(.35 + uBeat*1.5);
 }
 #endif
@@ -618,7 +629,7 @@ void main(){
   c = max(c, 0.);
   float l = dot(c, vec3(.2126, .7152, .0722));
   float sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
-  c = max(mix(vec3(l), c, 1. + uVib*1.6*(1. - sat)), 0.);
+  c = max(mix(vec3(l), c, 1. + uVib*1.1*(1. - sat)), 0.);
   // punch: gentle S-curve so darks go properly black instead of muddy
   c = clamp(c, 0., 1.);
   c = mix(c, c*c*(3. - 2.*c), uPunch);

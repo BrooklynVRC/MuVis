@@ -47,50 +47,51 @@
     b3:         { g: 'bands',  label: 'Lower mids', sub: '400–900 Hz · spin, fractal drift',      min: 0, max: 3, v: 1, band: 3 },
     b4:         { g: 'bands',  label: 'Upper mids', sub: '900 Hz–4 kHz · color speed, glow',      min: 0, max: 3, v: 1, band: 4 },
     b5:         { g: 'bands',  label: 'Treble',     sub: '4–20 kHz · RGB split, sparkle, edges',  min: 0, max: 3, v: 1, band: 5 },
-    gain:       { g: 'audio',  label: 'Input gain',          min: 0,    max: 4,    v: 1 },
-    sens:       { g: 'audio',  label: 'Sensitivity',         min: .2,   max: 3,    v: 1.2 },
-    autoN:      { g: 'random', label: 'Autopilot every',     min: 2,    max: 64,   v: 14, step: 1 },
-    chaos:      { g: 'random', label: 'Chaos (beat nudges)', min: 0,    max: 1,    v: .35 },
-    speed:      { g: 'motion', label: 'Motion speed',        min: 0,    max: 3,    v: 1 },
-    warp:       { g: 'motion', label: 'Warp',                min: 0,    max: 2,    v: .5,  rand: [0, 1.4] },
-    kal:        { g: 'motion', label: 'Kaleidoscope',        min: 1,    max: 16,   v: 1,   step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
-    detail:     { g: 'motion', label: 'Fractal detail',      min: 0,    max: 1,    v: .5 },
-    pulse:      { g: 'motion', label: 'Bass pulse',          min: 0,    max: 2,    v: 1,   rand: [.3, 1.6] },
-    slideSecs:  { g: 'show',   label: 'Seconds per item',    min: 1,    max: 60,   v: 8,   step: .5 },
-    slideBeats: { g: 'show',   label: 'Beats per item',      min: 1,    max: 64,   v: 16,  step: 1 },
-    xTime:      { g: 'show',   label: 'Transition time',     min: 0,    max: 4,    v: 1.2 },
-    vRate:      { g: 'show',   label: 'Video speed',         min: .25,  max: 2,    v: 1 },
-    mZoom:      { g: 'place',  label: 'Zoom',                min: .5,   max: 3,    v: 1 },
-    mSpin:      { g: 'place',  label: 'Spin',                min: -1,   max: 1,    v: 0,   rand: [-.12, .12], look: 1 },
-    kb:         { g: 'place',  label: 'Ken Burns drift',     min: 0,    max: 1,    v: .6 },
-    mBass:      { g: 'place',  label: 'Bass zoom',           min: 0,    max: 2,    v: .6 },
-    tiles:      { g: 'place',  label: 'Tiles (tile mode)',   min: 1,    max: 8,    v: 2,   step: 1 },
-    mediaMix:   { g: 'mblend', label: 'Inside the fractals', min: 0,    max: 1,    v: .6,  rand: [.25, 1] },
-    mediaLayer: { g: 'mblend', label: 'On-top layer',        min: 0,    max: 1,    v: .5 },
-    mKey:       { g: 'mblend', label: 'Luma key (hide darks)', min: 0,  max: 1,    v: 0 },
-    mediaDisp:  { g: 'mblend', label: 'Melt into trails',    min: 0,    max: 1,    v: 0,   rand: [0, .5] },
-    colorSpeed: { g: 'color',  label: 'Color speed',         min: 0,    max: 1,    v: .15, rand: [.03, .4] },
-    hue:        { g: 'color',  label: 'Hue shift',           min: 0,    max: 6.283, v: 0,  rand: [0, 6.283] },
-    vib:        { g: 'color',  label: 'Vibrance',            min: 0,    max: 1,    v: .5 },
-    punch:      { g: 'color',  label: 'Punch (contrast)',    min: 0,    max: 1,    v: .35 },
-    mBright:    { g: 'mcolor', label: 'Brightness',          min: -.5,  max: .5,   v: 0 },
-    mContrast:  { g: 'mcolor', label: 'Contrast',            min: 0,    max: 2,    v: 1 },
-    mSat:       { g: 'mcolor', label: 'Saturation',          min: 0,    max: 2,    v: 1,   rand: [.6, 1.5], look: 1 },
-    mEdge:      { g: 'mcolor', label: 'Edge glow',           min: 0,    max: 1,    v: 0,   rand: [0, .5], look: 1 },
-    mPix:       { g: 'mcolor', label: 'Pixelate',            min: 0,    max: 1,    v: 0 },
-    mFlash:     { g: 'mcolor', label: 'Flash on beat',       min: 0,    max: 1,    v: .15 },
-    fb:         { g: 'trails', label: 'Trail length',        min: 0,    max: .985, v: .85, rand: [.55, .96] },
-    fbZoom:     { g: 'trails', label: 'Trail zoom',          min: .94,  max: 1.06, v: 1.012, rand: [.985, 1.035] },
-    fbRot:      { g: 'trails', label: 'Trail spin',          min: -.05, max: .05,  v: .004, rand: [-.02, .02] },
-    fbHue:      { g: 'trails', label: 'Trail hue drift',     min: 0,    max: .2,   v: .02, rand: [0, .07] },
-    glow:       { g: 'post',   label: 'Glow',                min: 0,    max: 1,    v: .35, rand: [0, .7] },
-    chroma:     { g: 'post',   label: 'RGB split',           min: 0,    max: 3,    v: .6,  rand: [0, 1.6] },
-    vign:       { g: 'post',   label: 'Vignette',            min: 0,    max: 1,    v: .4 },
-    grain:      { g: 'post',   label: 'Film grain',          min: 0,    max: 1,    v: .12 },
-    flash:      { g: 'post',   label: 'Beat flash',          min: 0,    max: 1,    v: .3 },
-    poster:     { g: 'post',   label: 'Posterize',           min: 0,    max: 16,   v: 0,   step: 1 },
-    oBright:    { g: 'post',   label: 'Output brightness',   min: .4,   max: 1.6,  v: 1 },
-    scale:      { g: 'perf',   label: 'Render quality',      min: .35,  max: 1,    v: .75 },
+    gain:       { g: 'audio',  label: 'Input gain',     h: 'Boost or cut the incoming signal.', min: 0, max: 4, v: 1 },
+    sens:       { g: 'audio',  label: 'Sensitivity',    h: 'How strongly the visuals react to the music.', min: .2, max: 3, v: 1.2 },
+    autoN:      { g: 'random', label: 'Autopilot every', h: 'How often autopilot shakes things up.', min: 2, max: 64, v: 14, step: 1 },
+    chaos:      { g: 'random', label: 'Chaos',          h: 'Small random changes on every beat. 0 keeps things steady.', min: 0, max: 1, v: .35 },
+    speed:      { g: 'motion', label: 'Motion speed',   h: 'Overall animation speed.', min: 0, max: 3, v: 1 },
+    warp:       { g: 'motion', label: 'Warp',           h: 'Bends and ripples the whole picture.', min: 0, max: 2, v: .5, rand: [0, 1.3] },
+    kal:        { g: 'motion', label: 'Kaleidoscope',   h: 'Number of mirrored slices. 1 = off.', min: 1, max: 16, v: 1, step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
+    detail:     { g: 'motion', label: 'Fractal detail', h: 'Finer fractal edges. Costs performance.', min: 0, max: 1, v: .5, adv: 1 },
+    pulse:      { g: 'motion', label: 'Bass pulse',     h: 'How much the picture breathes with the sub-bass.', min: 0, max: 2, v: 1, rand: [.3, 1.6], adv: 1 },
+    slideSecs:  { g: 'show',   label: 'Seconds per photo', h: 'Used by the Timer mode.', min: 1, max: 60, v: 8, step: .5 },
+    slideBeats: { g: 'show',   label: 'Beats per photo',   h: 'Used by the Beats mode.', min: 1, max: 64, v: 16, step: 1 },
+    xTime:      { g: 'show',   label: 'Transition length', h: 'Auto edit sets this itself to match the music.', min: 0, max: 4, v: 1.2 },
+    vRate:      { g: 'show',   label: 'Video speed',       h: 'Playback speed for video clips.', min: .25, max: 2, v: 1, adv: 1 },
+    mZoom:      { g: 'place',  label: 'Zoom',              h: 'Zoom into photos and videos.', min: .5, max: 3, v: 1 },
+    kb:         { g: 'place',  label: 'Pan & zoom drift',  h: 'Slow documentary-style movement across photos.', min: 0, max: 1, v: .6 },
+    mSpin:      { g: 'place',  label: 'Spin',              h: 'Slowly rotates the media.', min: -1, max: 1, v: 0, rand: [-.1, .1], look: 1, adv: 1 },
+    mBass:      { g: 'place',  label: 'Bass zoom',         h: 'Media pushes in on deep bass hits.', min: 0, max: 2, v: .6, adv: 1 },
+    tiles:      { g: 'place',  label: 'Tiles',             h: 'How many tiles when Fit is set to Tile.', min: 1, max: 8, v: 2, step: 1, adv: 1 },
+    mediaMix:   { g: 'mblend', label: 'Inside the fractals', h: 'How much your media shows up inside the fractal scenes.', min: 0, max: 1, v: .6, rand: [.3, 1] },
+    mediaLayer: { g: 'mblend', label: 'Photo on top',      h: 'Draws your media over everything. 0 = off.', min: 0, max: 1, v: .4 },
+    mKey:       { g: 'mblend', label: 'Hide dark parts',   h: 'Lets the visuals show through the dark areas of the top photo.', min: 0, max: 1, v: 0, adv: 1 },
+    mediaDisp:  { g: 'mblend', label: 'Melt into trails',  h: 'Your media bends the trails like heat haze.', min: 0, max: 1, v: 0, rand: [0, .4], adv: 1 },
+    colorSpeed: { g: 'color',  label: 'Color speed',       h: 'How fast colors travel through the palette.', min: 0, max: 1, v: .12, rand: [.03, .3] },
+    vib:        { g: 'color',  label: 'Vibrance',          h: 'Livens up dull colors without overdoing vivid ones.', min: 0, max: 1, v: .35 },
+    punch:      { g: 'color',  label: 'Punch',             h: 'Deeper blacks and brighter brights.', min: 0, max: 1, v: .35 },
+    tint:       { g: 'color',  label: 'Tint photos',       h: 'How much the palette colors your photos. 0 keeps them natural.', min: 0, max: 1, v: .25 },
+    hue:        { g: 'color',  label: 'Hue shift',         h: 'Rotates every color. Leave at 0 to keep the palette as is.', min: 0, max: 6.283, v: 0, adv: 1 },
+    mBright:    { g: 'mcolor', label: 'Brightness',        h: 'Photo and video brightness.', min: -.5, max: .5, v: 0 },
+    mContrast:  { g: 'mcolor', label: 'Contrast',          min: 0, max: 2, v: 1 },
+    mSat:       { g: 'mcolor', label: 'Saturation',        h: '0 = black and white, 1 = as shot.', min: 0, max: 2, v: 1, rand: [.85, 1.3], look: 1 },
+    mEdge:      { g: 'mcolor', label: 'Edge glow',         h: 'Glowing outlines around shapes in your media.', min: 0, max: 1, v: 0, rand: [0, .35], look: 1, adv: 1 },
+    mPix:       { g: 'mcolor', label: 'Pixelate',          h: 'Chunky pixel look.', min: 0, max: 1, v: 0, adv: 1 },
+    mFlash:     { g: 'mcolor', label: 'Flash on beat',     h: 'Media brightens on each beat.', min: 0, max: 1, v: .15, adv: 1 },
+    fb:         { g: 'trails', label: 'Trail length',      h: 'How long the glowing trails linger.', min: 0, max: .985, v: .85, rand: [.6, .95] },
+    fbZoom:     { g: 'trails', label: 'Trail drift',       h: 'Trails flow outward (right) or inward (left).', min: .94, max: 1.06, v: 1.012, rand: [.988, 1.03], adv: 1 },
+    fbRot:      { g: 'trails', label: 'Trail swirl',       h: 'Trails spin around the center.', min: -.05, max: .05, v: .004, rand: [-.02, .02], adv: 1 },
+    fbHue:      { g: 'trails', label: 'Trail color drift', h: 'Trails slowly shift color. 0 keeps them on-palette.', min: 0, max: .2, v: 0, rand: [0, .012], adv: 1 },
+    glow:       { g: 'post',   label: 'Glow',              h: 'Soft bloom around bright areas.', min: 0, max: 1, v: .35, rand: [.1, .65] },
+    chroma:     { g: 'post',   label: 'RGB split',         h: 'Separates red, green and blue for a lens look.', min: 0, max: 3, v: .5, rand: [0, 1.1] },
+    flash:      { g: 'post',   label: 'Beat flash',        h: 'Whole-screen flash on each beat.', min: 0, max: 1, v: .25 },
+    vign:       { g: 'post',   label: 'Vignette',          h: 'Darkens the corners.', min: 0, max: 1, v: .35, adv: 1 },
+    grain:      { g: 'post',   label: 'Film grain',        min: 0, max: 1, v: .1, adv: 1 },
+    poster:     { g: 'post',   label: 'Posterize',         h: 'Fewer colors for a print look. 0 = off.', min: 0, max: 16, v: 0, step: 1, adv: 1 },
+    oBright:    { g: 'post',   label: 'Output brightness', min: .4, max: 1.6, v: 1, adv: 1 },
+    scale:      { g: 'perf',   label: 'Render quality',    h: 'Lower this if things stutter.', min: .35, max: 1, v: .75 },
   };
   for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; p.step = p.step || (p.max - p.min) / 200; }
 
@@ -98,21 +99,23 @@
   const SEL = {
     channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
-    auto:        { type: 'seg', label: 'Autopilot', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
-    pool:        { type: 'select', label: 'Randomize picks from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fav', 'Favorites']], v: 'auto' },
-    randLook:    { type: 'tog', label: 'Also randomize the media look', v: true },
-    randMedia:   { type: 'tog', label: 'Also jump to a random photo/video', v: false },
+    auto:        { type: 'seg', label: 'Autopilot', h: 'Autopilot changes scenes and settings for you.', opts: [['off', 'Off'], ['timer', 'Timer'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
+    pool:        { type: 'select', label: 'Picks scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    randPal:     { type: 'tog', label: 'Also change the palette', v: true },
+    randLook:    { type: 'tog', label: 'Also change the photo look', v: true, adv: 1 },
+    randMedia:   { type: 'tog', label: 'Also jump to a random photo', v: false },
     shuffle:     { type: 'tog', label: 'Shuffle', v: false, on: v => MV.Media.setShuffle(v) },
-    advance:     { type: 'seg', label: 'Next item', opts: [['manual', 'Manual'], ['timer', 'Timer'], ['beats', 'Beats'], ['videoEnd', 'Clip end']], v: 'timer', on: v => { MV.Media.setAdvance(v); S.slideT = 0; S.slideBeat = 0; } },
-    xType:       { type: 'select', label: 'Transition', opts: [[-1, 'Random']].concat(MV.Media.TRANSITIONS.map((n, i) => [i, n])), v: -1, on: v => (MV.Media.opts.xType = v) },
-    beatAct:     { type: 'select', label: 'Videos on each beat', opts: [['none', 'Play normally'], ['jump', 'Jump around'], ['stutter', 'Stutter']], v: 'none' },
-    randomStart: { type: 'tog', label: 'Start videos at a random point', v: true, on: v => (MV.Media.opts.randomStart = v) },
+    advance:     { type: 'select', label: 'Next photo', opts: [['auto', 'Auto edit (follows the music)'], ['timer', 'Every few seconds'], ['beats', 'Every few beats'], ['videoEnd', 'When a clip ends'], ['manual', 'Only when I click']], v: 'auto', on: v => { MV.Media.setAdvance(v); S.slideT = 0; S.slideBeat = 0; showHint(); } },
+    xType:       { type: 'select', label: 'Transition style', opts: [[-1, 'Mix it up']].concat(MV.Media.TRANSITIONS.map((n, i) => [i, n])), v: -1, on: v => (MV.Media.opts.xType = v) },
+    beatAct:     { type: 'select', label: 'Videos on each beat', opts: [['none', 'Play normally'], ['jump', 'Jump to a new spot'], ['stutter', 'Stutter']], v: 'none' },
+    randomStart: { type: 'tog', label: 'Start videos at a random point', v: true, adv: 1, on: v => (MV.Media.opts.randomStart = v) },
     followAudio: { type: 'tog', label: 'Video sound drives the visuals', v: false, dev: 1, on: v => MV.Media.setFollowAudio(v) },
-    fit:         { type: 'seg', label: 'Fit', opts: [[0, 'Cover'], [1, 'Contain'], [2, 'Stretch'], [3, 'Tile']], v: 0 },
-    blend:       { type: 'select', label: 'Layer blend', opts: [[0, 'Screen'], [1, 'Multiply'], [2, 'Difference'], [3, 'Visuals over media'], [4, 'Add'], [5, 'Replace']], v: 0 },
-    cmode:       { type: 'select', label: 'Color mode', opts: [[0, 'Original'], [1, 'Palette map'], [2, 'Duotone'], [3, 'Thermal'], [4, 'Mono'], [5, 'Negative'], [6, 'Poster'], [7, 'Hue cycle']], v: 0 },
+    fit:         { type: 'seg', label: 'Fit', opts: [[0, 'Fill'], [1, 'Whole'], [2, 'Stretch'], [3, 'Tile']], v: 0 },
+    blend:       { type: 'select', label: 'Top photo blend', opts: [[0, 'Light (screen)'], [3, 'Visuals over photo'], [4, 'Add'], [1, 'Multiply'], [2, 'Difference'], [5, 'Photo only']], v: 0 },
+    cmode:       { type: 'select', label: 'Photo color style', opts: [[0, 'Natural'], [1, 'Palette colors'], [2, 'Two-tone'], [4, 'Black & white'], [6, 'Poster'], [3, 'Heat map'], [5, 'Negative'], [7, 'Rainbow cycle']], v: 0 },
+    palMode:     { type: 'seg', label: 'Colors come from', opts: [['image', 'Your photos'], ['preset', 'A palette'], ['random', 'Random']], v: 'image', on: v => paletteMode(v) },
     mirror:      { type: 'seg', label: 'Mirror', opts: [[0, 'None'], [1, 'Left ↔ right'], [2, 'Top ↕ bottom'], [3, 'Quad']], v: 0 },
-    invert:      { type: 'tog', label: 'Invert colors', v: false },
+    invert:      { type: 'tog', label: 'Invert colors', v: false, adv: 1 },
     transparent: { type: 'tog', label: 'Transparent background (overlay)', v: false, dev: 1, on: v => document.body.classList.toggle('transparent', v) },
     res:         { type: 'select', label: 'Resolution', opts: [['auto', 'Match window'], ['1280x720', '1280 × 720'], ['1920x1080', '1920 × 1080'], ['2560x1440', '2560 × 1440'], ['3840x2160', '3840 × 2160']], v: 'auto', dev: 1 },
     fps:         { type: 'seg', label: 'Frame rate', opts: [[30, '30'], [60, '60'], [0, 'Uncapped']], v: 60, dev: 1 },
@@ -121,57 +124,52 @@
   for (const k in SEL) V[k] = SEL[k].v;
 
   // ---------- palettes ----------
-  // vivid palettes (cosine palettes, checked so none of them go grey or brown)
-  const PRESET_PALS = [
-    [[0.529, 0.505, 0.541], [0.452, 0.472, 0.453], [2.03, 1.914, 2.007], [0.324, 0.654, 0.994]],
-    [[0.525, 0.547, 0.536], [0.465, 0.49, 0.485], [0.485, 0.509, 0.496], [0.063, 0.393, 0.733]],
-    [[0.523, 0.578, 0.509], [0.471, 0.488, 0.458], [1.003, 1.038, 1.023], [0.244, 0.914, 0.574]],
-    [[0.525, 0.556, 0.548], [0.479, 0.473, 0.492], [1.026, 1.007, 1.038], [0.489, 0.819, 0.159]],
-    [[0.51, 0.52, 0.531], [0.494, 0.454, 0.472], [0.481, 0.478, 0.513], [0.462, 0.792, 0.132]],
-    [[0.529, 0.571, 0.577], [0.458, 0.459, 0.462], [2.073, 1.956, 1.983], [0.549, 0.879, 0.219]],
-    [[0.5, 0.512, 0.508], [0.468, 0.451, 0.494], [1.932, 1.968, 1.911], [0.191, 0.521, 0.861]],
-    [[0.509, 0.539, 0.578], [0.474, 0.466, 0.457], [1.046, 1.01, 0.997], [0.614, 0.944, 0.284]],
-    [[0.541, 0.528, 0.502], [0.451, 0.464, 0.463], [1.032, 1.024, 0.973], [0.812, 0.142, 0.482]],
-    [[0.507, 0.553, 0.573], [0.489, 0.488, 0.474], [0.998, 1.015, 1.03], [0.985, 0.655, 0.315]],
-    [[0.547, 0.572, 0.534], [0.496, 0.475, 0.477], [1.041, 0.985, 0.996], [0.419, 0.749, 0.089]],
-    [[0.507, 0.529, 0.527], [0.473, 0.485, 0.469], [0.495, 0.496, 0.493], [0.161, 0.361, 0.611]],
-    [[0.54, 0.526, 0.522], [0.49, 0.459, 0.495], [0.991, 1.004, 1.001], [0.756, 0.956, 0.206]],
-  ];
-  function palScore(P) {
-    let sat = 0, mud = 0;
-    for (let k = 0; k < 32; k++) {
-      const c = [0, 1, 2].map(i => clamp(P[0][i] + P[1][i] * Math.cos(6.2832 * (P[2][i] * k / 32 + P[3][i])), 0, 1));
-      const mx = Math.max(...c), mn = Math.min(...c);
-      if (mx < .12) { sat += 1; continue; }
-      const s = (mx - mn) / mx;
-      let h = 0;
-      if (mx !== mn) { h = mx === c[0] ? ((c[1] - c[2]) / (mx - mn) + 6) % 6 : mx === c[1] ? (c[2] - c[0]) / (mx - mn) + 2 : (c[0] - c[1]) / (mx - mn) + 4; h /= 6; }
-      sat += s;
-      if (s < .4 || (mx < .6 && h > .02 && h < .15)) mud++;   // grey, or dark orange = brown
-    }
-    return [sat / 32, mud / 32];
+  // mode: 'image' (follows the current photo/video), 'preset' (named) or 'random' (harmony rules)
+  const PAL = { mode: 'image', name: 'Synthwave', cur: MV.Palette.named('Synthwave'), tgt: MV.Palette.named('Synthwave'), imgId: null, imgAt: 0, imgOk: false, loading: false };
+  const setPalTarget = stops => { PAL.tgt = stops.map(x => x.slice()); };
+  function paletteMode(v) {
+    PAL.mode = v;
+    if (v === 'preset') setPalTarget(MV.Palette.named(PAL.name));
+    else if (v === 'random' && !PAL.loading) setPalTarget(MV.Palette.random());
+    else if (v === 'image') { PAL.imgId = null; if (!MV.Media.hasAny) setPalTarget(MV.Palette.named(PAL.name)); }
+    palUI();
   }
-  function randPalette() {
-    if (Math.random() < .35) return pick(PRESET_PALS).map(v => v.slice());
-    let best = null, bestS = -1;
-    for (let n = 0; n < 40; n++) {
-      const h = Math.random();
-      const sp = pick([[0, .33, .67], [0, .33, .67], [0, .15, .3], [0, .2, .45], [0, .67, .33], [0, .1, .55]]);
-      const ck = pick([1, 1, 1, 2, .5]);
-      const P = [
-        [0, 0, 0].map(() => rand(.5, .58)),
-        [0, 0, 0].map(() => rand(.45, .5)),
-        [0, 0, 0].map(() => ck * rand(.95, 1.05)),
-        sp.map(x => (h + x) % 1),
-      ];
-      const [sat, mud] = palScore(P);
-      if (sat > .7 && mud <= .12) return P;
-      if (sat - mud > bestS) { bestS = sat - mud; best = P; }
-    }
-    return best;
+  function usePreset(name, quiet) {
+    PAL.name = name;
+    setSel('palMode', 'preset');
+    if (!quiet) toast('Palette: ' + name);
   }
-  let pal = PRESET_PALS[0].map(v => v.slice()), palT = pal.map(v => v.slice());
-  function newPalette(quiet) { palT = randPalette(); if (!quiet) toast('New palette'); }
+  function newPalette(quiet) {
+    if (PAL.mode === 'preset') {
+      const names = Object.keys(MV.Palette.NAMED);
+      usePreset(names[(names.indexOf(PAL.name) + 1) % names.length], quiet);
+    } else if (PAL.mode === 'image' && PAL.imgOk) {
+      // remix the photo's colors: rotate the order and vary the lightness
+      const t = PAL.tgt.map(x => x.slice());
+      t.push(t.shift());
+      t.forEach(c => (c[0] = clamp(c[0] + (Math.random() - .5) * .12, .6, .9)));
+      setPalTarget(t);
+      if (!quiet) toast('Photo palette remixed');
+    } else {
+      if (PAL.mode !== 'random') setSel('palMode', 'random'); else setPalTarget(MV.Palette.random());
+      if (!quiet) toast('New random palette');
+    }
+    palUI();
+  }
+  function trackImagePalette(now) {
+    if (PAL.mode !== 'image') return;
+    const sl = MV.Media.current;
+    if (!sl.el || !sl.up) {
+      if (PAL.imgOk && !MV.Media.hasAny) { PAL.imgOk = false; setPalTarget(MV.Palette.named(PAL.name)); palUI(); }
+      return;
+    }
+    const id = sl.i + ':' + sl.shownAt;
+    const due = sl.isVideo ? now - PAL.imgAt > 2500 : PAL.imgId !== id;
+    if (!due) return;
+    PAL.imgId = id; PAL.imgAt = now;
+    const stops = MV.Palette.fromImage(sl.el);
+    if (stops) { setPalTarget(stops); PAL.imgOk = true; palUI(); }
+  }
 
   // ---------- scene state ----------
   const MANDEL_SPOTS = [
@@ -202,10 +200,11 @@
     const d = document.createElement('div');
     d.className = 'sl';
     d.innerHTML = `<div class="top2"><span class="name" title="Click to lock against randomizing">${p.label}</span><span class="val"></span></div>
-      ${p.sub ? `<div class="subl">${p.sub}</div>` : ''}
+      ${p.sub || p.h ? `<div class="subl">${p.sub || p.h}</div>` : ''}
       ${p.band !== undefined ? '<i class="bm"><b></b></i>' : ''}
       <input type="range" id="p-${k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.v}" aria-label="${p.label}">`;
     if (p.band !== undefined) d.classList.add('band');
+    if (p.adv) d.classList.add('adv');
     const inp = d.querySelector('input'), val = d.querySelector('.val');
     inp.addEventListener('input', () => { p.v = p.t = +inp.value; val.textContent = fmt(k); fill(inp, p); });
     inp.addEventListener('pointerdown', () => (p.drag = true));
@@ -246,6 +245,8 @@
       selUI[k] = () => { const i = d.opts.findIndex(o => o[0] === V[k]); if (i >= 0) sel.value = i; };
     }
     selUI[k]();
+    if (d.adv) host.classList.add('adv');
+    if (d.h) host.insertAdjacentHTML('beforeend', `<p class="hint">${d.h}</p>`);
   }
   function setSel(k, v) {
     if (!(k in SEL)) return;
@@ -321,8 +322,11 @@
       if (p.randFn) p.t = p.v = p.randFn();
       else if (p.rand) p.t = rand(p.rand[0], p.rand[1]);
     }
-    if (V.randLook && MV.Media.hasAny) setSel('cmode', Math.random() < .55 ? 0 : 1 + Math.floor(Math.random() * 7));
-    newPalette(true);
+    if (V.randLook && MV.Media.hasAny) setSel('cmode', Math.random() < .7 ? 0 : pick([1, 2, 4]));
+    if (V.randPal) {
+      if (PAL.mode === 'preset') { const names = Object.keys(MV.Palette.NAMED).filter(n => n !== PAL.name); usePreset(pick(names), true); }
+      else if (PAL.mode === 'random') newPalette(true);
+    }
     S.juliaPh = rand(0, 6.28);
     S.fn = Math.floor(Math.random() * 5);
     if (V.randMedia) MV.Media.randomItem();
@@ -337,7 +341,7 @@
       const span = p.rand[1] - p.rand[0];
       p.t = clamp(p.t + (Math.random() - .5) * span * c * .6, p.min, p.max);
     }
-    if (Math.random() < c * .12) newPalette(true);
+    if (V.randPal && PAL.mode === 'random' && Math.random() < c * .06) newPalette(true);
     if (!P.kal.locked && Math.random() < c * .05) P.kal.t = P.kal.v = P.kal.randFn();
     if (S.scene === 11 && Math.random() < c * .1) S.fn = Math.floor(Math.random() * 5);
   }
@@ -347,6 +351,7 @@
     if (V.auto === 'beats' && ++S.beatCount >= P.autoN.v) { S.beatCount = 0; randomize(true); }
     const lib = MV.Media.lib;
     if (V.advance === 'beats' && !MV.Media.live && lib.items.length > 1 && ++S.slideBeat >= P.slideBeats.v) { S.slideBeat = 0; MV.Media.next(); }
+    if (V.advance === 'auto') autoEditBeat();
     if (V.beatAct === 'jump') MV.Media.jumpRandom();
     else if (V.beatAct === 'stutter') MV.Media.stutter();
     const ar = canvas.width / canvas.height;
@@ -363,6 +368,7 @@
   q('#qRand').addEventListener('click', () => randomize());
   q('#bPal').addEventListener('click', () => newPalette());
   q('#bPal2').addEventListener('click', () => newPalette());
+  q('#bPalRand').addEventListener('click', () => { if (PAL.mode !== 'random') setSel('palMode', 'random'); else newPalette(); });
   q('#qAuto').addEventListener('click', cycleAuto);
   q('#bWipe').addEventListener('click', () => R.clearTrails());
   function cycleAuto() {
@@ -370,6 +376,107 @@
     setSel('auto', o[(o.indexOf(V.auto) + 1) % 3]);
     toast('Autopilot: ' + V.auto);
   }
+
+  // ================= AUTO EDIT =================
+  // Cuts between photos/videos following the music: slow dreamy fades when it's calm,
+  // snappy cuts when it gets intense, and a hard flash cut when a drop hits.
+  const AE = { since: 0, beats: 0, fast: 0, slow: 0, peak: .3 };
+  const XT = Object.fromEntries(MV.Media.TRANSITIONS.map((n, i) => [n, i]));
+  // 0..1: how loud it is compared to the recent peak, plus a bonus when it's rising
+  function energy() {
+    const rel = AE.fast / Math.max(.2, AE.peak);
+    const rise = clamp((AE.fast - AE.slow) / Math.max(AE.slow, .1) * 1.5 + .4, 0, 1);
+    return rel * .6 + rise * .4;
+  }
+  function autoCut(kind) {
+    const e = energy();
+    let types, time;
+    if (kind === 'drop') { types = ['Flash', 'Glitch blocks', 'Hard cut']; time = .18; }
+    else if (e > .85) { types = ['Glitch blocks', 'Flash', 'Hard cut', 'Push', 'Zoom through']; time = rand(.12, .3); }
+    else if (e > .6) { types = ['Wipe', 'Zoom through', 'Push', 'Iris', 'Pixel morph']; time = rand(.45, .9); }
+    else { types = ['Crossfade', 'Dissolve', 'Luma burn', 'Liquid']; time = rand(1.4, 2.4); }
+    if (V.xType >= 0 && kind !== 'drop') types = [MV.Media.TRANSITIONS[V.xType]];
+    MV.Media.opts.xType = XT[pick(types)];
+    MV.Media.opts.xTime = time;
+    AE.since = 0; AE.beats = 0;
+    MV.Media.next();
+    MV.Media.opts.xType = V.xType;
+  }
+  function autoEditOn() { return V.advance === 'auto' && !MV.Media.live && MV.Media.lib.items.length > 1; }
+  function autoEditTick(dt, A) {
+    AE.fast += (A.level - AE.fast) * Math.min(1, dt * 2);
+    AE.slow += (A.level - AE.slow) * Math.min(1, dt * .15);
+    AE.peak = Math.max(AE.peak * Math.pow(.97, dt), AE.fast, .2);
+    AE.since += dt;
+    if (!autoEditOn()) return;
+    const e = energy();
+    const maxS = e > .8 ? 5 : e > .6 ? 8 : 12;
+    if (AE.since > maxS) autoCut();
+    else if (AE.since > 1.5 && e > .75 && AE.fast > AE.slow * 1.45) autoCut('drop');
+  }
+  function autoEditBeat() {
+    if (!autoEditOn()) return;
+    AE.beats++;
+    const e = energy();
+    const need = e > .88 ? 4 : e > .68 ? 8 : e > .45 ? 16 : 32;
+    if (AE.beats >= need && AE.since > .45) autoCut();
+  }
+  function showHint() {
+    const h = q('#showHint');
+    if (!h) return;
+    h.textContent = {
+      auto: 'Auto edit cuts with the music: long dreamy fades when it\'s calm, quick cuts when it gets intense, and a flash cut on drops.',
+      timer: 'Moves on after the number of seconds below.',
+      beats: 'Moves on after the number of beats below.',
+      videoEnd: 'Clips play to the end. Photos use the seconds below.',
+      manual: 'Use the arrows or the , and . keys.',
+    }[V.advance] || '';
+  }
+
+  // ================= PALETTE UI =================
+  function palUI() {
+    const grid = q('#palGrid');
+    if (!grid) return;
+    if (!grid.children.length) {
+      grid.innerHTML = Object.keys(MV.Palette.NAMED).map(n =>
+        `<button class="swatch" data-pal="${esc(n)}" title="${esc(n)}"><i style="background:${MV.Palette.css(MV.Palette.named(n))}"></i><span>${esc(n)}</span></button>`).join('');
+      grid.addEventListener('click', e => { const b = e.target.closest('[data-pal]'); if (b) usePreset(b.dataset.pal); });
+    }
+    grid.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', PAL.mode === 'preset' && b.dataset.pal === PAL.name));
+    const st = q('#palStatus');
+    if (st) st.textContent =
+      PAL.mode === 'image' ? (PAL.imgOk ? 'Colors are taken from what\'s on screen and follow every new photo. Press P to remix them.' : `Add a photo or video and the colors will follow it. Using ${PAL.name} until then.`)
+      : PAL.mode === 'random' ? 'A random palette built from color harmony rules. Press P for another.'
+      : 'Click a palette. P steps to the next one.';
+  }
+
+  // ================= QUICK VIBES =================
+  const VIBES = {
+    'Chill':           { d: 'Slow, smooth, ocean colors', s: { app: 'muvis', scene: 0, palName: 'Ocean', P: { speed: .6, chaos: .1, fb: .85, glow: .35, chroma: .2, flash: .1, warp: .4, autoN: 22, colorSpeed: .08, xTime: 2 }, V: { auto: 'timer', pool: 'all', advance: 'auto', mirror: 0 } } },
+    'Party':           { d: 'Fast cuts, neon, flashes on the beat', s: { app: 'muvis', scene: 8, palName: 'Neon', P: { speed: 1.4, chaos: .8, fb: .9, glow: .6, chroma: 1, flash: .55, mFlash: .4, autoN: 8, colorSpeed: .3 }, V: { auto: 'beats', pool: 'all', advance: 'auto', mirror: 0 } } },
+    'Dreamy':          { d: 'Soft glow, long trails, candy colors', s: { app: 'muvis', scene: 9, palName: 'Candy', P: { speed: .5, chaos: .15, fb: .9, fbZoom: 1.006, glow: .45, chroma: .25, flash: .08, grain: .12, warp: .9, colorSpeed: .06, tint: .35, punch: .45 }, V: { auto: 'timer', pool: 'all', advance: 'auto', xType: 0 } } },
+    'Glitchy':         { d: 'Datamosh, stutters, RGB split', s: { app: 'muvis', scene: 6, palName: 'Lime pop', P: { chaos: .7, chroma: 2, fb: .7, glow: .3, flash: .4, mediaDisp: .4 }, V: { auto: 'beats', pool: 'media', beatAct: 'stutter', advance: 'beats', xType: 4 } } },
+    'Retro VHS':       { d: 'Tape wobble, grain and warm colors', s: { app: 'muvis', scene: 15, palName: 'Sunset', P: { grain: .5, chroma: 1.3, vign: .7, punch: .5, fb: .45, glow: .25, mediaLayer: 0, mSat: .9 }, V: { auto: 'off', pool: 'media', advance: 'auto', cmode: 0 } } },
+    'Photo slideshow': { d: 'Your photos up front, colors match them', s: { app: 'muvis', scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
+    'Deep space':      { d: 'Endless fractal zooms in aurora colors', s: { app: 'muvis', scene: 1, palName: 'Aurora', P: { fb: .9, fbZoom: 1.02, glow: .5, chroma: .4, speed: 1, mediaLayer: 0, autoN: 18 }, V: { auto: 'timer', pool: 'fractal', mirror: 0 } } },
+    'Kaleido rave':    { d: 'Mirrored mandalas, everything on the beat', s: { app: 'muvis', scene: 8, palName: 'Synthwave', P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3, advance: 'auto' } } },
+  };
+  function applyVibe(name) {
+    applyState(Object.assign({ instant: false }, VIBES[name].s));
+    toast('Vibe: ' + name);
+    saveSoon();
+  }
+  q('#vibes').innerHTML = Object.keys(VIBES).map(n => `<button class="vibe" data-vibe="${esc(n)}"><b>${esc(n)}</b><span>${esc(VIBES[n].d)}</span></button>`).join('');
+  q('#vibes').addEventListener('click', e => { const b = e.target.closest('[data-vibe]'); if (b) applyVibe(b.dataset.vibe); });
+
+  // ================= SIMPLE / ALL SETTINGS =================
+  function setSimple(on) {
+    panel.classList.toggle('simple', on);
+    q('#bAdv').textContent = on ? 'All settings' : 'Simple view';
+    q('#bAdv').title = on ? 'Show every setting' : 'Show only the main settings';
+  }
+  q('#bAdv').addEventListener('click', () => { setSimple(!panel.classList.contains('simple')); saveSoon(); });
+  setSimple(true);
 
   // ================= AUDIO SOURCES =================
   const aud = q('#aud');
@@ -596,7 +703,7 @@
 
   // ================= STATE: save / presets / OBS link =================
   function snapshot(kind) {
-    const o = { app: 'muvis', v: 1, P: {}, V: {}, scene: S.scene, pal: palT, locked: [] };
+    const o = { app: 'muvis', v: 2, P: {}, V: {}, scene: S.scene, palName: PAL.name, palStops: PAL.tgt, locked: [] };
     for (const k in P) {
       if (kind === 'look' && (P[k].g === 'audio' || P[k].g === 'bands')) continue;
       if (kind === 'look' && k === 'scale') continue;
@@ -604,15 +711,23 @@
       if (P[k].locked) o.locked.push(k);
     }
     for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
-    if (kind === 'full') { o.fav = [...fav]; o.dev = devPref; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    if (kind === 'full') { o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
     return o;
   }
   function applyState(o) {
     if (!o || o.app !== 'muvis') return false;
     for (const k in o.P || {}) if (P[k]) { P[k].v = P[k].t = clamp(+o.P[k], P[k].min, P[k].max); }
     if (o.locked) for (const k in P) P[k].locked = o.locked.includes(k);
+    if (o.palName && MV.Palette.NAMED[o.palName]) PAL.name = o.palName;
+    PAL.loading = true;
     for (const k in o.V || {}) if (SEL[k] && k !== 'followAudio') setSel(k, o.V[k]);
-    if (Array.isArray(o.pal) && o.pal.length === 4) { palT = o.pal.map(a => a.slice()); pal = o.pal.map(a => a.slice()); }
+    PAL.loading = false;
+    if (o.palName && !(o.V && o.V.palMode)) setSel('palMode', 'preset');
+    const goodStops = Array.isArray(o.palStops) && o.palStops.length === 5 && o.palStops.every(c => Array.isArray(c) && c.length === 3);
+    if (PAL.mode === 'random') setPalTarget(goodStops ? o.palStops : MV.Palette.random());
+    if (o.instant !== false) PAL.cur = PAL.tgt.map(x => x.slice());
+    if (typeof o.simple === 'boolean') setSimple(o.simple);
+    palUI();
     if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); buildScenes(); }
     if (typeof o.scene === 'number') setScene(o.scene, true);
     if (o.dev) devPref = o.dev;
@@ -631,22 +746,14 @@
   const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
 
-  // built-in presets (partial: anything left out keeps its current value)
-  const BUILTIN = {
-    'Deep fractal dive': { app: 'muvis', scene: 1, P: { fb: .9, fbZoom: 1.02, fbRot: .006, glow: .5, chroma: .5, mediaLayer: 0, speed: 1 }, V: { auto: 'timer', pool: 'fractal', mirror: 0 } },
-    'Photo booth neon': { app: 'muvis', scene: 12, P: { fb: .8, fbZoom: 1.01, mediaLayer: 0, glow: .7, mEdge: .4, kal: 1 }, V: { auto: 'beats', pool: 'media', cmode: 0, advance: 'beats' } },
-    'VHS memories': { app: 'muvis', scene: 15, P: { fb: .45, grain: .5, chroma: 1.4, glow: .25, mediaLayer: 0, mSat: .8, vign: .7 }, V: { pool: 'media', cmode: 0, advance: 'timer', xType: 4 } },
-    'Calm slideshow': { app: 'muvis', scene: 9, P: { fb: .7, chaos: .1, speed: .6, kb: .9, xTime: 2.5, slideSecs: 10, mediaLayer: .35, glow: .3 }, V: { auto: 'off', advance: 'timer', xType: 0, blend: 0 } },
-    'Kaleido rave': { app: 'muvis', scene: 8, P: { kal: 8, fb: .92, fbRot: .02, chaos: .8, glow: .6, flash: .6, mFlash: .5 }, V: { auto: 'beats', pool: 'all', mirror: 3 } },
-  };
   function renderPresets() {
     const mine = store.get(PKEY) || {};
-    const rows = Object.keys(BUILTIN).map(n => ({ n, b: 1 })).concat(Object.keys(mine).map(n => ({ n, b: 0 })));
+    const rows = Object.keys(VIBES).map(n => ({ n, b: 1 })).concat(Object.keys(mine).map(n => ({ n, b: 0 })));
     q('#presetList').innerHTML = rows.map(r => `<div class="preset"><span>${esc(r.n)}${r.b ? ' <small style="color:var(--dim)">built-in</small>' : ''}</span><button data-load="${esc(r.n)}" data-b="${r.b}">Load</button>${r.b ? '' : `<button class="del" data-del="${esc(r.n)}">Delete</button>`}</div>`).join('');
   }
   q('#presetList').addEventListener('click', e => {
     const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
-    if (l) { const src = l.dataset.b === '1' ? BUILTIN : (store.get(PKEY) || {}); applyState(src[l.dataset.load]); toast('Loaded ' + l.dataset.load); save(); }
+    if (l) { if (l.dataset.b === '1') applyVibe(l.dataset.load); else { applyState(Object.assign({ instant: false }, (store.get(PKEY) || {})[l.dataset.load])); toast('Loaded ' + l.dataset.load); save(); } }
     if (d) { const m = store.get(PKEY) || {}; delete m[d.dataset.del]; store.set(PKEY, m); renderPresets(); }
   });
   q('#bPresetSave').addEventListener('click', () => {
@@ -671,7 +778,7 @@
   q('#bReset').addEventListener('click', () => {
     for (const k in P) { P[k].v = P[k].t = P[k].d; P[k].locked = false; }
     for (const k in SEL) if (!SEL[k].dev) setSel(k, SEL[k].v);
-    palT = PRESET_PALS[0].map(v => v.slice());
+    PAL.name = 'Synthwave';
     setScene(0, true); syncSliders(true); R.clearTrails(); toast('Reset to defaults');
   });
 
@@ -776,7 +883,9 @@
 
     const k = Math.min(1, dt * 1.5);
     for (const n in P) { const p = P[n]; if (p.step < 1) p.v += (p.t - p.v) * k; }
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) pal[i][j] += (palT[i][j] - pal[i][j]) * Math.min(1, dt * .8);
+    trackImagePalette(now);
+    MV.Palette.ease(PAL.cur, PAL.tgt, Math.min(1, dt * 1.2));
+    R.setPalette(MV.Palette.build(PAL.cur));
 
     const A = MV.Audio.update(dt, now / 1000, P.sens.v, P.gain.v);
     const sp = P.speed.v;
@@ -794,7 +903,8 @@
 
     // slideshow timing
     const Mm = MV.Media;
-    Mm.opts.xTime = P.xTime.v;
+    if (V.advance !== 'auto') Mm.opts.xTime = P.xTime.v;
+    autoEditTick(dt, A);
     if (Math.abs(P.vRate.v - lastRate) > .01) { lastRate = P.vRate.v; Mm.setRate(lastRate); }
     if (!Mm.live && Mm.lib.items.length > 1) {
       const cur = Mm.current;
@@ -803,7 +913,7 @@
     }
     Mm.tick(dt);
     const M = Mm.upload(R.gl, R.mediaTex);
-    const kbDur = V.advance === 'timer' ? P.slideSecs.v : 12;
+    const kbDur = V.advance === 'timer' ? P.slideSecs.v : V.advance === 'auto' ? 8 : 12;
     const kbA = Mm.kenBurns(M.A, now, kbDur, P.kb.v), kbB = Mm.kenBurns(M.B, now, kbDur, P.kb.v);
 
     R.resize(P.scale.v, V.res === 'auto' ? null : V.res.split('x').map(Number));
@@ -826,7 +936,7 @@
       uC: [jr * Math.cos(S.juliaPh), jr * Math.sin(S.juliaPh)],
       uCenter: MANDEL_SPOTS[S.spot],
       uK: [.8 + .15 * Math.sin(S.T * .13) + A.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
-      pa: pal[0], pb: pal[1], pc: pal[2], pd: pal[3],
+      uTint: P.tint.v,
       uRip: rip,
     }, {
       uChroma: P.chroma.v, uHue: P.hue.v, uVign: P.vign.v, uMirror: V.mirror, uInvert: V.invert ? 1 : 0,
@@ -856,8 +966,8 @@
     if (uiT > .25) {
       uiT = 0;
       if (panelVisible) syncSliders();
-      const c = i => Math.round(255 * clamp(pal[0][i] + pal[1][i] * Math.cos(6.2832 * (pal[2][i] * (S.colorT + .3) + pal[3][i])), .4, 1));
-      accCss = `rgb(${c(0)},${c(1)},${c(2)})`;
+      accCss = MV.Palette.accent(PAL.cur);
+      if (panelVisible) { const pn = q('#palNow'); if (pn) pn.style.background = MV.Palette.css(PAL.cur); }
       document.documentElement.style.setProperty('--acc', accCss);
       if (popped) panel.ownerDocument.documentElement.style.setProperty('--acc', accCss);
       const bpm = q('#chipBpm');
@@ -882,6 +992,7 @@
   if (url.has('scene')) setScene(+url.get('scene') - 1, true);
   for (const k in SEL) selUI[k] && selUI[k]();
   syncSliders(true); autoUI();
+  palUI(); showHint();
 
   (async () => {
     const want = url.get('audio');

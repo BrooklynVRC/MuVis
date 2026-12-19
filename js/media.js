@@ -17,7 +17,8 @@ MV.Media = (() => {
     advance: 'timer',    // manual | timer | beats | videoEnd
     shuffle: false,
   };
-  const TRANSITIONS = ['Crossfade', 'Dissolve', 'Wipe', 'Zoom through', 'Glitch blocks', 'Luma burn'];
+  const TRANSITIONS = ['Crossfade', 'Dissolve', 'Wipe', 'Zoom through', 'Glitch blocks', 'Luma burn', 'Push', 'Iris', 'Pixel morph', 'Flash', 'Liquid', 'Hard cut'];
+  const CUT = 11;
 
   let token = 0;
   const slots = [];
@@ -53,9 +54,9 @@ MV.Media = (() => {
     release(s);
     s.name = name; s.shownAt = performance.now();
     s.kb = { z0: rnd(0, .3), z1: rnd(0, .3), p0: [rnd(-.05, .05), rnd(-.05, .05)], p1: [rnd(-.05, .05), rnd(-.05, .05)] };
+    xType = opts.xType < 0 ? Math.floor(Math.random() * CUT) : opts.xType;   // random never picks a hard cut
     xf = old.el ? 0 : 1;
     if (!old.el) release(old);
-    xType = opts.xType < 0 ? Math.floor(Math.random() * TRANSITIONS.length) : opts.xType;
     if (old.el === old.video) old.video.muted = true;
     return s;
   }
@@ -219,7 +220,7 @@ MV.Media = (() => {
   function tick(dt) {
     const a = slots[cur];
     if (xf < 1 && (a.up || !a.el)) {
-      xf += dt / Math.max(.02, opts.xTime);
+      xf += dt / (xType === CUT ? .02 : Math.max(.02, opts.xTime));
       if (xf >= 1) { xf = 1; release(slots[cur ^ 1]); }
     }
   }

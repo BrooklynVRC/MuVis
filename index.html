@@ -47,10 +47,11 @@ body.popped { overflow: hidden; background: #0c0c12; }
 .brand { display: flex; align-items: center; gap: 8px; }
 .logo { font: 800 24px/1 Syne, Inter, sans-serif; letter-spacing: -.5px; color: var(--acc); transition: color .6s; margin-right: auto; }
 .logo.big { font-size: 56px; display: block; margin: 0 0 6px; }
-.chip { max-width: 170px; padding: 3px 9px; border-radius: 99px; background: var(--surf2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; gap: 6px; margin-top: 8px; }
+.chip { flex: none; max-width: 240px; padding: 3px 9px; border-radius: 99px; background: var(--surf2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip.ghost { background: none; border: 1px solid var(--line); color: var(--dim); }
 #beatDot { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); opacity: .15; flex: none; box-shadow: 0 0 10px var(--acc); }
-#miniSpec { display: block; width: 100%; height: 36px; margin: 10px 0 6px; }
+#miniSpec { display: block; width: 100%; height: 34px; margin: 8px 0 6px; }
 
 .tabs { display: flex; gap: 2px; }
 .tabs button {
@@ -215,6 +216,24 @@ body.dragging #drop { display: grid; }
 #toast.show, #toastMain.show { opacity: 1; transform: translate(-50%, 0); }
 body.clean #toastMain, body.obs #toastMain { display: none; }
 
+
+/* ---------- palettes, vibes, simple view ---------- */
+.mini { font: 500 11px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
+.mini:hover { color: var(--ink); border-color: var(--acc); }
+#panel.simple .adv { display: none; }
+.palnow { height: 14px; border-radius: 7px; margin: 0 0 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+.palgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
+.swatch { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--surf2); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; color: var(--dim); font: 500 11px Inter, system-ui, sans-serif; text-align: left; }
+.swatch i { display: block; height: 18px; border-radius: 5px; }
+.swatch:hover { color: var(--ink); }
+.swatch.on { border-color: var(--acc); color: var(--ink); }
+.vibes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.vibe { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 10px; background: var(--surf2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; color: var(--ink); font: 12px Inter, system-ui, sans-serif; transition: border-color .15s, background .15s; }
+.vibe b { font-weight: 600; font-size: 12.5px; }
+.vibe span { color: var(--dim); font-size: 11px; line-height: 1.35; }
+.vibe:hover { border-color: var(--acc); background: rgba(255,255,255,.12); }
+.sl .subl { line-height: 1.35; }
+
 @media (max-width: 640px) {
   #panel { width: auto; right: 10px; left: 10px; top: auto; bottom: 10px; height: 62vh; }
   body.hideui #panel, body.clean #panel { transform: translateY(70vh); }
@@ -232,9 +251,12 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
   <header class="top">
     <div class="brand">
       <span class="logo">MuVis</span>
+      <b id="beatDot" title="Beat"></b>
+      <button class="mini" id="bAdv">All settings</button>
+    </div>
+    <div class="chips">
       <span class="chip" id="chipAudio" title="What the visuals are listening to">Demo signal</span>
       <span class="chip ghost" id="chipBpm" hidden></span>
-      <b id="beatDot" title="Beat"></b>
     </div>
     <canvas id="miniSpec" width="640" height="72"></canvas>
     <nav class="tabs" role="tablist">
@@ -287,6 +309,10 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
     <!-- SCENES -->
     <section data-pane="scenes" class="pane">
       <div class="card">
+        <h3>Quick vibes <small>one click sets everything</small></h3>
+        <div id="vibes" class="vibes"></div>
+      </div>
+      <div class="card">
         <h3>Fractals</h3>
         <div class="scenes" id="scF"></div>
         <h3 class="mt">Media scenes <small>look best with photos or video loaded</small></h3>
@@ -302,9 +328,10 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
         <div data-sel="auto"></div>
         <div class="sliders" data-g="random"></div>
         <div data-sel="pool"></div>
+        <div data-sel="randPal"></div>
         <div data-sel="randLook"></div>
         <div data-sel="randMedia"></div>
-        <p class="hint">Click a slider's name to lock it. Locked settings are never randomized.</p>
+        <p class="hint">Click a slider's name to lock it. Locked settings are never randomized. Double-click a slider to reset it.</p>
       </div>
       <div class="card">
         <h3>Motion</h3>
@@ -336,6 +363,16 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
         </div>
       </div>
       <div class="card">
+        <h3>Slideshow</h3>
+        <div data-sel="advance"></div>
+        <p class="hint" id="showHint"></p>
+        <div class="sliders" data-g="show"></div>
+        <div data-sel="xType"></div>
+        <div data-sel="beatAct"></div>
+        <div data-sel="randomStart"></div>
+        <div data-sel="followAudio"></div>
+      </div>
+      <div class="card">
         <h3>Live sources</h3>
         <div class="row">
           <select id="camSel" class="grow" aria-label="Camera"><option value="">Default camera</option></select>
@@ -346,15 +383,6 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
           <button class="btn grow" id="bBackLib">Back to library</button>
           <button class="btn ghost" id="bMediaOff">Off</button>
         </div>
-      </div>
-      <div class="card">
-        <h3>Slideshow</h3>
-        <div data-sel="advance"></div>
-        <div class="sliders" data-g="show"></div>
-        <div data-sel="xType"></div>
-        <div data-sel="beatAct"></div>
-        <div data-sel="randomStart"></div>
-        <div data-sel="followAudio"></div>
       </div>
       <div class="card">
         <h3>Placement</h3>
@@ -371,12 +399,19 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
     <!-- LOOK -->
     <section data-pane="look" class="pane">
       <div class="card">
-        <h3>Color</h3>
-        <div class="row"><button class="btn grow" id="bPal2">New palette</button></div>
+        <h3>Colors</h3>
+        <div id="palNow" class="palnow" title="Current palette"></div>
+        <div data-sel="palMode"></div>
+        <p class="hint" id="palStatus"></p>
+        <div id="palGrid" class="palgrid"></div>
+        <div class="row">
+          <button class="btn grow" id="bPal2">Next / remix <kbd>P</kbd></button>
+          <button class="btn grow" id="bPalRand">Random palette</button>
+        </div>
         <div class="sliders" data-g="color"></div>
       </div>
       <div class="card">
-        <h3>Media color</h3>
+        <h3>Photo look</h3>
         <div data-sel="cmode"></div>
         <div class="sliders" data-g="mcolor"></div>
       </div>
@@ -479,6 +514,7 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
 <div id="drop"><div>Drop photos, videos, folders or a song</div></div>
 <div id="toastMain" role="status"></div>
 
+<script src="js/palette.js"></script>
 <script src="js/shaders.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/media.js"></script>
