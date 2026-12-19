@@ -1,19 +1,31 @@
 // MuVis — GLSL shaders
-// Scene pass renders one of the fractal/generative scenes, mixes in the media
-// layer, and blends with a warped copy of the previous frame (Milkdrop-style trails).
-// Post pass adds RGB split, mirroring, hue rotation, posterize, vignette, flash.
+// Scene pass: one of the scenes, the media layer, and a warped copy of the previous
+// frame (Milkdrop-style trails). Post pass: mirror, RGB split, glow, hue, grain,
+// posterize, vignette, flash, optional transparent output for OBS.
 
 window.MV = window.MV || {};
 
+// m: true = media-focused scene (still works without media, using a procedural stand-in)
 MV.SCENES = [
-  'Julia Bloom',
-  'Mandelbrot Dive',
-  'Warp Tunnel',
-  'Spectrum Halo',
-  'Kaliset Nebula',
-  'Liquid Wave',
-  'Media Glitch',
-  'Apollonian Lace',
+  { name: 'Julia Bloom' },
+  { name: 'Mandelbrot Dive' },
+  { name: 'Warp Tunnel' },
+  { name: 'Spectrum Halo' },
+  { name: 'Kaliset Nebula' },
+  { name: 'Liquid Wave' },
+  { name: 'Media Glitch', m: true },
+  { name: 'Apollonian Lace' },
+  { name: 'Media Mandala', m: true },
+  { name: 'Droste Zoom', m: true },
+  { name: 'Mosaic Grid', m: true },
+  { name: 'Complex Mirror', m: true },
+  { name: 'Neon Edges', m: true },
+  { name: 'Ripple Pool', m: true },
+  { name: 'Halftone Pop', m: true },
+  { name: 'VHS Tape', m: true },
+  { name: 'Fractal Mirror', m: true },
+  { name: 'Shattered Glass', m: true },
+  { name: 'Pixel Rain', m: true },
 ];
 
 MV.VERT = `#version 300 es
@@ -21,20 +33,30 @@ in vec2 a;
 out vec2 v_uv;
 void main(){ v_uv = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
 
+// Compiled once per scene: the renderer inserts "#define SCENE n" so each program
+// only contains the code for its own scene (fast compiles, especially on Windows).
 MV.SCENE_FRAG = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 o;
 
 uniform vec2 R;
-uniform float T;
+uniform float T, uTime;
 uniform float uBass, uMid, uHigh, uLevel, uBeat;
-uniform sampler2D uPrev, uMedia, uSpec;
-uniform float uHasMedia, uMediaAspect, uMediaFlip, uScene;
+uniform float uSub, uMidBass, uLowMid, uUpMid;   // the six bands: sub, bass, midBass, lowMid, upMid, treble(=uHigh)
+uniform sampler2D uPrev, uMedia, uSpec, uMediaB;
+
+// media: two slots (current A, previous B) for transitions
+uniform float uHasMedia, uHasB, uAspA, uAspB, uFlipA, uFlipB, uXf, uXType;
+uniform float uKBz, uKBzB;
+uniform vec2 uKBpan, uKBpanB;
+uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEdge, uMPix, uMBass, uKey, uMFlash;
+
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend, uPulse;
-uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot;
+uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot, uFn;
 uniform vec2 uC, uCenter, uK;
 uniform vec3 pa, pb, pc, pd;
+uniform vec3 uRip[6];
 
 #define TAU 6.28318530718
 #define PI 3.14159265359
@@ -44,6 +66,8 @@ vec3 pal(float t){ return pa + pb*cos(TAU*(pc*t + pd)); }
 float spec(float x){ return texture(uSpec, vec2(clamp(x,0.,1.), .25)).r; }
 float wave(float x){ return texture(uSpec, vec2(fract(x), .75)).r*2.-1.; }
 float lum(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
+vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
+vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x+a.y*b.y, a.y*b.x-a.x*b.y)/max(dot(b,b),1e-6); }
 
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){
@@ -65,74 +89,133 @@ vec2 kal(vec2 p, float n){
   return r*vec2(cos(a), sin(a));
 }
 
-// screen uv (0..1) -> media uv with "cover" fit
-vec2 coverUV(vec2 suv){
-  float sa = R.x/R.y;
+// ---------- media pipeline ----------
+// suv: screen-space uv (0..1). Applies zoom/spin/Ken Burns, fit mode, pixelate, wrap.
+vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 kbp){
+  float ar = R.x/R.y;
   vec2 m = suv - .5;
-  if(sa > uMediaAspect) m.y *= uMediaAspect/sa; else m.x *= sa/uMediaAspect;
-  m += .5;
-  if(uMediaFlip > .5) m.x = 1.-m.x;
-  return m;
-}
-vec3 mediaUV(vec2 uv){ uv = 1.-abs(mod(uv,2.)-1.); return texture(uMedia, uv).rgb; }
-// centered aspect coords -> media color (procedural stand-in when no media)
-vec3 mediaP(vec2 p){
-  if(uHasMedia < .5) return pal(length(p)*.5+uColorT+.5)*(.35+.35*sin(p.x*6.+T)*sin(p.y*6.-T));
-  vec2 suv = p/vec2(R.x/R.y,1.)*.5+.5;
-  return mediaUV(coverUV(suv));
+  m.x *= ar; m = rot(uMRot)*m; m.x /= ar;
+  m /= uMZoom*kbz*(1. + uSub*uMBass*.18);
+  m += kbp;
+  int f = int(uFit + .5);
+  if(f == 0 || f == 3){ if(ar > asp) m.y *= asp/ar; else m.x *= ar/asp; }   // cover / tile
+  else if(f == 1){ if(ar > asp) m.x *= ar/asp; else m.y *= asp/ar; }        // contain
+  if(f == 3) m *= uTiles;
+  vec2 uv = m + .5;
+  if(f == 1 && (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.)) return vec3(0.);
+  if(uMPix > .001){ vec2 px = mix(320., 10., uMPix)*vec2(max(asp,1.), max(1./asp,1.)); uv = (floor(uv*px) + .5)/px; }
+  uv = 1. - abs(mod(uv, 2.) - 1.);   // mirror wrap
+  if(flip > .5) uv.x = 1. - uv.x;
+  return texture(tex, uv).rgb;
 }
 
-// ---------- scenes ----------
+// both slots + transition
+vec3 mediaRaw(vec2 suv){
+  vec3 a = sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan);
+  if(uHasB < .5 || uXf >= 1.) return a;
+  int t = int(uXType + .5);
+  float x = uXf;
+  vec2 sb = suv;
+  if(t == 3) sb = (suv - .5)/(1. + x*2.) + .5;
+  vec3 b = sampleTex(uMediaB, sb, uAspB, uFlipB, uKBzB, uKBpanB);
+  if(t == 0) return mix(b, a, smoothstep(0., 1., x));                                    // crossfade
+  if(t == 1) return mix(b, a, step(noise(suv*vec2(R.x/R.y,1.)*9.)*.9 + hash(suv*R)*.1, x)); // dissolve
+  if(t == 2) return mix(b, a, step(suv.x + .04*sin(suv.y*25. + T*3.), x*1.12 - .04));     // wipe
+  if(t == 3) return mix(b, a, smoothstep(.35, 1., x));                                    // zoom through
+  if(t == 4) return hash(floor(suv*vec2(8.,22.)) + floor(x*14.)) < x ? a : b;             // glitch blocks
+  return mix(b, a, step(lum(b), x*1.05));                                                 // luma burn
+}
+
+vec3 grade(vec3 c){
+  c = ((c - .5)*uContrast + .5 + uBright)*(1. + uBeat*uMFlash);
+  c = mix(vec3(lum(c)), c, uSat);
+  c = max(c, 0.);
+  int m = int(uCMode + .5);
+  float l = lum(c);
+  if(m == 1) c = pal(l*.8 + uColorT);                                          // palette map
+  else if(m == 2) c = mix(pal(uColorT)*.12, pal(uColorT + .5)*1.1, l);         // duotone
+  else if(m == 3) c = vec3(smoothstep(.15,.55,l), smoothstep(.45,.85,l), smoothstep(0.,.3,l) - smoothstep(.35,.6,l) + smoothstep(.85,1.,l)); // thermal
+  else if(m == 4) c = vec3(l);                                                 // mono
+  else if(m == 5) c = 1. - c;                                                  // negative
+  else if(m == 6) c = floor(c*4. + .5)/4.;                                     // poster
+  else if(m == 7) c = hueRot(c, uColorT*TAU);                                  // hue cycle
+  return c;
+}
+
+vec3 mediaT(vec2 suv){
+  if(uHasMedia < .5){
+    // stand-in when no media is loaded: flowing marbled shapes with crisp edges
+    vec2 q = suv*vec2(R.x/R.y, 1.)*2.5;
+    float n = fbm(q + vec2(T*.15, -T*.1));
+    float n2 = fbm(q*1.7 - n*2. + T*.05);
+    return pal(n2*1.5 + uColorT)*(.2 + smoothstep(.42, .62, n2)*.95);
+  }
+  vec3 c = grade(mediaRaw(suv));
+  if(uEdge > .001){
+    float e = .0025;
+    float l0 = lum(mediaRaw(suv)), lx = lum(mediaRaw(suv + vec2(e,0.))), ly = lum(mediaRaw(suv + vec2(0.,e)));
+    float ed = smoothstep(.04, .3, length(vec2(lx - l0, ly - l0))*6.);
+    c = c*(1. - uEdge*.6) + pal(l0 + uColorT + .3)*ed*uEdge*(1.2 + uBass*1.5);
+  }
+  return c;
+}
+// centered aspect coords -> media color
+vec3 mediaP(vec2 p){ return mediaT(p/vec2(R.x/R.y,1.)*.5 + .5); }
+
+// ---------- fractal scenes ----------
+#if SCENE == 0
 vec3 sJulia(vec2 p){
   p *= 1.35;
   vec2 z = p, tz = vec2(0.);
   float trap = 1e9, i = 0.;
   for(; i<240.; i++){
     if(i >= uIterJ) break;
-    z = vec2(z.x*z.x - z.y*z.y, 2.*z.x*z.y) + uC;
+    z = cmul(z,z) + uC;
     float d = length(z);
     if(d < trap){ trap = d; tz = z; }
     if(dot(z,z) > 64.) break;
   }
   vec3 c;
-  if(i >= uIterJ){
-    c = pal(trap*2.+uColorT)*.25;
-  } else {
+  if(i >= uIterJ) c = pal(trap*2. + uColorT)*.25;
+  else {
     float sm = i - log2(log2(dot(z,z))) + 4.;
-    c = pal(sm*.025 + uColorT) * (.55 + spec(fract(sm*.03))*1.4);
+    c = pal(sm*.025 + uColorT)*(.55 + spec(fract(sm*.03))*1.4);
   }
-  vec3 m = mediaP(tz*.8);
-  c = mix(c, m*(1.3-trap)*1.4, uMediaMix*smoothstep(1.2,0.,trap));
-  return c;
+  return mix(c, mediaP(tz*.8)*(1.3 - trap)*1.4, uMediaMix*smoothstep(1.2, 0., trap));
 }
+#endif
 
+#if SCENE == 1
 vec3 sMandel(vec2 p){
   vec2 c = uCenter + rot(T*.04)*p*uZoom;
   vec2 z = vec2(0.);
   float i = 0.;
   for(; i<500.; i++){
     if(i >= uIterM) break;
-    z = vec2(z.x*z.x - z.y*z.y, 2.*z.x*z.y) + c;
+    z = cmul(z,z) + c;
     if(dot(z,z) > 256.) break;
   }
   if(i >= uIterM) return mediaP(z*.5)*uMediaMix*.7;
   float sm = i - log2(log2(dot(z,z)));
-  return pal(sm*.018 + uColorT) * (.6 + spec(fract(sm*.012))*1.5);
+  return pal(sm*.018 + uColorT)*(.6 + spec(fract(sm*.012))*1.5);
 }
+#endif
 
+#if SCENE == 2
 vec3 sTunnel(vec2 p){
   p = kal(p, uKal);
   float r = length(p) + 1e-3, a = atan(p.y,p.x);
   vec2 tuv = vec2(a/TAU*2. + T*.04, .35/r + T*.6);
   float rings = spec(fract(tuv.y*.15));
-  vec3 c = pal(tuv.y*.08 + uColorT) * (.15 + rings*1.8) * (.6+.4*sin(tuv.x*TAU*4.));
-  vec3 m = uHasMedia > .5 ? mediaUV(tuv*vec2(1.,.5)) : pal(tuv.y*.3+uColorT+.3)*(.5+.5*sin(tuv.x*25.+tuv.y*6.));
-  c += m * uMediaMix * (.6 + uBass*.8);
+  vec3 c = pal(tuv.y*.08 + uColorT)*(.15 + rings*1.8)*(.6 + .4*sin(tuv.x*TAU*4.));
+  c += mediaT(tuv*vec2(1., .5))*uMediaMix*(.6 + uBass*.8);
   c *= smoothstep(0., .45, r);
-  c += pal(uColorT+.5)*.02/(r*r+.02)*uBass;
+  c += pal(uColorT + .5)*.02/(r*r + .02)*uBass;
   return c;
 }
+#endif
 
+#if SCENE == 3
 vec3 sHalo(vec2 p){
   p = kal(p, uKal);
   float r = length(p), a = atan(p.y,p.x);
@@ -140,66 +223,52 @@ vec3 sHalo(vec2 p){
   float seg = floor(x*48.)/48.;
   float bh = spec(seg*.85);
   float inner = .28 + uBass*.06;
-  float bar = step(inner, r) * step(r, inner + bh*.55) * step(fract(x*48.), .72);
-  vec3 c = pal(seg + uColorT) * bar * (.6 + bh*1.5);
-  float ring = inner + .02;
-  c += pal(x + uColorT)*.004/(abs(r-ring)+.004);
-  float w = .18 + wave(x*.5)*.08*(1.+uLevel*2.);
-  c += pal(x + .5 + uColorT)*.003/(abs(r-w)+.003);
-  float pl = sin(p.x*4.+T) + sin(p.y*5.-T*.7) + sin(length(p)*8.-T*2.);
-  c += pal(pl*.2 + uColorT)*.12*(.3+uLevel);
-  c += mediaP(p)*uMediaMix*.45*(.3+bh);
+  float bar = step(inner, r)*step(r, inner + bh*.55)*step(fract(x*48.), .72);
+  vec3 c = pal(seg + uColorT)*bar*(.6 + bh*1.5);
+  c += pal(x + uColorT)*.004/(abs(r - inner - .02) + .004);
+  float w = .18 + wave(x*.5)*.08*(1. + uLevel*2.);
+  c += pal(x + .5 + uColorT)*.003/(abs(r - w) + .003);
+  float pl = sin(p.x*4. + T) + sin(p.y*5. - T*.7) + sin(length(p)*8. - T*2.);
+  c += pal(pl*.2 + uColorT)*.12*(.3 + uLevel);
+  c += mediaP(p)*uMediaMix*.45*(.3 + bh);
   return c;
 }
+#endif
 
+#if SCENE == 4
 vec3 sKali(vec2 p){
   p = kal(p, uKal);
-  p *= 1.1 + .3*sin(T*.08);
+  p *= .9 + .25*sin(T*.08);
   vec2 q = p;
-  vec3 acc = vec3(0.);
-  float fl = 0.;
-  for(float i=0.; i<24.; i++){
-    if(i >= uIterK) break;
+  float mn = 1e9, acc = 0.;
+  float N = min(uIterK, 11.);
+  for(float i=0.; i<14.; i++){
+    if(i >= N) break;
     q = abs(q)/dot(q,q) - uK;
-    float l = length(q);
-    acc += pal(i*.06 + l*.15 + uColorT) * exp(-l*2.5) * (.4 + spec(i/uIterK)*2.2);
-    fl = l;
+    mn = min(mn, abs(q.y)*(1. + i*.15));   // orbit trap on an axis -> glowing filaments
+    acc += exp(-length(q)*4.);
   }
-  vec3 c = acc*.35;
-  c = mix(c, c*mediaP(q*.15)*2.5, uMediaMix*.7);
-  return c;
+  vec3 c = pal(acc*.25 + uColorT)*exp(-mn*14.)*(.5 + spec(fract(acc*.1))*1.6);
+  c += pal(acc*.25 + uColorT + .5)*exp(-mn*60.)*(.4 + uHigh*1.5);
+  return mix(c, c*mediaP(q*.15)*2.5, uMediaMix*.7);
 }
+#endif
 
+#if SCENE == 5
 vec3 sWave(vec2 p){
   float x = v_uv.x;
   float w = wave(x)*(.25 + uLevel*.8);
-  vec3 c = pal(x + uColorT)*.006/(abs(p.y - w*.7)+.006);
+  vec3 c = pal(x + uColorT)*.006/(abs(p.y - w*.7) + .006);
   float a = atan(p.y,p.x)/TAU + .5, r = length(p);
-  c += pal(a + .3 + uColorT)*.004/(abs(r - .45 - wave(a)*.18)+.004)*(.3+uBass*1.5);
+  c += pal(a + .3 + uColorT)*.004/(abs(r - .45 - wave(a)*.18) + .004)*(.3 + uBass*1.5);
   float sp = hash(floor(p*40.) + floor(T*20.));
-  c += pal(sp + uColorT) * step(.997 - uHigh*.01, sp) * 2.;
+  c += pal(sp + uColorT)*step(.997 - uHigh*.01, sp)*2.;
   c += mediaP(p)*uMediaMix*.12;
   return c;
 }
+#endif
 
-vec3 sGlitch(vec2 p){
-  vec2 q = kal(p, uKal);
-  float n = fbm(q*2. + T*.2);
-  vec2 off = vec2(fbm(q*3. + vec2(T*.3,0.)), fbm(q*3. + vec2(0.,T*.3))) - .5;
-  q += off*(uWarp+.2)*(.25 + uBass*.8);
-  float blk = step(.85 - uBeat*.35, hash(vec2(floor(p.x*4.), floor(p.y*14.)) + floor(T*8.)));
-  q.x += blk*(hash(vec2(floor(p.y*14.), floor(T*8.))) - .5)*.4*(.3+uLevel);
-  vec3 m;
-  if(uHasMedia > .5){
-    float s = .012*(.3+uHigh*2.);
-    m = vec3(mediaP(q+vec2(s,0.)).r, mediaP(q).g, mediaP(q-vec2(s,0.)).b);
-  } else {
-    m = pal(n + uColorT)*(.3 + n*1.2);
-  }
-  vec3 tint = pal(n*.5 + uColorT);
-  return mix(m, m*tint*1.8, .3 + .3*sin(T*.2)) + blk*pal(uColorT+.5)*.15;
-}
-
+#if SCENE == 7
 vec3 sApo(vec2 p){
   p = kal(p, uKal);
   vec2 q = p*(1.1 + .15*sin(T*.1)) + vec2(T*.03, 0.);
@@ -213,55 +282,295 @@ vec3 sApo(vec2 p){
     q *= k; sc *= k;
   }
   float d = .25*abs(q.y)/sc;
-  vec3 col = pal(orb*1.5 + uColorT) * (.35 + spec(fract(orb*2.))*1.5) * smoothstep(0., .01, d) * .7;
-  col += pal(orb + .5 + uColorT) * .0025/(d+.0025) * (.5 + uHigh*2.);
-  col += mediaP(p*(1.+orb))*uMediaMix*.5*smoothstep(0., .02, d);
+  vec3 col = pal(orb*1.5 + uColorT)*(.35 + spec(fract(orb*2.))*1.5)*smoothstep(0., .01, d)*.7;
+  col += pal(orb + .5 + uColorT)*.0025/(d + .0025)*(.5 + uHigh*2.);
+  col += mediaP(p*(1. + orb))*uMediaMix*.5*smoothstep(0., .02, d);
   return col;
 }
+#endif
+
+// ---------- media scenes ----------
+#if SCENE == 6
+vec3 sGlitch(vec2 p){
+  vec2 q = kal(p, uKal);
+  float n = fbm(q*2. + T*.2);
+  vec2 off = vec2(fbm(q*3. + vec2(T*.3,0.)), fbm(q*3. + vec2(0.,T*.3))) - .5;
+  q += off*(uWarp + .2)*(.25 + uBass*.8);
+  float blk = step(.85 - uBeat*.35, hash(vec2(floor(p.x*4.), floor(p.y*14.)) + floor(T*8.)));
+  q.x += blk*(hash(vec2(floor(p.y*14.), floor(T*8.))) - .5)*.4*(.3 + uLevel);
+  float s = .012*(.3 + uHigh*2.);
+  vec3 m = vec3(mediaP(q + vec2(s,0.)).r, mediaP(q).g, mediaP(q - vec2(s,0.)).b);
+  vec3 tint = pal(n*.5 + uColorT);
+  return mix(m, m*tint*1.8, .3 + .3*sin(T*.2)) + blk*pal(uColorT + .5)*.15;
+}
+#endif
+
+#if SCENE == 8
+vec3 sMandala(vec2 p){
+  float n = max(uKal, 6.);
+  vec2 q = kal(rot(T*.08)*p, n);
+  float r = length(q);
+  float ring = floor(r*4.5);
+  q = rot(ring*(.4*sin(T*.21) + T*.04*(mod(ring,2.)*2. - 1.)))*q;
+  float z = 1. + ring*.35 - spec(ring*.08)*.4;
+  vec3 m = mediaP(q*z);
+  m *= .65 + spec(fract(ring*.13))*1.1;
+  float band = fract(r*4.5);
+  m += pal(ring*.15 + uColorT)*smoothstep(.07, 0., min(band, 1. - band))*(.5 + uBass);
+  return m;
+}
+#endif
+
+#if SCENE == 9
+vec3 sDroste(vec2 p){
+  p = kal(p, uKal);
+  float r = length(p) + 1e-4, a = atan(p.y,p.x);
+  float sc = log(3.);
+  float lr = log(r) - T*(.25 + uLevel*.2);
+  float k = floor(lr/sc), f = lr - k*sc;
+  float ang = a + f*.6 + k*.3 + T*.05;
+  vec2 q = exp(f)*vec2(cos(ang), sin(ang));
+  vec3 m = mediaP(q*.42);
+  m *= .75 + spec(fract(k*.17))*.8;
+  float edge = min(f, sc - f);
+  m += pal(k*.2 + uColorT)*smoothstep(.06, 0., edge)*(.6 + uBass*1.2);
+  return m*smoothstep(0., .08, r);
+}
+#endif
+
+#if SCENE == 10
+vec3 sMosaic(vec2 p){
+  float n = 7.;
+  vec2 g = p*n*.5;
+  vec2 id = floor(g), f = fract(g) - .5;
+  float h = hash(id);
+  float s = spec(h*.8);
+  float pop = 1. + uBeat*.25*step(.6, h);
+  f *= pop;
+  vec3 part = mediaP((id + .5)/(n*.5) + f*(2./n)*(1. - s*.4));
+  vec3 mini = mediaP(f*2.*vec2(R.x/R.y,1.)*.98);
+  vec3 c = mix(part, mini, step(.82, hash(id + floor(T*.25))));
+  c *= .45 + s*1.6;
+  c = mix(c, c*pal(h + uColorT)*1.6, .3);
+  float frame = smoothstep(.5, .46, max(abs(f.x), abs(f.y)));
+  return c*frame + pal(h + uColorT + .5)*(1. - frame)*.15;
+}
+#endif
+
+#if SCENE == 11
+vec3 sComplex(vec2 p){
+  vec2 z = p*1.2;
+  int f = int(uFn + .5);
+  if(f == 0) z = cmul(z,z) + uC*.5;
+  else if(f == 1) z = cdiv(vec2(1.,0.), z)*.6;
+  else if(f == 2) z = vec2(sin(z.x)*cosh(z.y), cos(z.x)*sinh(z.y));
+  else if(f == 3) z = exp(z.x)*vec2(cos(z.y*2.), sin(z.y*2.));
+  else z = cdiv(z - vec2(.6, 0.), z + vec2(.6, 0.))*1.5;
+  z = rot(T*.1)*z + vec2(T*.05, 0.);
+  z = clamp(z, -60., 60.);
+  vec3 m = mediaP(z*.5);
+  vec2 gz = abs(fract(z*2.) - .5);
+  float line = .015/(min(gz.x, gz.y) + .015);
+  m *= .7 + spec(fract(length(z)*.2))*.8;
+  return m + pal(length(z)*.2 + uColorT)*line*.15*(.3 + uHigh*2.);
+}
+#endif
+
+#if SCENE == 12
+vec3 sNeon(vec2 p){
+  vec2 q = kal(p, uKal);
+  vec2 suv = q/vec2(R.x/R.y,1.)*.5 + .5;
+  float e = .003;
+  float l = lum(mediaT(suv)), lx = lum(mediaT(suv + vec2(e,0.))), ly = lum(mediaT(suv + vec2(0.,e)));
+  float ed = smoothstep(.03, .25, length(vec2(lx - l, ly - l))*5.);
+  vec3 col = pal(l + uColorT + length(q)*.2)*ed*(1.2 + uBass*2.);
+  return col + mediaT(suv)*.1*uMediaMix;
+}
+#endif
+
+#if SCENE == 13
+vec3 sRipple(vec2 p){
+  vec2 q = p;
+  float glow = 0.;
+  for(int i=0; i<6; i++){
+    vec3 r = uRip[i];
+    float age = uTime - r.z;
+    if(age < 0. || age > 4.) continue;
+    vec2 d = p - r.xy;
+    float dist = length(d);
+    float front = age*.55;
+    float w = sin((dist - front)*38.)*exp(-abs(dist - front)*7.)*exp(-age*.9);
+    q += d/(dist + 1e-4)*w*.035;
+    glow += max(w, 0.);
+  }
+  q += .01*vec2(sin(p.y*7. + T), cos(p.x*6. + T))*uLevel;
+  return mediaP(q)*(.8 + uLevel*.4) + pal(glow + uColorT)*glow*.5;
+}
+#endif
+
+#if SCENE == 14
+vec3 sHalftone(vec2 p){
+  float n = 70. - uBass*12.;
+  vec2 q = rot(.4)*p*n*.5;
+  vec2 id = floor(q), f = fract(q) - .5;
+  vec2 cp = rot(-.4)*((id + .5)/(n*.5));
+  vec3 m = mediaP(cp);
+  float l = lum(m);
+  float rad = sqrt(l)*.6*(1. + uBass*.2);
+  float d = smoothstep(rad, rad - .1, length(f));
+  vec3 ink = mix(pal(l*.6 + uColorT), m, .45)*1.3;
+  return mix(pal(uColorT + .5)*.06, ink, d);
+}
+#endif
+
+#if SCENE == 15
+vec3 sVHS(vec2 p){
+  vec2 uv = v_uv;
+  float line = floor(uv.y*240.);
+  float w = wave(uv.y)*.025*(.3 + uLevel*2.);
+  float track = step(.982 - uBeat*.06, hash(vec2(line*.1, floor(T*15.))))*(hash(vec2(line, floor(T*30.))) - .5)*.25;
+  uv.x += w + track;
+  vec2 pp = (uv*2. - 1.)*vec2(R.x/R.y, 1.);
+  float s = .007 + uHigh*.01;
+  vec3 c = vec3(mediaP(pp + vec2(s,0.)).r, mediaP(pp).g, mediaP(pp - vec2(s,0.)).b);
+  c *= .82 + .18*sin(uv.y*R.y*PI*.5);
+  c += (hash(uv*R + fract(T)) - .5)*.1;
+  c = mix(c, vec3(lum(c))*pal(.1 + uColorT)*1.6, .2);
+  float band = smoothstep(.04, 0., abs(fract(uv.y*.5 - T*.05) - .5));
+  return c + band*.08;
+}
+#endif
+
+#if SCENE == 16
+vec3 sJuliaTex(vec2 p){
+  p = kal(p, uKal)*1.2;
+  vec2 z = p;
+  float i = 0., N = min(3. + uIterK*.25, 10.);
+  for(; i<16.; i++){
+    if(i >= N) break;
+    vec2 nz = cmul(z,z) + uC;
+    if(dot(nz,nz) > 9.) break;
+    z = nz;
+  }
+  vec3 m = mediaP(z*.55);
+  return m*(.45 + .55*i/N)*(.75 + uLevel*.5) + pal(i*.08 + uColorT)*.12;
+}
+#endif
+
+#if SCENE == 17
+vec3 sShards(vec2 p){
+  vec2 g = p*3.2;
+  vec2 id = floor(g), f = fract(g);
+  float md = 8., md2 = 8.;
+  vec2 mid = vec2(0.);
+  for(int y=-1; y<=1; y++) for(int x=-1; x<=1; x++){
+    vec2 o = vec2(x,y);
+    vec2 h = vec2(hash(id + o), hash(id + o + 19.));
+    h = .5 + .4*sin(T*.4 + TAU*h);
+    float d = length(o + h - f);
+    if(d < md){ md2 = md; md = d; mid = id + o; } else if(d < md2) md2 = d;
+  }
+  float edge = md2 - md;
+  float h = hash(mid);
+  vec2 q = rot((h - .5)*(.5 + uBeat*.8))*p*(1. + (h - .5)*.6) + (vec2(hash(mid + 3.), hash(mid + 7.)) - .5)*.35;
+  vec3 m = mediaP(q);
+  m *= .7 + spec(h*.8)*.8;
+  m = mix(m, m*pal(h + uColorT)*1.6, .3);
+  return m + pal(h + uColorT + .5)*smoothstep(.07, 0., edge)*(.35 + uBeat*1.5);
+}
+#endif
+
+#if SCENE == 18
+vec3 sRain(vec2 p){
+  vec3 m = mediaP(p);
+  float thr = .72 - uBass*.35;
+  float k = smoothstep(thr, thr + .12, lum(m));
+  return m*(.22 + k*1.2);
+}
+#endif
 
 void main(){
   float ar = R.x/R.y;
-  vec2 p0 = (v_uv*2.-1.)*vec2(ar,1.);
+  vec2 p0 = (v_uv*2. - 1.)*vec2(ar, 1.);
   vec2 p = p0;
-  p += uWarp*.12*vec2(sin(p.y*3.+T*.9), cos(p.x*3.+T*1.1))*(.3+uLevel);
+  p += uWarp*.12*vec2(sin(p.y*3. + T*.9), cos(p.x*3. + T*1.1))*(.25 + uMidBass*1.3);   // mid-bass warps space
   p = rot(uRot)*p;
-  p /= 1. + uBass*.12*uPulse;
+  p /= 1. + uSub*.16*uPulse;                                                            // sub-bass pumps the zoom
 
-  int s = int(uScene + .5);
   vec3 c;
-  if(s==0) c = sJulia(p);
-  else if(s==1) c = sMandel(p);
-  else if(s==2) c = sTunnel(p);
-  else if(s==3) c = sHalo(p);
-  else if(s==4) c = sKali(p);
-  else if(s==5) c = sWave(p);
-  else if(s==6) c = sGlitch(p);
-  else c = sApo(p);
+#if SCENE == 0
+  c = sJulia(p);
+#elif SCENE == 1
+  c = sMandel(p);
+#elif SCENE == 2
+  c = sTunnel(p);
+#elif SCENE == 3
+  c = sHalo(p);
+#elif SCENE == 4
+  c = sKali(p);
+#elif SCENE == 5
+  c = sWave(p);
+#elif SCENE == 6
+  c = sGlitch(p);
+#elif SCENE == 7
+  c = sApo(p);
+#elif SCENE == 8
+  c = sMandala(p);
+#elif SCENE == 9
+  c = sDroste(p);
+#elif SCENE == 10
+  c = sMosaic(p);
+#elif SCENE == 11
+  c = sComplex(p);
+#elif SCENE == 12
+  c = sNeon(p);
+#elif SCENE == 13
+  c = sRipple(p);
+#elif SCENE == 14
+  c = sHalftone(p);
+#elif SCENE == 15
+  c = sVHS(p);
+#elif SCENE == 16
+  c = sJuliaTex(p);
+#elif SCENE == 17
+  c = sShards(p);
+#elif SCENE == 18
+  c = sRain(p);
+#endif
 
-  c = 1. - exp(-max(c, 0.)*1.4); // soft tonemap
+  // tonemap on the brightest channel so colors keep their hue and saturation
+  // instead of washing out to grey-white
+  c = max(c, 0.);
+  float mx = max(max(c.r, c.g), c.b);
+  c *= (1. - exp(-mx*1.4))/max(mx, 1e-4);
 
   // raw media layer on top
   if(uHasMedia > .5 && uMediaLayer > .001){
-    vec2 mp = kal(p0, uKal)/(1. + uBass*.1*uPulse);
+    vec2 mp = kal(p0, uKal)/(1. + uSub*.12*uPulse);
     vec3 m = mediaP(mp);
     int bm = int(uBlend + .5);
     vec3 b;
-    if(bm==0) b = 1. - (1.-c)*(1.-m);          // screen
-    else if(bm==1) b = c*m*1.8;                // multiply
-    else if(bm==2) b = abs(c - m);             // difference
-    else if(bm==3) b = mix(m, c, smoothstep(.2,.6,lum(c)));   // visuals over media
-    else b = m;                                // replace
-    c = mix(c, b, uMediaLayer);
+    if(bm == 0) b = 1. - (1. - c)*(1. - m);
+    else if(bm == 1) b = c*m*1.8;
+    else if(bm == 2) b = abs(c - m);
+    else if(bm == 3) b = mix(m, c, smoothstep(.2, .6, lum(c)));
+    else if(bm == 4) b = c + m*.8;
+    else b = m;
+    float key = uKey > .001 ? smoothstep(uKey, uKey + .08, lum(m)) : 1.;
+    c = mix(c, b, uMediaLayer*key);
   }
 
   // feedback / trails
   vec2 fp = v_uv - .5;
   fp.x *= ar; fp = rot(uFbRot)*fp; fp /= uFbZoom; fp.x /= ar;
-  fp += .004*uWarp*vec2(sin(v_uv.y*9.+T), cos(v_uv.x*9.+T*1.3));
+  fp += .004*uWarp*(.5 + uMidBass)*vec2(sin(v_uv.y*9. + T), cos(v_uv.x*9. + T*1.3));
+#if SCENE == 18
+  fp.y += .006*(.4 + uBass*1.5);   // pixel rain falls
+#endif
   if(uHasMedia > .5 && uMediaDisp > .001){
-    vec2 cu = coverUV(v_uv); float e = .004;
-    float l0 = lum(mediaUV(cu)), lx = lum(mediaUV(cu+vec2(e,0.))), ly = lum(mediaUV(cu+vec2(0.,e)));
-    fp += vec2(lx-l0, ly-l0)*uMediaDisp*.12;
+    float e = .004;
+    float l0 = lum(mediaRaw(v_uv)), lx = lum(mediaRaw(v_uv + vec2(e,0.))), ly = lum(mediaRaw(v_uv + vec2(0.,e)));
+    fp += vec2(lx - l0, ly - l0)*uMediaDisp*.12;
   }
   vec3 prev = texture(uPrev, fp + .5).rgb;
   prev = hueRot(prev, uFbHue);
@@ -276,24 +585,52 @@ precision highp float;
 in vec2 v_uv;
 out vec4 o;
 uniform sampler2D uTex;
-uniform float uChroma, uHue, uVign, uMirror, uInvert, uBeat, uFlash, uPoster, uHigh;
+uniform vec2 R;
+uniform float uChroma, uHue, uVign, uMirror, uInvert, uBeat, uFlash, uPoster, uHigh, uGlow, uGrain, uAlpha, uTime, uBright, uVib, uPunch;
 vec3 hueRot(vec3 c, float a){
   const vec3 k = vec3(0.57735);
   float ca = cos(a);
   return c*ca + cross(k,c)*sin(a) + k*dot(k,c)*(1.-ca);
 }
+float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 void main(){
   vec2 uv = v_uv;
   int m = int(uMirror + .5);
-  if(m==1 || m==3) uv.x = .5 - abs(uv.x - .5);
-  if(m==2 || m==3) uv.y = .5 - abs(uv.y - .5);
+  if(m == 1 || m == 3) uv.x = .5 - abs(uv.x - .5);
+  if(m == 2 || m == 3) uv.y = .5 - abs(uv.y - .5);
   vec2 d = (uv - .5)*uChroma*(.006 + uBeat*.02 + uHigh*.006);
-  vec3 c = vec3(texture(uTex, uv+d).r, texture(uTex, uv).g, texture(uTex, uv-d).b);
+  vec3 c = vec3(texture(uTex, uv + d).r, texture(uTex, uv).g, texture(uTex, uv - d).b);
+  if(uGlow > .001){
+    vec3 g = vec3(0.);
+    vec2 px = 1./R;
+    for(int i=0; i<12; i++){
+      float a = float(i)*.5236;
+      for(int j=1; j<=2; j++){
+        vec3 t = texture(uTex, uv + vec2(cos(a), sin(a))*px*float(j)*14.*(1. + uBeat)).rgb;
+        g += max(t - .45, 0.);
+      }
+    }
+    c += g/24.*uGlow*2.5;
+  }
   c = hueRot(c, uHue);
+  c *= uBright;
+  // vibrance: lifts dull, greyish colors the most and leaves vivid ones alone
+  c = max(c, 0.);
+  float l = dot(c, vec3(.2126, .7152, .0722));
+  float sat = max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b);
+  c = max(mix(vec3(l), c, 1. + uVib*1.6*(1. - sat)), 0.);
+  // punch: gentle S-curve so darks go properly black instead of muddy
+  c = clamp(c, 0., 1.);
+  c = mix(c, c*c*(3. - 2.*c), uPunch);
   if(uPoster > 1.5) c = floor(c*uPoster + .5)/uPoster;
   vec2 q = uv - .5;
   c *= 1. - uVign*dot(q,q)*2.;
   c += uBeat*uFlash*.12;
   if(uInvert > .5) c = 1. - c;
-  o = vec4(clamp(c, 0., 1.), 1.);
+  c += (hash(v_uv*R + fract(uTime)*91.) - .5)*uGrain*.15;
+  c = clamp(c, 0., 1.);
+  if(uAlpha > .5){
+    float a = clamp(max(c.r, max(c.g, c.b))*1.6, 0., 1.);
+    o = vec4(c*min(1., a*1.2), a);
+  } else o = vec4(c, 1.);
 }`;

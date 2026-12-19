@@ -1,68 +1,172 @@
 # MuVis
 
-A browser music visualizer built on fractals, feedback trails and randomness, in the spirit of the old Windows Media Player visualizations and Milkdrop. You can also feed your own visuals into it: images, video files, your webcam or a live screen share.
+A music visualizer for the browser and OBS. It's built on fractals, Milkdrop-style feedback trails and a lot of controlled randomness, in the spirit of the old Windows Media Player visualizations. Feed it your own photos, videos, whole folders, a webcam or a screen capture, and it folds them into the visuals.
 
-It's plain HTML, CSS and JavaScript with WebGL2. There's no build step and nothing to install.
+It's plain HTML and JavaScript with WebGL2: no build step, no install, no server.
 
-## Run it
+---
 
-- **Locally:** double-click `index.html`. Chrome, Edge, Firefox and Safari all work. On some browsers, camera and screen capture only work over `https` or `localhost`. In that case, run `npx serve .` (or `python3 -m http.server`) in this folder and open the address it prints.
-- **Online:** turn on GitHub Pages (Settings → Pages → Deploy from branch → `main` / root). The site will be at `https://brooklynvrc.github.io/MuVis/`.
+## Quick start
 
-## What it can listen to
+1. **Open it.** Either:
+   - turn on GitHub Pages (Settings → Pages → Deploy from branch → `main`, root) and open `https://brooklynvrc.github.io/MuVis/`, or
+   - download the release zip and double-click `index.html`.
 
-| Source | How |
+   Chrome or Edge is recommended. Firefox and Safari work, but they can't capture tab audio.
+2. **Pick what it listens to** (Audio tab): any input device, a song file, or a tab with audio.
+3. **Add visuals** (Media tab): photos, videos, a folder, the camera or a screen share. Or just let the fractals run.
+4. Press **H** to hide the panel. Press **O** for a completely clean output.
+
+Everything you change is saved automatically in the browser and comes back next time.
+
+---
+
+## Using it in OBS
+
+### Option A: Window Capture (recommended, everything works)
+
+1. Open MuVis in Chrome. For a window with no tabs or address bar, use Chrome's app mode:
+   `chrome.exe --app=https://brooklynvrc.github.io/MuVis/` (or the `file:///…/index.html` path).
+2. Pick your music input on the Audio tab.
+3. Output tab → **Pop out controls**. The controls move to their own window, and the main window becomes a clean full-screen output. Close the controls window to dock them back.
+4. In OBS add a **Window Capture** of the MuVis output window. On Windows, set Capture Method to *Windows 10 (1903 and up)*.
+5. Optional: Output tab → **Resolution: 1920 × 1080** to lock the render size to your canvas.
+
+> Chrome pauses rendering for windows that are completely covered or minimized. Keep the output window visible (a second monitor is ideal), or start Chrome with `--disable-backgrounding-occluded-windows`.
+
+### Option B: Browser Source (no extra window)
+
+1. Set things up the way you like in a normal browser, including picking your audio input.
+2. Output tab → **Copy Browser Source link**. The link carries the current look, scene, palette, audio input, channel, band settings, resolution, frame rate and transparency.
+3. In OBS add a **Browser Source**, untick *Local file*, and paste the link into **URL**. A `file:///` link works there too. Set the width and height to your canvas, e.g. 1920 × 1080.
+4. OBS doesn't let browser sources use audio inputs by default. Start OBS with this flag. On Windows, right-click the OBS shortcut → Properties → add it to the end of *Target*:
+   ```
+   "C:\Program Files\obs-studio\bin\64bit\obs64.exe" --use-fake-ui-for-media-stream
+   ```
+   Some setups need `--enable-media-stream` as well.
+5. For an overlay on top of other sources, tick **Transparent background** before copying the link.
+
+To change scenes live, right-click the source → **Interact**. The keyboard shortcuts work in that window. Local photos and videos can't travel inside a link, so for media-heavy shows use Option A.
+
+---
+
+## Getting your music onto its own input
+
+Browsers only see **input** devices. If your music plays on an output, or on a different interface than your mic, route it to an input MuVis can pick:
+
+| System | How |
 | --- | --- |
-| Microphone | **Mic** button |
-| A song file | **Song file** button, or drag an audio file onto the page |
-| A video's soundtrack | Load a video, then click **Use this video's sound** |
-| Tab or system audio | **Tab / system audio**. Pick a tab and tick "Share audio" (Chrome/Edge) |
-| Nothing | A built-in 124 BPM demo signal keeps it moving |
+| **Windows (simple)** | Install [VB-Audio Virtual Cable](https://vb-audio.com/Cable/). In *Settings → System → Sound → Volume mixer*, set your music app's output to **CABLE Input**. In MuVis pick **CABLE Output**. To still hear it: *Sound Control Panel → Recording → CABLE Output → Properties → Listen → Listen to this device*. |
+| **Windows (mixer)** | [VoiceMeeter](https://vb-audio.com/Voicemeeter/): send music to a bus (B1/B2) and pick **Voicemeeter Out B1/B2** in MuVis. |
+| **Windows (whole PC)** | Enable **Stereo Mix** in the Recording devices (if your sound card has it) and pick it in MuVis. |
+| **macOS** | Install [BlackHole](https://existential.audio/blackhole/), make a *Multi-Output Device* (speakers + BlackHole) in Audio MIDI Setup, and pick **BlackHole** in MuVis. |
+| **Linux** | PipeWire/PulseAudio "Monitor of …" sources appear as inputs. Pick the one for your output. |
+| **Stereo interface** | If the music comes in on one side of a stereo input, set **Channel** to *Left only* or *Right only*. |
 
-## What it can show
+Click the refresh button next to the device list if a device is missing or has no name. Browsers only reveal device names after you allow access once.
 
-Images, video files, the webcam and screen or tab capture. Media gets used in three ways:
+---
 
-- **Media inside fractal:** the media is mapped into the fractal itself (orbit traps, tunnel walls, glitch displacement).
-- **Media layer:** the raw media is drawn on top with a blend mode (Screen, Multiply, Difference, Visuals over media, Replace), going through the kaleidoscope and bass pulse.
-- **Media melt:** the media's brightness warps the feedback trails, so the image appears to melt.
+## Frequency bands
+
+The audio is split into six bands, and each one drives something different:
+
+| Band | Range | Drives |
+| --- | --- | --- |
+| Sub-bass | 15–50 Hz | Zoom pulse, trails pushing outward, media "bass zoom" |
+| Bass | 50–200 Hz | Beat detection (autopilot, flashes, ripples, video jumps), fractal shapes |
+| Mid-bass | 200–400 Hz | Warping of space and of the trails |
+| Lower mids | 400–900 Hz | Spin, fractal drift, Julia set movement |
+| Upper mids | 900 Hz–4 kHz | Color speed and glow |
+| Treble | 4–20 kHz | RGB split, sparkles, edge glow |
+
+**Levels: Auto adjust** evens out each band on its own, so a quiet hi-hat or a deep sub still gets to do its thing, whatever the input level. The per-band sliders then set how strongly each band acts. **Manual** uses the raw levels, and each slider becomes that band's gain. Each band has a live meter so you can see what it's doing.
+
+---
+
+## Media
+
+- **Library:** add photos and videos one by one, or a **whole folder** (subfolders included). Drag and drop works for files and folders. Items are sorted by name. Shuffle is optional.
+- **Slideshow:** advance manually, on a **timer**, every **N beats**, or at **clip end**. Transitions: crossfade, dissolve, wipe, zoom-through, glitch blocks, luma burn, or random. Videos can start at a random point, play at 0.25–2× speed, **jump around** or **stutter** on beats, and their soundtrack can drive the visuals.
+- **Live sources:** any camera (selectable), or a screen, window or tab capture. Tab capture can bring its audio along.
+- **Placement:** cover, contain, stretch or tile, plus zoom, spin, Ken Burns drift and bass zoom.
+- **Color:** original, palette map, duotone, thermal, mono, negative, poster, hue cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat.
+- **Mixing:** media appears *inside the fractals* (orbit traps, tunnel walls, mirrors), as an *on-top layer* (screen, multiply, difference, add, replace, or visuals over media, with an optional luma key), and can *melt into the trails*.
 
 ## Scenes
 
-1. Julia Bloom: Julia set whose constant orbits with the mids
-2. Mandelbrot Dive: endless zooms into random deep spots
-3. Warp Tunnel: polar tunnel with spectrum rings and media walls
-4. Spectrum Halo: radial spectrum bars and waveform, WMP-style
-5. Kaliset Nebula: Kali's abs-inversion fractal
-6. Liquid Wave: Milkdrop-style waveform painted into trails
-7. Media Glitch: fbm displacement, block glitches, RGB split
-8. Apollonian Lace: circle-inversion fractal
+**Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace
+
+**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain
+
+Media scenes still run without media, using a generated pattern in its place.
+
+## Look
+
+Every palette, random ones included, is checked for vividness before it's used, so nothing ends up grey or brown. The Look tab adds **Vibrance** (lifts dull colors without overcooking vivid ones), **Punch** (deep blacks), hue shift, color speed, trails (length, zoom, spin, hue drift), glow, RGB split, vignette, film grain, posterize, mirror and invert.
 
 ## Randomness
 
-- **Randomize (R)** picks a new scene, palette and settings. Values glide to their new settings instead of jumping.
-- **Autopilot** randomizes every N seconds or every N beats.
-- **Chaos** nudges random settings on each detected beat, sometimes swapping the palette or kaleidoscope too.
-- Click a slider's name to **lock** it so randomizing leaves it alone.
+- **Randomize (R):** new scene, palette and settings. Everything glides to its new values instead of jumping.
+- **Autopilot:** randomize every N seconds or every N beats.
+- **Chaos:** small nudges on every beat, with the occasional palette or kaleidoscope change.
+- **Scene pool:** auto, all, fractals only, media scenes only, or your ★ favorites.
+- Click any slider's name to **lock** it so randomizing leaves it alone. Double-click a slider to reset it.
 
-## Output
+## Presets
 
-Fullscreen, **Record** (WebM video with the audio), and PNG **Snapshot**.
+Five built-in looks, plus your own: save, load, delete, **copy as text** and **import**. Presets hold the look only (not your audio device or output settings), so they're easy to share.
+
+## Output and capture
+
+Pop-out controls · clean output · transparent background · fixed resolution (720p to 4K) · 30/60/uncapped fps · render quality · fullscreen · **Record** (WebM with audio) · **Snapshot** (PNG).
 
 ## Keys
 
-`Space` next scene · `1`–`8` pick scene · `R` randomize · `P` palette · `A` autopilot mode · `K` kaleidoscope · `M` mirror · `I` invert · `F` fullscreen · `H` hide UI
+| Key | Action |
+| --- | --- |
+| Space / Shift+Space | next / previous scene |
+| 1–9, 0 | jump to scene 1–10 |
+| R / P | randomize / new palette |
+| A | autopilot: off → timer → beats |
+| , / . | previous / next media |
+| K / M / I | kaleidoscope / mirror / invert |
+| H | hide the panel |
+| O (or Esc, or double-click) | clean output on/off |
+| F | fullscreen |
+
+## URL parameters
+
+| Parameter | Example | Meaning |
+| --- | --- | --- |
+| `obs` | `obs=1` | no panel, no intro, no messages |
+| `audio` | `audio=CABLE Output` or `audio=default` | open this input on load (matches part of the name) |
+| `ch` | `ch=left` | channel: `left` or `right` |
+| `bands` / `bg` | `bands=manual&bg=1,1.5,1,1,0.8,1.2` | band mode and per-band gains |
+| `gain` | `gain=1.5` | input gain |
+| `transparent` | `transparent=1` | transparent background |
+| `res` | `res=1920x1080` | fixed render size |
+| `fps` | `fps=60` | frame cap (`0` = uncapped) |
+| `scene` | `scene=4` | start on scene 4 |
+| `p` | (made by the link button) | a whole preset |
+
+## Troubleshooting
+
+- **No device names, or a device is missing:** click refresh on the Audio tab and allow access.
+- **"Device is busy":** another app has it in exclusive mode. Untick *Allow applications to take exclusive control* in that device's Windows sound properties.
+- **Choppy:** lower *Render quality* or *Fractal detail*, or set the frame rate to 30.
+- **Window Capture freezes:** the output window is covered or minimized. See the note in Option A.
+- **Browser Source is silent:** OBS wasn't started with `--use-fake-ui-for-media-stream`, or the `audio=` name doesn't match. Check the link.
 
 ## Code layout
 
 ```
-index.html        UI markup
-style.css         UI styling
-js/shaders.js     GLSL: scene shader (all fractals + feedback) and post shader
-js/audio.js       Web Audio sources, FFT analysis, beat detection, demo signal
-js/media.js       images, video, webcam, screen capture -> texture
-js/renderer.js    WebGL2 setup, ping-pong feedback buffers
-js/app.js         parameters, randomness/autopilot, UI, render loop
+index.html        UI markup and styles
+js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
+js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), beat + BPM detection
+js/media.js       library, folders, slideshow, transitions, thumbnails, camera, screen capture
+js/renderer.js    WebGL2 setup, ping-pong feedback buffers, uniforms
+js/app.js         parameters, randomness, UI, presets, OBS link, pop-out, render loop
 ```
 
-To add a scene, write a `vec3 sYourScene(vec2 p)` function in `js/shaders.js`, add a branch for it in `main()`, and add its name to `MV.SCENES`.
+To add a scene, write a `vec3 sYourScene(vec2 p)` in `js/shaders.js` (`mediaP(p)` samples the media, `spec(x)` the spectrum), add a branch for it in `main()`, and add an entry to `MV.SCENES`.
