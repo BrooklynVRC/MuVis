@@ -178,6 +178,16 @@ The tabs are organized by job: **Sound** (what it listens to) · **Visuals** (vi
 - Values are shown in plain units (%, °, seconds).
 - The Sound tab shows whether your input is actually connected, with a live level meter.
 
+## Easy on the eyes
+
+**Visuals → Transitions & smoothness → Easy on the eyes** is on by default. It keeps MuVis pleasant to watch on a stream or a big screen:
+
+- beat jolts are halved, and beat flashes and zoom pulses are capped
+- glitch, flash and hard cuts are left out of the random and Auto transitions
+- auto edit cuts half as often
+
+Turn it off when you want harder, punchier visuals for a rave. The strobe is a separate, explicit setting with its own safety limit.
+
 ## Transitions and smoothness
 
 **Visuals → Transitions & smoothness**
