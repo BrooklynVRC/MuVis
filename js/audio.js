@@ -50,7 +50,7 @@ MV.Audio = (() => {
   function attach(node, audible, name, stream) {
     ensure();
     if (curSrc && curSrc !== node) { try { curSrc.disconnect(); } catch (e) {} }
-    if (curStream && curStream !== stream) curStream.getAudioTracks().forEach(t => t.stop());
+    if (curStream && curStream !== stream) (curStream._audioOnly ? curStream.getTracks() : curStream.getAudioTracks()).forEach(t => t.stop());
     curSrc = node; curStream = stream || null; deviceId = null;
     node.connect(gainN);
     if (audible) node.connect(ctx.destination);
@@ -76,7 +76,7 @@ MV.Audio = (() => {
       devs = await navigator.mediaDevices.enumerateDevices();
       inputs = devs.filter(d => d.kind === 'audioinput');
     }
-    return inputs.map((d, i) => ({ id: d.deviceId, label: d.label || `Input ${i + 1}` }));
+    return inputs.map((d, i) => ({ id: d.deviceId, label: d.label || `Input ${i + 1}`, named: !!d.label }));
   }
 
   // id: exact deviceId, or null for the system default. labelHint: matched if the id is stale.
@@ -110,7 +110,7 @@ MV.Audio = (() => {
 
   function stop() {
     if (curSrc) { try { curSrc.disconnect(); } catch (e) {} }
-    if (curStream) curStream.getAudioTracks().forEach(t => t.stop());
+    if (curStream) (curStream._audioOnly ? curStream.getTracks() : curStream.getAudioTracks()).forEach(t => t.stop());
     curSrc = null; curStream = null; active = false; label = 'Demo signal'; deviceId = null;
     MV.emit && MV.emit('audio', label);
   }
@@ -220,6 +220,8 @@ MV.Audio = (() => {
   return {
     ensure, listDevices, useDevice, useElement, useStreamAudio, stop, update, spec, out, BANDS, bandGain,
     setMode(m) { mode = m; },
+    resume() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },
+    get ctxState() { return ctx ? ctx.state : 'none'; },
     // tap tempo: switch off detection and fire beats from an external clock
     setDetect(v) { detect = v; },
     forceBeat(bpm) { out.beat = 1; lastBeat = performance.now(); if (bpm) out.bpm = Math.round(bpm); beatListeners.forEach(f => f()); },

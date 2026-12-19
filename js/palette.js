@@ -45,6 +45,8 @@ MV.Palette = (() => {
     'Berry':      ['#ff4d6d', '#c9184a', '#9d4edd', '#c77dff', '#ff8fab'],
     'Lime pop':   ['#c7f464', '#4ecdc4', '#ff6b6b', '#ffe66d', '#7bdff2'],
     'Moonlight':  ['#ffffff', '#c7d2fe', '#818cf8', '#a5b4fc', '#e0e7ff'],
+    'Sakura':     ['#ffb7c5', '#ff7aa2', '#c8a2ff', '#8ecbff', '#ffe3a3'],
+    'Shonen':     ['#ff3d2e', '#ff9f1c', '#ffe14d', '#2ec4ff', '#3d5afe'],
   };
   const named = n => (NAMED[n] || NAMED.Synthwave).map(hex2lch);
 

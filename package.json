@@ -1,0 +1,54 @@
+{
+  "name": "muvis",
+  "productName": "MuVis",
+  "version": "1.3.0",
+  "description": "Fractal music visualizer with photo/video input, made for OBS and live sets.",
+  "homepage": "https://github.com/BrooklynVRC/MuVis",
+  "author": "BrooklynVRC",
+  "license": "UNLICENSED",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.brooklynvrc.muvis",
+    "productName": "MuVis",
+    "copyright": "MuVis",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["index.html", "js/**", "fonts/**", "desktop/**", "build/icon.png", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "MuVis-Setup-${version}.${ext}"
+    },
+    "portable": { "artifactName": "MuVis-Portable-${version}.${ext}" },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }],
+      "category": "public.app-category.music",
+      "icon": "build/icon.png",
+      "artifactName": "MuVis-${version}-mac.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "MuVis listens to your audio input to drive the visuals.",
+        "NSCameraUsageDescription": "MuVis can mix your camera into the visuals."
+      }
+    },
+    "linux": {
+      "target": [{ "target": "AppImage", "arch": ["x64"] }],
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "artifactName": "MuVis-${version}-linux.${ext}"
+    }
+  }
+}
