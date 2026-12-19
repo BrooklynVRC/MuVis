@@ -67,7 +67,7 @@ MV.Renderer = (canvas, onError) => {
     if (!checkLinked(e.p, e.fs, MV.SCENES[n] ? MV.SCENES[n].name : 'scene ' + n)) { e.failed = true; return false; }
     wrap(e.p);
     gl.useProgram(e.p);
-    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3);
+    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5);
     e.ready = true;
     return true;
   }
@@ -111,6 +111,13 @@ MV.Renderer = (canvas, onError) => {
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const mediaTex = [tex(), tex()];
   mediaTex.forEach(t => { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); });
+  const palTex = tex();
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024).fill(200));
+  function setPalette(bytes) {
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+  }
   const specTex = tex();
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 2, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1024));
 
@@ -165,6 +172,7 @@ MV.Renderer = (canvas, onError) => {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texA]);
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
+      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
       sp.set('R', tw, th);
       for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -181,5 +189,5 @@ MV.Renderer = (canvas, onError) => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, clearTrails, isReady, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, clearTrails, isReady, setPalette, get parallel() { return !!par; } };
 };
