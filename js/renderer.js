@@ -78,11 +78,15 @@ MV.Renderer = (canvas, onError) => {
   }
   // With parallel compile, every scene starts compiling right away in the background.
   // Without it, the current scene compiles first and the rest warm up one at a time.
-  let kicked = false, warmAt = 0;
+  let warmAt = 0;
   function warmUp(now, current) {
     if (par) {
-      if (!kicked) { kicked = true; MV.SCENES.forEach((_, i) => start(i)); }
-      for (let i = 0; i < MV.SCENES.length; i++) if (i !== current) poll(i);
+      // compile in the background, two at a time, so startup doesn't hog the CPU/GPU
+      let busy = 0;
+      for (let i = 0; i < MV.SCENES.length; i++) if (progs[i] && !progs[i].ready && !progs[i].failed && i !== current) { poll(i); if (!progs[i].ready) busy++; }
+      if (busy < 2 && now >= warmAt && isReady(current)) {
+        for (let i = 0; i < MV.SCENES.length; i++) if (!progs[i]) { start(i); warmAt = now + 150; break; }
+      }
       return;
     }
     if (now < warmAt || !isReady(current)) return;

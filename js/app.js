@@ -103,7 +103,7 @@
     ovGlow:     { g: 'ov',     label: 'Glow',              min: 0, max: 1.5, v: .5 },
     ovPulse:    { g: 'ov',     label: 'Beat pulse',        h: 'The overlay bumps on each beat.', min: 0, max: 1, v: .35 },
     ovEvery:    { g: 'ov',     label: 'Show every',        h: 'For "Every so often": seconds between appearances (each one lasts 6 s).', min: 10, max: 180, v: 45, step: 5 },
-    scale:      { g: 'perf',   label: 'Render quality',    h: 'Lower this if things stutter.', min: .35, max: 1, v: .75 },
+    scale:      { g: 'perf',   label: 'Render quality',    h: 'The most detail MuVis will draw. With Auto quality on, it drops below this when needed to stay smooth.', min: .35, max: 1, v: .75 },
   };
   for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; p.step = p.step || (p.max - p.min) / 200; }
 
@@ -144,6 +144,7 @@
     invert:      { type: 'tog', label: 'Invert colors', v: false, adv: 1 },
     transparent: { type: 'tog', label: 'Transparent background (overlay)', v: false, dev: 1, on: v => document.body.classList.toggle('transparent', v) },
     res:         { type: 'select', label: 'Resolution', opts: [['auto', 'Match window'], ['1280x720', '1280 × 720'], ['1920x1080', '1920 × 1080'], ['2560x1440', '2560 × 1440'], ['3840x2160', '3840 × 2160']], v: 'auto', dev: 1 },
+    autoQ:       { type: 'tog', label: 'Auto quality (keeps it smooth)', v: true, dev: 1 },
     fps:         { type: 'seg', label: 'Frame rate', opts: [[30, '30'], [60, '60'], [0, 'Uncapped']], v: 60, dev: 1 },
   };
   const V = {};
@@ -803,7 +804,11 @@
   addEventListener('unhandledrejection', e => reportError('task', e.reason));
   // if the graphics driver resets, reload with the same settings instead of freezing
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); reportError('graphics', 'the GPU reset'); });
-  canvas.addEventListener('webglcontextrestored', () => { save(); location.reload(); });
+  canvas.addEventListener('webglcontextrestored', () => {
+    save();
+    let last = 0; try { last = +sessionStorage.getItem('muvis.reloadAt') || 0; } catch (e) {}
+    if (Date.now() - last > 30000) { try { sessionStorage.setItem('muvis.reloadAt', Date.now()); } catch (e) {} location.reload(); }
+  });
 
   // ================= AUDIO SOURCES =================
   const aud = q('#aud');
@@ -824,7 +829,8 @@
   let labelsKnown = false, devBusy = false;
   function devStatus(text, kind) {
     const el = q('#devStatus');
-    el.textContent = text; el.className = kind || '';
+    if (el.textContent !== text) el.textContent = text;
+    if (el.className !== (kind || '')) el.className = kind || '';
   }
   async function refreshDevices(ask) {
     try {
@@ -867,7 +873,8 @@
     if (devBusy) return;
     const lvl = q('#devLevel');
     if (!MV.Audio.isDevice) { lvl.style.width = '0'; return; }
-    lvl.style.width = Math.min(100, (A.raw[0] + A.raw[1] + A.raw[2] + A.raw[3] + A.raw[4]) / 5 * 160) + '%';
+    const w = Math.round(Math.min(100, (A.raw[0] + A.raw[1] + A.raw[2] + A.raw[3] + A.raw[4]) / 5 * 160)) + '%';
+    if (lvl.style.width !== w) lvl.style.width = w;
     if (MV.Audio.ctxState === 'suspended') devStatus(popped ? 'Audio is paused by the browser. Click once in the output window to start it.' : 'Audio is paused by the browser. Click anywhere to start it.', 'err');
     else devStatus('Listening to ' + MV.Audio.label, 'ok');
   }
@@ -1259,6 +1266,19 @@
     else if (go === 'media') { openTab('media'); q('#fMedia').click(); }
   }));
 
+  // ================= AUTO QUALITY =================
+  // Watches the frame time and draws at a lower resolution when the GPU falls behind, so it never
+  // gets pushed into a driver reset; creeps back up when there's headroom again.
+  const AQ = { scale: 1, slow: 0, fast: 0, avg: 16.7 };
+  function autoQuality(dt) {
+    const ms = dt * 1000;
+    AQ.avg += (ms - AQ.avg) * .05;
+    const target = 1000 / (+V.fps || 60);
+    if (AQ.avg > target * 1.35) { AQ.slow += dt; AQ.fast = 0; } else if (AQ.avg < target * 1.08) { AQ.fast += dt; AQ.slow = 0; }
+    if (AQ.slow > 1.5) { AQ.scale = Math.max(.35, Math.min(AQ.scale, P.scale.v) - .1); AQ.slow = 0; AQ.avg = target; }
+    if (AQ.fast > 6 && AQ.scale < 1) { AQ.scale = Math.min(1, AQ.scale + .05); AQ.fast = 0; }
+  }
+
   // ================= RENDER LOOP =================
   let last = performance.now(), lastDraw = 0, frames = 0, fpsT = 0, uiT = 0, lastRate = 1;
   const mini = q('#miniSpec').getContext('2d');
@@ -1316,7 +1336,8 @@
     const kbDur = V.advance === 'timer' ? P.slideSecs.v : V.advance === 'auto' ? 8 : 12;
     const kbA = Mm.kenBurns(M.A, now, kbDur, P.kb.v), kbB = Mm.kenBurns(M.B, now, kbDur, P.kb.v);
 
-    R.resize(P.scale.v, V.res === 'auto' ? null : V.res.split('x').map(Number));
+    autoQuality(dt);
+    R.resize(V.autoQ ? Math.min(P.scale.v, AQ.scale) : P.scale.v, V.res === 'auto' ? null : V.res.split('x').map(Number));
 
     const d = P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
     // easy on the eyes: halve beat jolts, cap flashes and zoom pulses
@@ -1382,7 +1403,11 @@
       bpm.hidden = !A.bpm; if (A.bpm) bpm.textContent = A.bpm + ' BPM';
       if (rec) { const s = Math.floor((now - recStart) / 1000); q('#bRec').textContent = `Stop ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     }
-    if (fpsT > 1) { q('#fps').textContent = `${Math.round(frames / fpsT)} fps · ${canvas.width}×${canvas.height} canvas`; frames = 0; fpsT = 0; }
+    if (fpsT > 1) {
+      const sc = V.autoQ ? Math.min(P.scale.v, AQ.scale) : P.scale.v;
+      q('#fps').textContent = `${Math.round(frames / fpsT)} fps · ${canvas.width}×${canvas.height} · drawing at ${Math.round(sc * 100)}%${V.autoQ && AQ.scale < P.scale.v - .01 ? ' (auto)' : ''}`;
+      frames = 0; fpsT = 0;
+    }
   }
 
   // ================= STARTUP =================

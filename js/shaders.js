@@ -85,9 +85,9 @@ uniform vec3 uRip[6];
 #define PI 3.14159265359
 
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
-vec3 pal(float t){ return texture(uPal, vec2(fract(t), .5)).rgb; }
-float spec(float x){ return texture(uSpec, vec2(clamp(x,0.,1.), .25)).r; }
-float wave(float x){ return texture(uSpec, vec2(fract(x), .75)).r*2.-1.; }
+vec3 pal(float t){ return textureLod(uPal, vec2(fract(t), .5), 0.).rgb; }
+float spec(float x){ return textureLod(uSpec, vec2(clamp(x,0.,1.), .25), 0.).r; }
+float wave(float x){ return textureLod(uSpec, vec2(fract(x), .75), 0.).r*2.-1.; }
 float lum(vec3 c){ return dot(c, vec3(.299,.587,.114)); }
 vec2 cmul(vec2 a, vec2 b){ return vec2(a.x*b.x-a.y*b.y, a.x*b.y+a.y*b.x); }
 vec2 cdiv(vec2 a, vec2 b){ return vec2(a.x*b.x+a.y*b.y, a.y*b.x-a.x*b.y)/max(dot(b,b),1e-6); }
@@ -129,7 +129,7 @@ vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 k
   if(uMPix > .001){ vec2 px = mix(320., 10., uMPix)*vec2(max(asp,1.), max(1./asp,1.)); uv = (floor(uv*px) + .5)/px; }
   uv = 1. - abs(mod(uv, 2.) - 1.);   // mirror wrap
   if(flip > .5) uv.x = 1. - uv.x;
-  return texture(tex, uv).rgb;
+  return textureLod(tex, uv, 0.).rgb;
 }
 
 // both slots + transition (types match MV.Media.TRANSITIONS)
@@ -852,7 +852,7 @@ vec3 sceneMix(vec3 nw){
   if(t == 2) q /= 1. + e*1.5;                                              // zoom through
   if(t == 3){ q.x *= ar; q = rot(e*1.6)*q*(1. + e*.6); q.x /= ar; }        // spin out
   if(t == 6){ q += (vec2(noise(uv*6. + T), noise(uv*6. - T + 5.)) - .5)*.22*e; q.y += e*e*.45*noise(vec2(uv.x*9., 1.)); }   // melt
-  vec3 old = texture(uFreeze, q + .5).rgb;
+  vec3 old = textureLod(uFreeze, q + .5, 0.).rgb;
   if(t == 0) return mix(old, nw, e);                                                          // crossfade
   if(t == 1) return mix(old, nw, step(noise(uv*vec2(ar, 1.)*7.)*.9 + hash(uv*R)*.1, x));       // dissolve
   if(t == 2) return mix(old, nw, smoothstep(.2, 1., x));                                      // zoom through
@@ -870,7 +870,7 @@ vec3 sceneMix(vec3 nw){
     float h = hash(vec2(row, floor(x*12.)));
     float sh = floor((h - .5)*sp*(1. + uBass)*.5*24.)/24.;
     vec2 u2 = uv + vec2(sh, 0.);
-    vec3 o2 = vec3(texture(uFreeze, u2 + vec2(.012*sp, 0.)).r, texture(uFreeze, u2).g, texture(uFreeze, u2 - vec2(.012*sp, 0.)).b);
+    vec3 o2 = vec3(textureLod(uFreeze, u2 + vec2(.012*sp, 0.), 0.).r, textureLod(uFreeze, u2, 0.).g, textureLod(uFreeze, u2 - vec2(.012*sp, 0.), 0.).b);
     float lv = mix(32., 3., sp);
     o2 = floor(o2*lv)/lv;
     return mix(o2, nw, step(hash(vec2(row, 7.)), x*1.15 - .07));
@@ -879,7 +879,7 @@ vec3 sceneMix(vec3 nw){
     vec2 pp = q*vec2(ar, 1.);                               // and the new scene's brightest shapes surface first
     vec2 flow = vec2(sin(pp.y*3. + T*.9), cos(pp.x*3. + T*1.1))*(.05 + uWarp*.08);
     vec2 q2 = rot(uFbRot*40.*e)*(q + flow*e)/(1. + (uFbZoom - 1.)*30.*e);
-    vec3 o2 = texture(uFreeze, q2 + .5).rgb;
+    vec3 o2 = textureLod(uFreeze, q2 + .5, 0.).rgb;
     float n = noise(uv*vec2(ar, 1.)*5. + T*.3);
     return mix(o2, nw, smoothstep(0., .25, lum(nw)*.7 + n*.3 - (1. - x*1.25)));
   }
@@ -888,19 +888,19 @@ vec3 sceneMix(vec3 nw){
     float h = hash(vec2(sl, floor(T*12.)));
     float off = (h - .5)*.3*sp*(1. + uBeat*2.);
     vec2 u2 = uv + vec2(off, 0.);
-    vec3 o2 = vec3(texture(uFreeze, u2 + vec2(.02*sp, 0.)).r, texture(uFreeze, u2).g, texture(uFreeze, u2 - vec2(.02*sp, 0.)).b);
+    vec3 o2 = vec3(textureLod(uFreeze, u2 + vec2(.02*sp, 0.), 0.).r, textureLod(uFreeze, u2, 0.).g, textureLod(uFreeze, u2 - vec2(.02*sp, 0.), 0.).b);
     vec3 col = mix(o2, nw, step(h*.8 + .1, x));
     return col + step(.97 - sp*.05, hash(vec2(sl, floor(T*20.))))*.12*sp;
   }
   if(t == 12){                                              // pixel sort: bright old pixels streak down, the new scene rains in
     float colm = floor(uv.x*R.x/3.);
     float hc = hash(vec2(colm, 1.));
-    float stre = step(.55 - sp*.3, lum(texture(uFreeze, uv).rgb))*e*(.15 + hc*.5);
-    vec3 o2 = texture(uFreeze, uv + vec2(0., stre)).rgb;
+    float stre = step(.55 - sp*.3, lum(textureLod(uFreeze, uv, 0.).rgb))*e*(.15 + hc*.5);
+    vec3 o2 = textureLod(uFreeze, uv + vec2(0., stre), 0.).rgb;
     return mix(o2, nw, step(1. - x*1.3 + hc*.3, uv.y));
   }
   if(t == 13){                                              // chroma warp: the color channels zoom apart
-    vec3 o2 = vec3(texture(uFreeze, q/(1. + e*.8) + .5).r, texture(uFreeze, q/(1. + e*.4) + .5).g, texture(uFreeze, rot(e*.3)*q/(1. + e*.1) + .5).b);
+    vec3 o2 = vec3(textureLod(uFreeze, q/(1. + e*.8) + .5, 0.).r, textureLod(uFreeze, q/(1. + e*.4) + .5, 0.).g, textureLod(uFreeze, rot(e*.3)*q/(1. + e*.1) + .5, 0.).b);
     return mix(o2, nw, smoothstep(.25, 1., x));
   }
   // 14 shatter: the old frame breaks into shards that fly outward
@@ -917,7 +917,7 @@ vec3 sceneMix(vec3 nw){
   float lt = clamp((x - hs*.4)/(1. - hs*.36), 0., 1.);
   vec2 cc = mid/5./vec2(ar, 1.);
   vec2 dirv = normalize(cc - .5 + 1e-3);
-  vec3 o2 = texture(uFreeze, cc + rot(-lt*(hs - .5)*2.)*(uv - cc - dirv*lt*lt*.5)/(1. + lt*.4)).rgb;
+  vec3 o2 = textureLod(uFreeze, cc + rot(-lt*(hs - .5)*2.)*(uv - cc - dirv*lt*lt*.5)/(1. + lt*.4), 0.).rgb;
   return mix(o2, nw, smoothstep(.55, 1., lt));
 }
 
@@ -1036,7 +1036,7 @@ void main(){
     float l0 = lum(mediaRaw(v_uv)), lx = lum(mediaRaw(v_uv + vec2(e,0.))), ly = lum(mediaRaw(v_uv + vec2(0.,e)));
     fp += vec2(lx - l0, ly - l0)*uMediaDisp*.12;
   }
-  vec3 prev = texture(uPrev, fp + .5).rgb;
+  vec3 prev = textureLod(uPrev, fp + .5, 0.).rgb;
   prev = hueRot(prev, uFbHue);
   prev = max(prev*uFb - .003, 0.);
   prev = mix(prev, min(prev*prev*1.25, prev), uCrisp);   // dim trail edges fade first, so colors don't smear together
@@ -1074,18 +1074,16 @@ void main(){
   if(m == 1 || m == 3) uv.x = .5 - abs(uv.x - .5);
   if(m == 2 || m == 3) uv.y = .5 - abs(uv.y - .5);
   vec2 d = (uv - .5)*uChroma*(.006 + uBeat*.02 + uHigh*.006)*(1. - uMono);
-  vec3 c = vec3(texture(uTex, uv + d).r, texture(uTex, uv).g, texture(uTex, uv - d).b);
+  vec3 c = vec3(textureLod(uTex, uv + d, 0.).r, textureLod(uTex, uv, 0.).g, textureLod(uTex, uv - d, 0.).b);
   if(uGlow > .001){
     vec3 g = vec3(0.);
     vec2 px = 1./R;
     for(int i=0; i<12; i++){
-      float a = float(i)*.5236;
-      for(int j=1; j<=2; j++){
-        vec3 t = texture(uTex, uv + vec2(cos(a), sin(a))*px*float(j)*14.*(1. + uBeat)).rgb;
-        g += max(t - .55, 0.);
-      }
+      float a = float(i)*.5236 + .26;
+      vec3 t = textureLod(uTex, uv + vec2(cos(a), sin(a))*px*20.*(1. + uBeat), 1.5).rgb;   // a blurrier mip level does the soft spread
+      g += max(t - .55, 0.);
     }
-    c += g/24.*uGlow*1.8;
+    c += g/12.*uGlow*1.8;
   }
   if(uLimit > .001){
     float al = lum(textureLod(uTex, vec2(.5), uMaxLod).rgb);
@@ -1114,7 +1112,7 @@ void main(){
   if(uGuard > .001){
     // compare this frame's brightness with the recent average and cap sudden spikes
     float cur = lum(textureLod(uTex, vec2(.5), uMaxLod).rgb)*uBright + uBeat*uFlash*.12;
-    float ema = texture(uEma, vec2(.5)).r;
+    float ema = textureLod(uEma, vec2(.5), 0.).r;
     float allowed = ema*1.45 + .05;
     if(cur > allowed) c *= mix(1., allowed/cur, uGuard);
   }
@@ -1135,17 +1133,17 @@ void main(){
   // overlay: event name / tagline / logo, drawn into the picture so OBS and recordings get it
   if(uOvOn > .5 && uOvAlpha > .001){
     vec2 ouv = (v_uv - uOvAnchor)/(1. + uOvPulse) + uOvAnchor;
-    vec4 ov = texture(uOv, ouv);
+    vec4 ov = textureLod(uOv, ouv, 0.);
     float g = 0.;
     vec2 px = 1./R;
     for(int i=0; i<10; i++){
       float a = float(i)*.6283;
-      g += texture(uOv, ouv + vec2(cos(a), sin(a))*px*10.).a + texture(uOv, ouv + vec2(cos(a), sin(a))*px*22.).a*.6;
+      g += textureLod(uOv, ouv + vec2(cos(a), sin(a))*px*10., 0.).a + textureLod(uOv, ouv + vec2(cos(a), sin(a))*px*22., 0.).a*.6;
     }
     g /= 16.;
     float keep = mix(1., uOvKeep, uBlack);
     int st = int(uOvStyle + .5);
-    vec3 palC = texture(uPal, vec2(fract(ouv.x*.7 + uTime*.04), .5)).rgb;
+    vec3 palC = textureLod(uPal, vec2(fract(ouv.x*.7 + uTime*.04), .5), 0.).rgb;
     vec3 col = ov.rgb;
     if(st == 1) col = ov.rgb*palC*1.15;           // palette fill (text is drawn white)
     vec3 glowC = st == 1 ? palC : vec3(1.);
@@ -1167,6 +1165,6 @@ uniform sampler2D uTex, uPrevEma;
 uniform float uMaxLod, uK;
 void main(){
   float cur = dot(textureLod(uTex, vec2(.5), uMaxLod).rgb, vec3(.2126, .7152, .0722));
-  float prev = texture(uPrevEma, vec2(.5)).r;
+  float prev = textureLod(uPrevEma, vec2(.5), 0.).r;
   o = vec4(mix(prev, cur, uK), 0., 0., 1.);
 }`;

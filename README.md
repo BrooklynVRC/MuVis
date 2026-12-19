@@ -264,7 +264,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 - **No device names, or a device is missing:** click **Show my audio inputs** on the Sound tab and allow access. The desktop app doesn't need this.
 - **Picked a device but nothing moves:** check the status line and level meter under the device list. If it says audio is paused, click once anywhere in the visualizer window.
 - **"Device is busy":** another app has it in exclusive mode. Untick *Allow applications to take exclusive control* in that device's Windows sound properties.
-- **Choppy:** lower *Render quality* or *Fractal detail*, or set the frame rate to 30.
+- **Choppy:** keep **Auto quality** on (Output tab). It lowers the drawing resolution when the graphics card falls behind. You can also lower *Fractal detail*, or set the frame rate to 30. The fps line in Output shows the current drawing resolution.
 - **Window Capture freezes:** the output window is covered or minimized. See the note in Option A.
 - **Something went wrong:** Output → **Copy error report** copies the details to paste into a bug report.
 - **Browser Source is silent:** OBS wasn't started with `--use-fake-ui-for-media-stream`, or the `audio=` name doesn't match. Check the link.
