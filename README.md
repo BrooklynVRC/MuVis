@@ -178,14 +178,14 @@ The tabs are organized by job: **Sound** (what it listens to) · **Visuals** (vi
 - Values are shown in plain units (%, °, seconds).
 - The Sound tab shows whether your input is actually connected, with a live level meter.
 
-## Easy on the eyes
+## Flash guard
 
-**Visuals → Transitions & smoothness → Easy on the eyes** is on by default. It's a **flash guard**, not a dimmer:
+MuVis always runs a **flash guard**. It isn't a dimmer:
 
 - MuVis keeps a running average of how bright the picture is and caps any frame that suddenly jumps far above it, so there are no whole-screen white flashes
 - white-flash cuts are left out of Auto and random transitions
 
-Beats, motion, glitches and bitshifts keep their punch. Turn it off for maximum intensity. The strobe is a separate, explicit setting with its own 3-flashes-a-second safety limit.
+Beats, motion, glitches and bitshifts keep their punch. The strobe is a separate, explicit setting with its own 3-flashes-a-second safety limit.
 
 ## Transitions and smoothness
 
