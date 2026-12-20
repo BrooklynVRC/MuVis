@@ -330,7 +330,7 @@
   function setScene(i, quiet) {
     const n = MV.SCENES.length;
     const next = ((i % n) + n) % n;
-    if (next !== S.scene) sceneTransition();
+    if (next !== S.scene) { sceneTransition(); S.lastSceneAt = performance.now(); }
     S.scene = next;
     qa('.scene').forEach(b => b.classList.toggle('on', +b.dataset.i === S.scene));
     if (S.scene === 1) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
@@ -376,6 +376,16 @@
     }
     return S.deck.length ? S.deck.shift() : -1;
   }
+  // Every automatic scene change (autopilot, drops, wild chaos) comes through here: it lands on a beat,
+  // never in the middle of another transition, and not more often than every 8 beats.
+  function autoScene(reason) {
+    const now = performance.now(), bpm = MV.Audio.out.bpm;
+    const gap = Math.max(4500, bpm ? 8 * 60000 / bpm : 6000);
+    if (SX.t < 1 || now - (S.lastSceneAt || 0) < gap) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
+    S.pending = null; S.pendingAt = 0;
+    randomize(true);
+    return true;
+  }
   function randomize(quiet) {
     const nx = nextScene();
     if (nx >= 0) setScene(nx, V.order === 'random');
@@ -387,6 +397,8 @@
         // stay close to the vibe's own look
         if (p.rand || p.randFn) { const span = (p.rand ? p.rand[1] - p.rand[0] : p.max - p.min) * .22; p.t = clamp(vb.s.P[k] + (Math.random() - .5) * span, p.min, p.max); if (p.step >= 1) p.t = Math.round(p.t); }
       }
+      else if (vb && vb.scenes && p.rand) { const span = (p.rand[1] - p.rand[0]) * .3; p.t = clamp(p.d + (Math.random() - .5) * span, p.rand[0], p.rand[1]); }
+      else if (vb && vb.scenes && p.randFn) continue;              // e.g. the kaleidoscope: the vibe decides
       else if (p.randFn) p.t = p.v = p.randFn();
       else if (p.rand) p.t = rand(p.rand[0], p.rand[1]);
     }
@@ -419,7 +431,7 @@
     if (V.randPal && PAL.mode === 'random' && Math.random() < c * .06 * amt) newPalette(true);
     if (mode !== 'gentle' && !P.kal.locked && Math.random() < c * .05 * amt) { sceneTransition(.6); P.kal.t = P.kal.v = P.kal.randFn(); }
     if (S.scene === 11 && Math.random() < c * .1) { sceneTransition(.5); S.fn = Math.floor(Math.random() * 5); }
-    if (mode === 'wild' && Math.random() < c * .035) randomize(true);
+    if (mode === 'wild' && Math.random() < c * .035) autoScene('chaos');
   }
 
   // ---------- scene transitions ----------
@@ -448,8 +460,11 @@
   }
 
   MV.Audio.onBeat(() => {
+    S.lastBeatAt = performance.now();
     chaosNudge();
-    if (V.auto === 'beats' && ++S.beatCount >= P.autoN.v) { S.beatCount = 0; randomize(true); }
+    if (V.auto === 'beats' && ++S.beatCount >= P.autoN.v) { S.beatCount = 0; autoScene('auto'); }
+    else if (S.pending) autoScene(S.pending);
+    if (MT.pending && (S.beatN % 4 === 0) && SX.t >= 1) { const n = MT.pending; MT.pending = null; applyVibe(n, true, true); toast(`Vibe: ${n} (fits the music)`); }
     const lib = MV.Media.lib;
     if (V.advance === 'beats' && !MV.Media.live && lib.items.length > 1 && ++S.slideBeat >= P.slideBeats.v) { S.slideBeat = 0; MV.Media.next(); }
     if (V.advance === 'auto') autoEditBeat();
@@ -561,25 +576,25 @@
   // Randomness and chaos stay inside that look. `fit` says what music it suits
   // (energy 0..1, tempo, brightness 0 = bassy/dark .. 1 = bright/airy), used by "Match the music".
   const VIBES = {
-    'Chill': { d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Ice', 'Aurora'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: .2, bpm: 85, b: .45 },
+    'Chill': { d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Ice', 'Aurora'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.3, bpm: 80, b: 0.4 },
       s: { P: { smooth: .85, sxTime: 3, speed: .55, chaos: .12, fb: .88, crisp: .55, glow: .3, chroma: .12, flash: .05, mFlash: .05, warp: .55, colorSpeed: .06, punch: .3, vib: .45, grain: .05, kal: 1, autoN: 24, pulse: .6, limit: .7 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
-    'Dreamy': { d: 'Candy haze, bokeh and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Candy', 'Sakura', 'Berry'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: .35, bpm: 95, b: .7 },
+    'Dreamy': { d: 'Candy haze, bokeh and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Candy', 'Sakura', 'Berry'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
       s: { P: { smooth: .85, sxTime: 2.6, speed: .6, chaos: .15, fb: .9, fbZoom: 1.006, crisp: .35, glow: .5, chroma: .3, flash: .06, grain: .12, warp: .8, colorSpeed: .07, tint: .35, punch: .4, vib: .5, kal: 1, autoN: 20 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
-    'Deep space': { d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 2, 7, 40], pals: ['Aurora', 'Ice', 'Moonlight'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: .45, bpm: 112, b: .3 },
+    'Deep space': { d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 2, 7, 40], pals: ['Aurora', 'Ice', 'Moonlight'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: 0.55, bpm: 118, b: 0.3 },
       s: { P: { smooth: .7, sxTime: 2.2, speed: .9, chaos: .3, fb: .75, crisp: .55, glow: .35, chroma: .35, flash: .1, warp: .4, colorSpeed: .08, punch: .5, vib: .35, kal: 1, autoN: 16, limit: .72 }, V: { chaosMode: 'gentle', auto: 'beats', mirror: 0 } } },
-    'Retro VHS': { d: 'Tape wobble, synthwave sunsets, grain', scenes: [15, 36, 14, 40, 25, 18, 10], pals: ['Sunset', 'Synthwave', 'Fire'], sx: [9, 11, 4, 17], mx: ['Bitshift', 'Glitch slice', 'Wipe', 'Push'], beats: 16, fit: { e: .45, bpm: 100, b: .38 },
+    'Retro VHS': { d: 'Tape wobble, synthwave sunsets, grain', scenes: [15, 36, 14, 40, 25, 18, 10], pals: ['Sunset', 'Synthwave', 'Fire'], sx: [9, 11, 4, 17], mx: ['Bitshift', 'Glitch slice', 'Wipe', 'Push'], beats: 16, fit: { e: 0.6, bpm: 92, b: 0.4 },
       s: { P: { smooth: .5, sxTime: 1, speed: .8, chaos: .3, fb: .55, crisp: .6, glow: .3, chroma: 1.2, flash: .12, grain: .45, vign: .65, warp: .3, punch: .5, vib: .3, kal: 1, autoN: 16, mSat: .9 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Party': { d: 'Club lights, neon streaks, big drops', scenes: [27, 28, 29, 3, 30, 36, 38, 2], pals: ['Neon', 'Synthwave', 'Tropical'], sx: [9, 15, 14, 11, 2], mx: ['Bitshift', 'Zoom through', 'Glitch slice', 'Flash'], beats: 8, fit: { e: .75, bpm: 124, b: .38 },
+    'Party': { d: 'Club lights, neon streaks, big drops', scenes: [27, 28, 29, 3, 30, 36, 38, 2], pals: ['Neon', 'Synthwave', 'Tropical'], sx: [9, 15, 14, 11, 2], mx: ['Bitshift', 'Zoom through', 'Glitch slice', 'Flash'], beats: 8, fit: { e: 0.8, bpm: 124, b: 0.35 },
       s: { P: { smooth: .35, sxTime: .8, speed: 1.25, chaos: .55, fb: .78, crisp: .6, glow: .4, chroma: .6, flash: .3, mFlash: .25, warp: .4, colorSpeed: .2, punch: .6, vib: .4, kal: 1, autoN: 8, limit: .82 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
-    'Kaleido rave': { d: 'Mirrored mandalas folding on every beat', scenes: [8, 11, 30, 16, 4, 0, 26], pals: ['Synthwave', 'Neon', 'Berry'], sx: [16, 3, 14, 15], mx: ['Zoom through', 'Chroma warp', 'Glitch blocks'], beats: 8, fit: { e: .85, bpm: 135, b: .45 },
+    'Kaleido rave': { d: 'Mirrored mandalas folding on every beat', scenes: [8, 11, 30, 16, 4, 0, 26], pals: ['Synthwave', 'Neon', 'Berry'], sx: [16, 3, 14, 15], mx: ['Zoom through', 'Chroma warp', 'Glitch blocks'], beats: 8, fit: { e: 0.88, bpm: 134, b: 0.45 },
       s: { P: { smooth: .35, sxTime: .8, speed: 1.2, chaos: .7, kal: 8, fb: .9, fbRot: .02, crisp: .5, glow: .55, chroma: .5, flash: .4, mFlash: .4, warp: .5, colorSpeed: .25, punch: .55, autoN: 8 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 3 } } },
-    'Glitchy': { d: 'Datamosh, stutters, pixel sorting', scenes: [6, 18, 17, 12, 10, 25, 15], pals: ['Lime pop', 'Neon', 'Ice'], sx: [11, 9, 12, 7], mx: ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks', 'Hard cut'], beats: 4, fit: { e: .85, bpm: 145, b: .72 },
+    'Glitchy': { d: 'Datamosh, stutters, pixel sorting', scenes: [6, 18, 17, 12, 10, 25, 15], pals: ['Lime pop', 'Neon', 'Ice'], sx: [11, 9, 12, 7], mx: ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks', 'Hard cut'], beats: 4, fit: { e: 0.85, bpm: 145, b: 0.72 },
       s: { P: { smooth: .15, sxTime: .4, speed: 1.1, chaos: .7, chroma: 1.8, fb: .7, crisp: .7, glow: .3, flash: .35, mediaDisp: .4, warp: .3, punch: .6, kal: 1, autoN: 6 }, V: { chaosMode: 'wild', auto: 'beats', beatAct: 'stutter', mirror: 0 } } },
-    'Anime OP': { d: 'Light streaks, lenses and manga panels', scenes: [27, 31, 30, 29, 23, 19, 22, 32], pals: ['Sakura', 'Shonen', 'Candy'], sx: [13, 9, 2, 15], mx: ['Chroma warp', 'Bitshift', 'Zoom through', 'Flash'], beats: 8, fit: { e: .7, bpm: 160, b: .65 },
+    'Anime OP': { d: 'Light streaks, lenses and manga panels', scenes: [27, 31, 30, 29, 23, 19, 22, 32], pals: ['Sakura', 'Shonen', 'Candy'], sx: [13, 9, 2, 15], mx: ['Chroma warp', 'Bitshift', 'Zoom through', 'Flash'], beats: 8, fit: { e: 0.75, bpm: 160, b: 0.65 },
       s: { P: { smooth: .45, sxTime: .9, speed: 1.1, fb: .65, crisp: .5, glow: .35, chroma: .9, flash: .2, tint: .15, kb: .6, chaos: .4, mediaLayer: 0, limit: .7, punch: .45, kal: 1, autoN: 8 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Anime': { d: 'Cel shading, sakura petals, sparkles', scenes: [19, 21, 22, 23, 28, 26], pals: ['Sakura', 'Candy', 'Tropical'], sx: [1, 6, 13, 10], mx: ['Dissolve', 'Liquid', 'Chroma warp'], beats: 16, fit: { e: .55, bpm: 120, b: .62 },
+    'Anime': { d: 'Cel shading, sakura petals, sparkles', scenes: [19, 21, 22, 23, 28, 26], pals: ['Sakura', 'Candy', 'Tropical'], sx: [1, 6, 13, 10], mx: ['Dissolve', 'Liquid', 'Chroma warp'], beats: 16, fit: { e: 0.6, bpm: 120, b: 0.62 },
       s: { P: { smooth: .6, sxTime: 1.6, tint: .3, glow: .5, fb: .55, crisp: .5, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, punch: .4, kal: 1, autoN: 12 }, V: { chaosMode: 'gentle', auto: 'beats', cmode: 0, mirror: 0 } } },
-    'Shonen hype': { d: 'Speed lines, bold colors, shattering cuts', scenes: [20, 23, 19, 17, 3, 27], pals: ['Shonen', 'Fire', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: .92, bpm: 170, b: .55 },
+    'Shonen hype': { d: 'Speed lines, bold colors, shattering cuts', scenes: [20, 23, 19, 17, 3, 27], pals: ['Shonen', 'Fire', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: 0.9, bpm: 172, b: 0.55 },
       s: { P: { smooth: .25, sxTime: .5, tint: .2, glow: .4, fb: .5, crisp: .65, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, punch: .65, mediaLayer: 0, kal: 1, autoN: 8 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
     'Photo slideshow': { d: 'Your photos up front, colors match them', scenes: null, pals: null, match: false,
       s: { scene: 13, P: { mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'off', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
@@ -684,7 +699,7 @@
     const now = performance.now();
     OV.burstUntil = now + 5000;
     // a big drop moves the show on: new scene, transitioned to the music
-    if (V.auto !== 'off' && now - (S.lastDropScene || 0) > 8000) { S.lastDropScene = now; randomize(true); }
+    if (V.auto !== 'off' && now - (S.lastDropScene || 0) > 20000 && autoScene('drop')) S.lastDropScene = now;
   }
   function setOverlayContent(o) {
     if (typeof o.title === 'string') { OV.title = o.title; q('#ovTitle').value = o.title; }
@@ -1085,8 +1100,8 @@
   // ================= MATCH THE MUSIC =================
   // Listens for ~10 s at a time: how hard and steady the beat is, the tempo, how busy and how bright
   // the sound is, then picks the vibe whose profile is closest. It waits before switching so it doesn't flip-flop.
-  const MT = { e: .5, dens: .5, flux: .3, b: .5, prev: new Float32Array(6), beats: 0, cand: null, candT: 0, since: 1e9, listen: 0, at: 0 };
-  MV.Audio.onBeat(() => { MT.beats++; });
+  const MT = { hit: .5, e: .5, dens: .5, flux: .3, b: .5, prev: new Float32Array(6), beats: 0, cand: null, candT: 0, since: 1e9, listen: 0, at: 0 };
+
   function musicProfile(dt) {
     const o = MV.Audio.out, r = o.raw, k = Math.min(1, dt / 10);
     let f = 0, lo = r[0] + r[1] + 1e-4, hi = r[4] + r[5], tot = 1e-4;
@@ -1094,10 +1109,9 @@
     MT.flux += (clamp(f / tot * 18, 0, 1) - MT.flux) * k;
     MT.b += (clamp((hi / lo - .35) / .9, 0, 1) - MT.b) * k;
     const bpm = o.bpm || 0;
-    MT.dens += (clamp(MT.beats / Math.max(dt, 1e-3) / (Math.max(bpm, 70) / 60), 0, 1) - MT.dens) * k * .7;
-    MT.beats = 0;
+    MT.dens = (MV.Audio.out.hitRate ?? .5) * (bpm ? 1 : .5);         // how often a real hit lands on the beat
     const tempo = bpm ? clamp((bpm - 70) / 100, 0, 1) : 0;
-    MT.e = clamp(MT.dens * .5 + tempo * .3 + MT.flux * .4 - .05, 0, 1);
+    MT.e = clamp(MT.dens * .35 + tempo * .35 + MT.flux * .3, 0, 1);
   }
   const ENERGY_WORDS = ['very calm', 'calm', 'laid back', 'groovy', 'energetic', 'intense', 'all out'];
   function matchMusic(now, dt) {
@@ -1115,15 +1129,18 @@
       if (d < bd) { bd = d; best = n; }
     }
     const word = ENERGY_WORDS[Math.min(6, Math.floor(MT.e * 7))];
-    const info = MT.listen < 6 ? 'Listening...' : `Hearing ${word} music${MV.Audio.out.bpm ? ` around ${MV.Audio.out.bpm} BPM` : ''}, ${MT.b > .6 ? 'bright' : MT.b < .35 ? 'deep' : 'balanced'} sound. Best fit: ${best}.`;
+    const info = MT.listen < 10 ? 'Listening...' : `Hearing ${word} music${MV.Audio.out.bpm ? ` around ${MV.Audio.out.bpm} BPM` : ''}, ${MT.b > .6 ? 'bright' : MT.b < .35 ? 'deep' : 'balanced'} sound. Best fit: ${best}.`;
     const el = q('#matchInfo'); if (el && el.textContent !== info) el.textContent = info;
-    if (MT.listen < 6 || !best || best === VB.name) { MT.cand = null; MT.candT = 0; return; }
+    if (MT.listen < 10 || !best || best === VB.name) { MT.cand = null; MT.candT = 0; return; }
     if (best === MT.cand) MT.candT += 2; else { MT.cand = best; MT.candT = 0; }
     const first = MT.since > 1e8;
-    if ((first && MT.candT >= 2) || (MT.candT >= 12 && MT.since >= 40)) {
+    // only switch for a clearly better fit, after it has held for a while, and not too often
+    const cf = VB.name && VIBES[VB.name] && VIBES[VB.name].fit;
+    const curD = cf ? (MT.e - cf.e) ** 2 * 3 + ((bpm - cf.bpm) / 55) ** 2 + (MT.b - cf.b) ** 2 * .5 : 1e9;
+    if (!first && bd > curD * .7) { MT.cand = null; MT.candT = 0; return; }
+    if ((first && MT.candT >= 2) || (MT.candT >= 16 && MT.since >= 75)) {
       MT.since = 0; MT.cand = null; MT.candT = 0;
-      applyVibe(best, true, true);
-      toast(`Vibe: ${best} (fits the music)`);
+      MT.pending = best;                                          // switches on the next bar
     }
   }
 
@@ -1218,7 +1235,7 @@
   function applyState(o) {
     if (!o || o.app !== 'muvis') return false;
     if ('vibe' in o) { VB.name = VIBES[o.vibe] ? o.vibe : null; qa('#vibes .vibe:not(.match)').forEach(b => b.classList.toggle('on', b.dataset.vibe === VB.name)); }
-    for (const k in o.P || {}) if (P[k]) { P[k].v = P[k].t = clamp(+o.P[k], P[k].min, P[k].max); }
+    for (const k in o.P || {}) if (P[k]) { const v = clamp(+o.P[k], P[k].min, P[k].max); P[k].t = v; if (o.instant !== false || P[k].step >= 1) P[k].v = v; }
     if (o.locked) for (const k in P) P[k].locked = o.locked.includes(k);
     if (o.palName && MV.Palette.NAMED[o.palName]) PAL.name = o.palName;
     PAL.loading = true;
@@ -1443,7 +1460,10 @@
       S.zoomLn += dt * sp * (.14 + A.sub * .2 + A.bass * .15);
       if (S.zoomLn > 9.5) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
     }
-    if (V.auto === 'timer') { S.autoTimer += dt; if (S.autoTimer >= P.autoN.v) { S.autoTimer = 0; randomize(true); } }
+    if (V.auto === 'timer') { S.autoTimer += dt; if (S.autoTimer >= P.autoN.v) { S.autoTimer = 0; S.pending = 'timer'; S.pendingAt = now; } }
+    // a waiting scene change happens on the next beat; with no beat for 2 s it just happens
+    if (S.pending && now - (S.lastBeatAt || 0) > 2000 && now - (S.pendingAt || now) > 2000) autoScene(S.pending);
+    if (S.pending && !S.pendingAt) S.pendingAt = now;
 
     // slideshow timing
     const Mm = MV.Media;

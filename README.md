@@ -90,6 +90,17 @@ Click the refresh button next to the device list if a device is missing or has n
 
 ---
 
+## Beat and tempo
+
+MuVis finds the beat the way DJ software does, not by watching for loud bass:
+
+- It measures how much new sound arrives in the lows (kick, bass) and highs (snare, hats) 100 times a second, inside the audio engine, so it keeps perfect time even when the visuals are busy.
+- It works out the tempo from the last 6 seconds of hits and holds it steady. Small drifts are followed smoothly; half-time, double-time and other readings of the same groove are ignored; a real tempo change has to hold for a couple of seconds before it's accepted.
+- Beats come from a steady grid at that tempo, pulled into line with the actual drum hits. The grid keeps going softly through breakdowns, so autopilot, auto edit, strobes and transitions stay in time, and the hits themselves still punch.
+- With no clear beat (ambient, spoken word) the BPM tag disappears and the visuals follow the hits as they come. **Tap tempo** overrides it any time.
+
+Everything automatic waits for the music: scene changes from autopilot, drops and chaos land on a beat, never in the middle of another transition, and at least 8 beats apart. Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
+
 ## Frequency bands
 
 The audio is split into six bands, and each one drives something different:
@@ -302,7 +313,7 @@ build/icon.png    app icon
 package.json      desktop app build settings (electron-builder)
 js/palette.js     palettes: named, harmony-based random, pulled from images (k-means in OKLab)
 js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
-js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), beat + BPM detection
+js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), onset detection (AudioWorklet), tempo + beat grid
 js/media.js       library, folders, slideshow, transitions, thumbnails, camera, screen capture
 js/renderer.js    WebGL2 setup, ping-pong feedback buffers, uniforms
 js/app.js         parameters, randomness, UI, presets, OBS link, pop-out, render loop

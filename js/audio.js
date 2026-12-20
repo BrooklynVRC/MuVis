@@ -17,8 +17,6 @@ MV.Audio = (() => {
   const timeD = new Uint8Array(8192);
   const spec = new Uint8Array(512 * 2);   // row 0 spectrum, row 1 waveform
   const out = { sub: 0, bass: 0, midBass: 0, lowMid: 0, upMid: 0, treble: 0, mid: 0, high: 0, level: 0, beat: 0, rawBass: 0, bpm: 0 };
-  let bAvg = .2, lastBeat = 0;
-  const beatTimes = [];
   const beatListeners = [];
 
   function ensure() {
@@ -29,6 +27,14 @@ MV.Audio = (() => {
       analyser.smoothingTimeConstant = .7;
       recDest = ctx.createMediaStreamDestination();
       analyser.connect(recDest);
+      // a small, unsmoothed analyser just for finding drum hits (the big one is too slow and smeared for that)
+      onAn = ctx.createAnalyser();
+      onAn.fftSize = 1024;
+      onAn.smoothingTimeConstant = 0;
+      onBuf = new Float32Array(onAn.frequencyBinCount);
+      onPrev = new Float32Array(onAn.frequencyBinCount).fill(-100);
+      analyser.connect(onAn);
+      startWorklet();
       gainN = ctx.createGain();
       splitter = ctx.createChannelSplitter(2);
       gainN.connect(splitter);
@@ -56,6 +62,7 @@ MV.Audio = (() => {
     if (audible) node.connect(ctx.destination);
     active = true; label = name;
     peak.fill(.3); floor.fill(.1);
+    Object.assign(TP, { bpm: 0, conf: 0, cand: 0, candN: 0, next: 0, hitR: .5 }); odfN = 0;
     MV.emit && MV.emit('audio', label);
   }
 
@@ -139,6 +146,220 @@ MV.Audio = (() => {
     return (s / (b - a) * .6 + m * .4) / 255;   // mix of average and peak keeps sparse bands lively
   }
 
+
+  // ---------- tempo ----------
+  // 1. Onset strength: how much new energy just arrived in the lows (kick, bass) and highs (snare, hats),
+  //    100 times a second. Measured inside the audio thread (AudioWorklet), so it keeps perfect time
+  //    even when the visuals stall. Falls back to a timer if worklets aren't available.
+  // 2. Tempo: autocorrelation of the last 6 s of onsets, lightly biased toward 90-140 BPM. Held steady:
+  //    small drifts are smoothed, half/double-time readings of the same groove are ignored, and a real
+  //    tempo change has to show up consistently for ~2 s before it's accepted.
+  // 3. Beats: a steady grid at that tempo, pulled into phase by the actual drum hits. The grid keeps
+  //    going through breakdowns (softly), so everything that counts beats stays in time.
+  let onAn = null, onBuf = null, onPrev = null, wk = null, wkLast = 0;
+  const RATE = 100, HIST = 600;
+  const odf = new Float32Array(HIST);
+  let odfW = 0, odfN = 0;
+  const TP = { bpm: 0, conf: 0, cand: 0, candN: 0, next: 0, lastPoll: 0, lastEst: 0, mean: 0, dev: 1, v1: 0, v2: 0,
+               lastOnset: 0, lastFire: 0, silentSince: 0, px: 0, py: 0, beatAt: 0, beatHit: false, hitR: .5, perr: .25 };
+
+  const WORKLET = `
+  class MVOnset extends AudioWorkletProcessor {
+    constructor(){ super(); this.hop = Math.round(sampleRate / ${RATE}); this.n = 0; this.a = 0; this.b = 0; this.h = 0;
+      this.eL = 0; this.eH = 0; this.pL = 0; this.pH = 0; this.aL = .01; this.aH = .01; this.buf = []; this.kL = 1 - Math.exp(-2 * Math.PI * 160 / sampleRate); this.kH = 1 - Math.exp(-2 * Math.PI * 2500 / sampleRate); }
+    process(inputs){
+      const ch = inputs[0];
+      if (ch && ch.length) {
+        const l = ch[0], r = ch[1] || ch[0];
+        for (let i = 0; i < l.length; i++) {
+          const x = (l[i] + r[i]) * .5;
+          this.a += (x - this.a) * this.kL; this.b += (this.a - this.b) * this.kL;   // lows
+          this.h += (x - this.h) * this.kH; const hi = x - this.h;                   // highs
+          this.eL += this.b * this.b; this.eH += hi * hi;
+          if (++this.n >= this.hop) {
+            // rise in loudness, scaled by the recent average level: a big kick scores higher than a soft bass note
+            const L = Math.sqrt(this.eL / this.n), H = Math.sqrt(this.eH / this.n);
+            this.aL += (L - this.aL) * .01; this.aH += (H - this.aH) * .01;
+            const quiet = Math.max(L, H) < 1e-4;
+            this.buf.push(quiet ? 0 : Math.max(0, L - this.pL) / (this.aL + 1e-4) + .4 * Math.max(0, H - this.pH) / (this.aH + 1e-4));
+            this.pL = L; this.pH = H; this.eL = this.eH = 0; this.n = 0;
+            if (this.buf.length >= 4) { this.port.postMessage({ v: this.buf, t: currentTime }); this.buf = []; }
+          }
+        }
+      }
+      return true;
+    }
+  }
+  registerProcessor('mv-onset', MVOnset);`;
+  async function startWorklet() {
+    if (!ctx || !ctx.audioWorklet || wk) return;
+    try {
+      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      wk = new AudioWorkletNode(ctx, 'mv-onset', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+      const mute = ctx.createGain(); mute.gain.value = 0;
+      analyser.connect(wk); wk.connect(mute); mute.connect(ctx.destination);   // keeps it running, makes no sound
+      wk.port.onmessage = e => {
+        const { v, t } = e.data;
+        wkLast = performance.now();
+        const lag = Math.max(0, (ctx.currentTime - t) * 1000);
+        for (let i = 0; i < v.length; i++) pushOdf(v[i], wkLast - lag - (v.length - 1 - i) * (1000 / RATE));
+      };
+    } catch (e) { wk = null; }
+  }
+
+  // fallback onset strength (main thread)
+  function odfValue(now) {
+    if (active && onAn) {
+      onAn.getFloatFrequencyData(onBuf);
+      let lo = 0, hi = 0, loud = -200;
+      const nlo = 9, nhi = Math.min(onBuf.length, 120);
+      for (let i = 1; i < nhi; i++) {
+        const v = Math.max(-100, onBuf[i]);
+        const d = v - onPrev[i];
+        if (d > 0) { if (i < nlo) lo += d; else hi += d; }
+        onPrev[i] = v;
+        if (v > loud) loud = v;
+      }
+      if (loud < -85) return 0;
+      return (lo / (nlo - 1) + hi / (nhi - nlo) * .5) * .12;
+    }
+    // demo signal: a kick at 124 BPM with off-beat hats
+    const t = now / 1000, ph = (t * 124 / 60) % 1, hp = (t * 248 / 60) % 1;
+    return 2.2 * Math.exp(-ph * 30) + .6 * Math.exp(-hp * 40) + Math.random() * .15;
+  }
+
+  // planned: when this beat was due (for checking afterwards whether a real hit landed on it)
+  function fire(strength, onset, planned) {
+    TP.lastFire = performance.now();
+    if (TP.beatAt) TP.hitR += ((TP.beatHit ? 1 : 0) - TP.hitR) * .06;
+    TP.beatAt = planned || TP.lastFire; TP.beatHit = !!onset;
+    out.hitRate = TP.hitR;
+    out.beat = Math.max(out.beat, Math.min(1, strength));
+    beatListeners.forEach(f => { try { f(onset); } catch (e) { console.error(e); } });
+  }
+
+  // one onset-strength sample (at time tMs); finds drum hits and keeps the beat grid in phase
+  function pushOdf(v, tMs) {
+    odf[odfW] = v; odfW = (odfW + 1) % HIST; odfN++;
+    TP.mean += (v - TP.mean) * .02;
+    TP.dev += (Math.abs(v - TP.mean) - TP.dev) * .02;
+    const prev = TP.v1, isPeak = TP.v1 > TP.v2 && TP.v1 >= v;
+    TP.v2 = TP.v1; TP.v1 = v;
+    if (v > 0) TP.silentSince = tMs;
+    if (!isPeak || prev < TP.mean + 1.6 * TP.dev || tMs - TP.lastOnset < 110) return;
+    const strength = Math.min(1, (prev - TP.mean) / (TP.dev * 5));
+    const at = tMs - 1000 / RATE;
+    TP.lastOnset = at;
+    if (!detect) return;
+    const now = performance.now();
+    if (TP.bpm) {
+      const per = 60000 / TP.bpm;
+      if (!TP.next) return;
+      // phase lock: where do the hits fall relative to the grid? steer the grid onto them
+      let ph = (at - TP.next) / per; ph -= Math.round(ph);
+      TP.perr += (Math.abs(ph) - TP.perr) * .05;
+      out.phaseErr = TP.perr;
+      if (TP.beatAt && Math.abs(at - TP.beatAt) < per * .2 && strength > .25) { TP.beatHit = true; out.beat = Math.max(out.beat, .45 + strength * .6); }
+      const w = strength * strength;                              // big hits (the kick) steer, small ones barely
+      TP.px += (Math.cos(ph * 6.2832) * w - TP.px) * .12;
+      TP.py += (Math.sin(ph * 6.2832) * w - TP.py) * .12;
+      const mag = Math.hypot(TP.px, TP.py), mph = Math.atan2(TP.py, TP.px) / 6.2832;
+      if (mag > .08 && Math.abs(mph) > .06) { TP.next += mph * per * .3; TP.px *= .7; TP.py *= .7; }
+      const eNext = at - TP.next, ePrev = at - (TP.next - per);
+      if (Math.abs(eNext) < per * .2) {
+        // a hit right around the predicted beat: play the beat on the hit and pull the grid in
+        TP.next += eNext * .5 + per;
+        fire(.45 + strength * .7, true, at);
+      } else if (ePrev > 0 && ePrev < per * .2) {
+        TP.next += ePrev * .25;                                   // a little behind: nudge the grid
+        out.beat = Math.max(out.beat, .45 + strength * .6);
+      }
+    } else if (strength > .35 && now - TP.lastFire > 250) {
+      fire(.4 + strength * .6, true);                             // no tempo yet: follow the hits
+    }
+  }
+
+  function estimateTempo() {
+    const N = Math.min(odfN, HIST);
+    if (N < 300) return;
+    const x = new Float32Array(N);
+    let m = 0;
+    for (let i = 0; i < N; i++) { x[i] = odf[(odfW - N + i + HIST) % HIST]; m += x[i]; }
+    m /= N;
+    let e0 = 0;
+    for (let i = 0; i < N; i++) { x[i] = Math.max(0, x[i] - m); e0 += x[i] * x[i]; }
+    if (e0 < 1e-9) return;
+    const minL = Math.floor(RATE * 60 / 185), maxL = Math.ceil(RATE * 60 / 68);
+    const r = new Float32Array(maxL * 2 + 2);
+    for (let L = minL; L <= Math.min(maxL * 2 + 1, N - 1); L++) {
+      let acc = 0;
+      for (let i = L; i < N; i++) acc += x[i] * x[i - L];
+      r[L] = acc / (N - L);
+    }
+    const norm = e0 / N;
+    let best = -1, bestS = -1;
+    for (let L = minL; L <= maxL; L++) {
+      const bpm = RATE * 60 / L;
+      const prior = Math.exp(-.5 * (Math.log2(bpm / 115) / .9) ** 2);
+      const sc = (r[L] + .5 * (r[2 * L] || 0)) * (.55 + .45 * prior);
+      if (sc > bestS) { bestS = sc; best = L; }
+    }
+    if (best < 0) return;
+    // kick-snare patterns repeat every two beats, which can win over the beat itself: take the faster
+    // reading when it's nearly as strong and still a normal tempo
+    const h = Math.round(best / 2);
+    if (h >= minL && RATE * 60 / h <= 160 && r[h] > .55 * r[best]) best = h;
+    const a = r[best - 1] || 0, b = r[best], c = r[best + 1] || 0;
+    const off = (a - 2 * b + c) !== 0 ? .5 * (a - c) / (a - 2 * b + c) : 0;
+    const cand = RATE * 60 / (best + Math.max(-.5, Math.min(.5, off)));
+    const conf = Math.max(0, Math.min(1, r[best] / norm));
+    TP.conf += (conf - TP.conf) * .3;
+    if (conf < .12) return;                                       // not rhythmic enough to say: keep what we have
+
+    if (!TP.bpm) {
+      if (TP.cand && Math.abs(cand / TP.cand - 1) < .03) { if (++TP.candN >= 2) { TP.bpm = cand; TP.candN = 0; } }
+      else { TP.cand = cand; TP.candN = 1; }
+      return;
+    }
+    const ratio = cand / TP.bpm;
+    if (Math.abs(ratio - 1) < .035) { TP.bpm += (cand - TP.bpm) * .25; TP.candN = 0; return; }   // same tempo: follow small drift
+    if (Math.abs(ratio - 2) < .08 || Math.abs(ratio - .5) < .04 || Math.abs(ratio - 1.5) < .05 || Math.abs(ratio - 2 / 3) < .03 || Math.abs(ratio - 4 / 3) < .04 || Math.abs(ratio - .75) < .03) return;   // same groove counted differently
+    if (TP.cand && Math.abs(cand / TP.cand - 1) < .03) { if (++TP.candN >= 4) { TP.bpm = cand; TP.candN = 0; } }   // a real change, seen for ~2 s
+    else { TP.cand = cand; TP.candN = 1; }
+  }
+
+  function poll() {
+    const now = performance.now();
+    if (!TP.lastPoll) TP.lastPoll = now;
+    const useWk = active && wk && now - wkLast < 300;
+    if (!useWk) {
+      // timer fallback (and the demo signal): one sample per 10 ms; after a stall, don't invent data
+      const steps = Math.floor((now - TP.lastPoll) / (1000 / RATE));
+      if (steps > 0) {
+        for (let k = 1; k < Math.min(steps, 20); k++) pushOdf(0, now - (steps - k) * 10);
+        pushOdf(odfValue(now), now);
+        TP.lastPoll = now;
+      }
+    } else TP.lastPoll = now;
+    if (now - TP.silentSince > 8000) { TP.bpm = 0; TP.conf = 0; TP.cand = 0; TP.next = 0; }   // long silence: forget the tempo
+    if (!detect) return;                                          // tap tempo is in charge
+    if (!active) { TP.bpm = 124; TP.conf = .9; TP.hitR = .9; }    // demo signal: exactly its own tempo
+    else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); }
+    out.bpm = Math.round(TP.bpm);
+    out.tempoConf = TP.conf;
+    if (!TP.bpm) return;
+    const per = 60000 / TP.bpm;
+    if (!TP.next || TP.next < now - per * 2) TP.next = now + per * .5;
+    if (now >= TP.next) {
+      // no hit landed on this beat (a breakdown, a quiet bar): keep time, softly
+      const due = TP.next;
+      TP.next += per;
+      if (now - TP.lastFire > per * .5) { if (active) fire(TP.conf > .25 ? .3 : .2, false, due); else fire(.85, true, due); }
+    }
+  }
+  setInterval(poll, 1000 / RATE);
+
   function update(dt, t, sens, gain) {
     if (gainN) gainN.gain.value = gain;
     const live = active && analyser;
@@ -194,25 +415,7 @@ MV.Audio = (() => {
       }
     }
 
-    // beats come from the bass band (the kick drum)
-    const kb = norm[1];
-    out.rawBass = kb;
-    bAvg = bAvg * .95 + kb * .05;
-    const now = performance.now();
-    if (detect && kb > bAvg * 1.25 + .05 && kb > .25 && now - lastBeat > 230) {
-      out.beat = 1;
-      beatTimes.push(now); if (beatTimes.length > 16) beatTimes.shift();
-      if (beatTimes.length > 4) {
-        const iv = []; for (let i = 1; i < beatTimes.length; i++) iv.push(beatTimes[i] - beatTimes[i - 1]);
-        iv.sort((a, b) => a - b);
-        let bpm = 60000 / iv[iv.length >> 1];
-        while (bpm < 70) bpm *= 2; while (bpm > 180) bpm /= 2;
-        out.bpm = Math.round(bpm);
-      }
-      lastBeat = now;
-      beatListeners.forEach(f => f());
-    }
-    if (detect && now - lastBeat > 4000) out.bpm = 0;
+    out.rawBass = norm[1];
     out.beat *= Math.exp(-dt * 7);
     return out;
   }
@@ -224,7 +427,7 @@ MV.Audio = (() => {
     get ctxState() { return ctx ? ctx.state : 'none'; },
     // tap tempo: switch off detection and fire beats from an external clock
     setDetect(v) { detect = v; },
-    forceBeat(bpm) { out.beat = 1; lastBeat = performance.now(); if (bpm) out.bpm = Math.round(bpm); beatListeners.forEach(f => f()); },
+    forceBeat(bpm) { out.beat = 1; if (bpm) { out.bpm = Math.round(bpm); TP.bpm = bpm; } beatListeners.forEach(f => f(true)); },
     onBeat: f => beatListeners.push(f),
     setChannel(c) { channel = c; route(); },
     get label() { return label; },
