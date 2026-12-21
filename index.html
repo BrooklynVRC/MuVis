@@ -248,6 +248,12 @@ body.clean #toastMain, body.obs #toastMain { display: none; }
 .vibe.match .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 6px; background: #fff; transition: transform .2s; }
 .vibe.match.on .sw { background: var(--acc); }
 .vibe.match.on .sw::after { transform: translateX(14px); background: #10131c; }
+.stagenow { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; background: rgba(255,255,255,.05); border-left: 4px solid rgba(255,255,255,.2); }
+.stagenow b { font-size: 26px; line-height: 1.1; font-weight: 700; }
+.stagenow span { font-size: 15px; color: var(--ink); opacity: .85; font-variant-numeric: tabular-nums; }
+.stagenow.dance { border-color: #58e08a; background: rgba(88,224,138,.13); }
+.stagenow.break { border-color: #ffb648; background: rgba(255,182,72,.13); }
+.btn:disabled { opacity: .4; pointer-events: none; }
 .matchinfo { margin: 8px 2px 0; min-height: 1.3em; }
 .sl .subl { line-height: 1.35; }
 
@@ -382,13 +388,34 @@ h3 .reset:hover { color: var(--acc); }
 
     <!-- SCENES -->
     <section data-pane="scenes" class="pane">
+      <div class="card stage">
+        <h3>Dance stream <kbd>X</kbd></h3>
+        <div class="stagenow" id="stageNow"><b>Off</b><span></span></div>
+        <div class="row">
+          <button class="btn hot grow" id="bStage">Start</button>
+          <button class="btn" id="bStageHold" title="Stop the clock and stay on whatever is showing">Stay</button>
+        </div>
+        <div class="row">
+          <button class="btn grow" id="bStageShare">Share VRChat window</button>
+          <button class="btn grow" id="bStageCam">OBS virtual camera</button>
+        </div>
+        <div data-sel="stage"></div>
+        <div class="sliders" data-g="stage"></div>
+        <div data-sel="stageMusic"></div>
+        <div data-sel="stageHide"></div>
+        <div data-sel="eco"></div>
+        <p class="hint">Runs itself while you dance: you stay in view for a while, then heavier effects take over so you can rest. Works with any vibe or Match the music.</p>
+        <p class="hint deskonly">Press <b>Ctrl+Alt+X</b> from any app, VRChat included, to take a break or come back.</p>
+      </div>
       <div class="card">
         <h3>Quick vibes <small>one click sets everything</small></h3>
         <div id="vibes" class="vibes"></div>
         <p class="hint matchinfo" id="matchInfo"></p>
       </div>
       <div class="card">
-        <h3>Fractals</h3>
+        <h3>Dance <small>made for live footage of someone moving</small></h3>
+        <div class="scenes" id="scD"></div>
+        <h3 class="mt">Fractals</h3>
         <div class="scenes" id="scF"></div>
         <h3 class="mt">Media scenes <small>look best with photos or video loaded</small></h3>
         <div class="scenes" id="scM"></div>
@@ -470,6 +497,8 @@ h3 .reset:hover { color: var(--acc); }
           <button class="btn grow" id="bBackLib">Back to library</button>
           <button class="btn ghost" id="bMediaOff">Off</button>
         </div>
+        <div data-sel="liveRes"></div>
+        <div data-sel="mirrorCam"></div>
       </div>
       <div class="card">
         <h3>Placement</h3>
@@ -612,6 +641,7 @@ h3 .reset:hover { color: var(--acc); }
           <dt>W</dt><dd>black &amp; white</dd>
           <dt>S (hold)</dt><dd>strobe</dd>
           <dt>T</dt><dd>tap tempo</dd>
+          <dt>X</dt><dd>dance stream: break / back</dd>
           <dt>B</dt><dd>blackout</dd>
           <dt>L</dt><dd>overlay on / off</dd>
           <dt>H / O</dt><dd>hide panel / clean output</dd>
@@ -625,6 +655,7 @@ h3 .reset:hover { color: var(--acc); }
   <footer class="quick">
     <button class="btn" id="qRand" title="Randomize (R)">Randomize</button>
     <button class="btn" id="qAuto" title="Autopilot (A)">Auto: timer</button>
+    <button class="btn hot" id="qBreak" title="Take a break / come back (X)" hidden>Break</button>
     <button class="btn" id="qNext" title="Next media (.)">Next media</button>
     <button class="btn ghost" id="qHide" title="Hide panel (H)">Hide</button>
   </footer>
@@ -645,6 +676,7 @@ h3 .reset:hover { color: var(--acc); }
       <button class="btn" data-go="song">Play a song file</button>
       <button class="btn" data-go="tab">Share a tab with audio</button>
       <button class="btn" data-go="media">Add photos / videos</button>
+      <button class="btn" data-go="stage" style="grid-column:1/-1">Start a dance stream (VRChat or camera)</button>
     </div>
     <button class="btn ghost wide" data-go="demo">Just watch the demo</button>
   </div>

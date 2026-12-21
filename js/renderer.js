@@ -58,6 +58,12 @@ MV.Renderer = (canvas, onError) => {
   wrap(emaP);
   gl.useProgram(emaP); emaP.sampler('uTex', 0); emaP.sampler('uPrevEma', 1);
 
+  const cpFs = shader(gl.FRAGMENT_SHADER, MV.COPY_FRAG);
+  const cpP = link(vs, cpFs);
+  if (!checkLinked(cpP, cpFs, 'copy')) throw new Error('copy shader');
+  wrap(cpP);
+  gl.useProgram(cpP); cpP.sampler('uTex', 1);
+
   // ----- scene programs -----
   const progs = [];
   let lastReady = -1;
@@ -74,6 +80,7 @@ MV.Renderer = (canvas, onError) => {
     wrap(e.p);
     gl.useProgram(e.p);
     e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
+    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11);
     e.ready = true;
     return true;
   }
@@ -183,6 +190,32 @@ MV.Renderer = (canvas, onError) => {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   }
 
+  // ----- short footage history (dance stream): six small copies, about 90 ms apart, all on the GPU -----
+  const HW = 640, HH = 360, HN = 6;
+  let hist = null, histI = 0, histAt = 0;
+  function recordHistory(now, slot) {
+    if (now - histAt < 90) return;
+    const fresh = !hist || now - histAt > 1000;
+    histAt = now;
+    if (!hist) hist = Array.from({ length: HN }, () => {
+      const t = tex();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, HW, HH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, f };
+    });
+    gl.useProgram(cpP);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mediaTex[slot]);
+    gl.viewport(0, 0, HW, HH);
+    for (let n = 0; n < (fresh ? HN : 1); n++) {
+      histI = (histI + 1) % HN;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, hist[histI].f);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
   function resize(scale, fixed) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let W = Math.max(2, Math.round(innerWidth * dpr)), H = Math.max(2, Math.round(innerHeight * dpr));
@@ -219,6 +252,10 @@ MV.Renderer = (canvas, onError) => {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
       gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, frz.t);
+      if (scene >= 43) for (let i = 0; i < 3; i++) {
+        gl.activeTexture(gl.TEXTURE9 + i);
+        gl.bindTexture(gl.TEXTURE_2D, hist ? hist[(histI - 1 - i * 2 + HN) % HN].t : mediaTex[texA]);
+      }
       sp.set('R', tw, th);
       for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -254,5 +291,5 @@ MV.Renderer = (canvas, onError) => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, clearTrails, isReady, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, recordHistory, clearTrails, isReady, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
 };

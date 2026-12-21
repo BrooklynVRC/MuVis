@@ -50,10 +50,21 @@ MV.SCENES = [
   { name: 'Pulse Ridges' },
   { name: 'Vinyl', m: true },
   { name: 'Cover Float', m: true },
+  { name: 'Motion Echo', m: true, dance: 2 },
+  { name: 'Neon Aura', m: true, dance: 2 },
+  { name: 'Club Lights', m: true, dance: 2 },
+  { name: 'Dance Crew', m: true, dance: 2 },
 ];
 // extra tags on older scenes (used by the scene pools)
 MV.SCENES[1].tags = ['space']; MV.SCENES[4].tags = ['space']; MV.SCENES[7].tags = ['space'];
 MV.SCENES[19].tags = ['op']; MV.SCENES[23].tags = ['op'];
+
+// scenes where someone dancing in the footage stays easy to see
+// (dance: 2 = made for it, 1 = works well; clr: the clean footage can be blended in without doubling up)
+[14, 19, 21, 22].forEach(i => { MV.SCENES[i].dance = 1; MV.SCENES[i].clr = true; });
+[13, 15].forEach(i => { MV.SCENES[i].dance = 1; });
+// heavier scenes for the breaks: abstract enough that nobody has to be dancing
+MV.HEAVY = [0, 1, 2, 4, 7, 8, 11, 16, 30, 34, 37, 9];
 
 MV.VERT = `#version 300 es
 in vec2 a;
@@ -80,6 +91,8 @@ uniform vec2 uKBpan, uKBpanB;
 uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEdge, uMPix, uMBass, uKey, uMFlash;
 
 uniform float uCrisp;
+uniform float uClear;          // dance stream: how clearly the footage shows (0..1)
+uniform sampler2D uHist0, uHist1, uHist2;   // small copies of the footage from a moment ago
 uniform sampler2D uFreeze;     // last frame of the previous scene
 uniform float uSx, uSxType;    // scene transition progress (0..1) and style
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend, uPulse;
@@ -1054,6 +1067,105 @@ vec3 sFloat(vec2 p){
 }
 #endif
 
+// ---------- dance stream scenes: the dancer stays readable, effects happen around the movement ----------
+#if SCENE >= 43
+vec2 toSuv(vec2 p){ return p/vec2(R.x/R.y, 1.)*.5 + .5; }
+// a small copy of the footage from a moment ago (0 = newest .. 2 = oldest)
+vec3 past(int i, vec2 suv){
+  if(uHasMedia < .5) return mediaT(suv);
+  if(i == 0) return sampleTex(uHist0, suv, uAspA, uFlipA, uKBz, uKBpan);
+  if(i == 1) return sampleTex(uHist1, suv, uAspA, uFlipA, uKBz, uKBpan);
+  return sampleTex(uHist2, suv, uAspA, uFlipA, uKBz, uKBpan);
+}
+float moved(vec3 a, vec3 b){ vec3 d = abs(a - b); return smoothstep(.07, .3, max(d.r, max(d.g, d.b))); }
+#endif
+#if SCENE == 43
+// every move leaves colored echoes behind it
+vec3 sEcho(vec2 p){
+  vec2 suv = toSuv(p);
+  vec3 now = mediaRaw(suv), c = grade(now)*(1.05 - uClear*.05);
+  for(int i=0; i<3; i++){
+    float fi = float(i);
+    vec2 q = (suv - .5)*(1. - (fi + 1.)*(.006 + uBass*.012)) + .5;    // older echoes sit slightly larger
+    vec3 h = past(i, q);
+    float g = moved(h, now)*(.9 - fi*.2)*(1.15 - uClear*.45);
+    vec3 ec = pal(uColorT + fi*.24)*(.25 + lum(h)*1.1)*(.8 + uBeat*.6);
+    c = 1. - (1. - min(c, 1.))*(1. - min(ec*g, 1.));
+  }
+  return c*1.5;
+}
+#endif
+#if SCENE == 44
+// neon outline that flares where you move, with the world dimmed behind it
+vec3 sAura(vec2 p){
+  vec2 suv = toSuv(p);
+  vec3 now = mediaRaw(suv);
+  vec2 e = vec2(1.6/640., 1.6/360.);
+  float l1 = lum(mediaRaw(suv + vec2(e.x, 0.))), l2 = lum(mediaRaw(suv - vec2(e.x, 0.)));
+  float l3 = lum(mediaRaw(suv + vec2(0., e.y))), l4 = lum(mediaRaw(suv - vec2(0., e.y)));
+  float ed = smoothstep(.07, .4, length(vec2(l1 - l2, l3 - l4)));
+  float halo = 0.;
+  for(int i=0; i<8; i++){
+    float a = float(i)*.7854; vec2 o2 = vec2(cos(a), sin(a)*R.x/R.y)*(.014 + uBass*.012);
+    halo += moved(past(1, suv + o2), past(0, suv + o2));
+  }
+  halo /= 8.;
+  vec3 c = grade(now)*mix(.45, .95, uClear);
+  vec3 nc = pal(uColorT + suv.y*.35 + halo*.2);
+  c += nc*ed*(.35 + halo*1.6 + uBeat*.45);
+  c += pal(uColorT + .3 + suv.x*.2)*halo*(.4 + uBass*.7);
+  return c*1.4;
+}
+#endif
+#if SCENE == 45
+// club lights: beams sweep down and light up the footage, with a small spectrum along the floor
+vec3 sClub(vec2 p){
+  vec2 suv = toSuv(p);
+  vec3 m = grade(mediaRaw(suv));
+  float ar = R.x/R.y;
+  vec3 li = vec3(0.);
+  for(int i=0; i<5; i++){
+    float fi = float(i);
+    vec2 src = vec2((fi - 2.)*.42*ar, 1.18);
+    float ang = sin(T*(.32 + fi*.05) + fi*2.4)*.5 - (fi - 2.)*.14;
+    vec2 d = p - src; vec2 dir = vec2(sin(ang), -cos(ang));
+    float along = dot(d, dir), off = abs(d.x*dir.y - d.y*dir.x);
+    float w = .035 + along*.13;
+    float b = exp(-pow(off/w, 2.)*1.6)*smoothstep(0., .25, along)*exp(-along*.42);
+    li += pal(uColorT + fi*.19)*b*(.35 + spec(.03 + fi*.13)*1.1);
+  }
+  float haze = .65 + .35*noise(p*2.3 + vec2(T*.15, -T*.05));
+  vec3 c = m*(mix(.5, .95, uClear) + li*1.1) + li*haze*(.42 - uClear*.14);
+  float bi = floor(suv.x*64.);
+  float bh = spec(abs(bi/64. - .5)*1.5 + .01)*.1;
+  c += pal(bi/64.*.5 + uColorT)*step(suv.y, bh)*step(.2, fract(suv.x*64.))*.55;
+  return c*1.4;
+}
+#endif
+#if SCENE == 46
+// dance crew: you in the middle, delayed mirrored copies on both sides
+vec3 sCrew(vec2 p){
+  vec2 suv = toSuv(p);
+  float sl = (suv.y - .5)*.07;
+  float half_ = .185 + uBeat*.008;
+  float x = suv.x - .5 - sl;
+  float k = floor((x + half_)/(2.*half_));
+  float lx = x - k*2.*half_;
+  float ak = abs(k);
+  vec2 q = vec2(.5 + (mod(ak, 2.) > .5 ? -lx : lx) + sl, suv.y);
+  vec3 c;
+  if(ak < .5) c = grade(mediaRaw(q))*1.05;
+  else {
+    vec3 h = grade(ak < 1.5 ? past(1, q) : past(2, q));
+    c = mix(h, pal(lum(h)*.7 + k*.17 + uColorT)*(.25 + lum(h)*1.2), .55 - uClear*.25)*(.92 - ak*.12);
+  }
+  float edge = half_ - abs(lx);
+  c *= smoothstep(0., .006, edge);
+  c += pal(uColorT + k*.2 + suv.y*.3)*exp(-edge*130.)*(.35 + uBeat*.6);
+  return c*1.4;
+}
+#endif
+
 // ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
 vec3 sceneMix(vec3 nw){
   if(uSx >= 1.) return nw;
@@ -1252,6 +1364,14 @@ void main(){
   c = sVinyl(p0);
 #elif SCENE == 42
   c = sFloat(p0);
+#elif SCENE == 43
+  c = sEcho(p);
+#elif SCENE == 44
+  c = sAura(p);
+#elif SCENE == 45
+  c = sClub(p);
+#elif SCENE == 46
+  c = sCrew(p);
 #endif
 
   // tonemap on the brightest channel so colors keep their hue and saturation
@@ -1259,6 +1379,11 @@ void main(){
   c = max(c, 0.);
   float mx = max(max(c.r, c.g), c.b);
   c *= (1. - exp(-mx*1.4))/max(mx, 1e-4);
+
+#if SCENE < 43
+  // dance stream: keep the dancer readable by blending the clean footage back in
+  if(uClear > .001 && uHasMedia > .5) c = mix(c, max(mediaP(p), c*.35), uClear*.6);
+#endif
 
   // raw media layer on top
   if(uHasMedia > .5 && uMediaLayer > .001){
@@ -1420,3 +1545,11 @@ void main(){
   float prev = textureLod(uPrevEma, vec2(.5), 0.).r;
   o = vec4(mix(prev, cur, uK), 0., 0., 1.);
 }`;
+
+// makes the small footage copies used by the dance stream scenes
+MV.COPY_FRAG = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 o;
+uniform sampler2D uTex;
+void main(){ vec2 e = vec2(.25/640., .25/360.); o = vec4((textureLod(uTex, v_uv + e, 0.).rgb + textureLod(uTex, v_uv - e, 0.).rgb)*.5, 1.); }`;

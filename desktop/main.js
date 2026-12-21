@@ -3,7 +3,7 @@
 //   - audio inputs and cameras just work (no permission prompts, devices remembered)
 //   - Windows: capture system audio ("what you hear") without a virtual cable
 //   - never pauses when covered or in the background, so OBS Window Capture stays live
-const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, Menu, systemPreferences, webContents } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, Menu, systemPreferences, webContents, powerSaveBlocker, globalShortcut } = require('electron');
 const path = require('path');
 
 // keep rendering at full speed even when the window is covered, minimized or unfocused
@@ -15,6 +15,8 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 const ROOT = path.join(__dirname, '..');
 let win = null;
+let quickPick = 0;      // reconnecting: skip the thumbnails
+let blocker = null;
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
@@ -81,7 +83,7 @@ app.whenReady().then(async () => {
   // screen / window capture: show our own picker inside MuVis
   ses.setDisplayMediaRequestHandler(async (request, callback) => {
     try {
-      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 }, fetchWindowIcons: false });
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: Date.now() < quickPick ? { width: 0, height: 0 } : { width: 320, height: 180 }, fetchWindowIcons: false });
       const list = sources
         .filter(s => !/^MuVis( controls)?$/.test(s.name))
         .map(s => ({ id: s.id, name: s.name, thumb: s.thumbnail.isEmpty() ? '' : s.thumbnail.toDataURL() }));
@@ -110,9 +112,24 @@ app.whenReady().then(async () => {
     { label: 'Help', submenu: [{ label: 'MuVis on GitHub', click: () => shell.openExternal('https://github.com/BrooklynVRC/MuVis') }] },
   ]));
 
+  // dance stream: display stays on, and Ctrl+Alt+X takes a break / comes back from inside any app
+  ipcMain.on('awake', (_e, on) => {
+    if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
+    if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
+    globalShortcut.unregister('Control+Alt+X');
+    if (on) globalShortcut.register('Control+Alt+X', () => { if (win && !win.isDestroyed()) win.webContents.send('hotkey'); });
+  });
+  // a lost window capture: Chromium only allows capture after a user gesture, so start it from here
+  ipcMain.on('reconnect', () => {
+    if (!win || win.isDestroyed()) return;
+    quickPick = Date.now() + 3000;
+    win.webContents.executeJavaScript('window.__muvisReconnect && window.__muvisReconnect(); 0', true).catch(() => {});
+  });
+
   createWindow();
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
 });
 
+app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 void webContents;

@@ -16,6 +16,9 @@ MV.Media = (() => {
     followAudio: false,  // current video's soundtrack drives the visuals
     advance: 'timer',    // manual | timer | beats | videoEnd
     shuffle: false,
+    liveH: 1080,         // tallest live picture to take in (0 = full size)
+    liveFps: 60,
+    mirrorCam: 'auto',   // auto: mirror webcams, but not virtual cameras (OBS, VRChat...), whose text would read backwards
     gentle: true,        // easy on the eyes: no glitch/flash in random transitions
   };
   const TRANSITIONS = ['Crossfade', 'Dissolve', 'Wipe', 'Zoom through', 'Glitch blocks', 'Luma burn', 'Push', 'Iris', 'Pixel morph', 'Flash', 'Liquid', 'Hard cut', 'Bitshift', 'Morph', 'Glitch slice', 'Pixel sort', 'Chroma warp'];
@@ -44,7 +47,7 @@ MV.Media = (() => {
     s.tok = ++token;
     if (s.stream) s.stream.getVideoTracks().forEach(t => t.stop());
     if (s.el === s.video) { s.video.pause(); s.video.removeAttribute('src'); s.video.load(); }
-    Object.assign(s, { el: null, stream: null, ready: false, up: false, isVideo: false, dirty: false, name: '', flip: false, screen: false });
+    Object.assign(s, { el: null, stream: null, ready: false, up: false, isVideo: false, dirty: false, name: '', flip: false, screen: false, fresh: undefined });
   }
 
   // swap roles; the new current slot is cleaned and returned
@@ -178,6 +181,24 @@ MV.Media = (() => {
   function setShuffle(v) { opts.shuffle = v; rebuildOrder(); emit('library'); }
 
   // ---------- live sources ----------
+  const VIRTUAL = /obs|virtual|vrchat|spout|vtube|ndi|capture|elgato|cam ?link|droidcam|xsplit|streamlabs/i;
+  const wantFlip = label => opts.mirrorCam === 'on' || (opts.mirrorCam === 'auto' && !VIRTUAL.test(label || ''));
+  function liveSize() {
+    const c = { frameRate: { ideal: opts.liveFps, max: opts.liveFps } };
+    if (opts.liveH) { c.width = { max: Math.round(opts.liveH * 16 / 9) }; c.height = { max: opts.liveH }; }
+    return c;
+  }
+  // change size / frame rate / mirroring of what's already coming in
+  function retuneLive() {
+    for (const s of slots) {
+      if (!s.stream) continue;
+      const t = s.stream.getVideoTracks()[0];
+      if (!t) continue;
+      if (!s.screen) s.flip = wantFlip(t.label);
+      const c = s.screen ? liveSize() : { width: { ideal: opts.liveH ? Math.round(opts.liveH * 16 / 9) : 1920 }, height: { ideal: opts.liveH || 1080 }, frameRate: { ideal: opts.liveFps } };
+      t.applyConstraints(c).catch(() => {});
+    }
+  }
   function streamVideo(stream) {
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.srcObject = stream;
@@ -187,23 +208,33 @@ MV.Media = (() => {
   function showStream(stream, label, flip) {
     const s = begin(label);
     s.el = streamVideo(stream); s.stream = stream; s.isVideo = true; s.flip = flip;
+    // only send a picture to the graphics card when a new one has actually arrived
+    if (s.el.requestVideoFrameCallback) {
+      const el = s.el, tok = s.tok;
+      s.fresh = true; s.freshAt = 0;
+      const onFrame = () => { if (s.tok !== tok) return; s.fresh = true; s.freshAt = performance.now(); el.requestVideoFrameCallback(onFrame); };
+      el.requestVideoFrameCallback(onFrame);
+    }
     live = label;
     const vt = stream.getVideoTracks()[0];
-    if (vt) vt.addEventListener('ended', () => { if (slots[cur] === s) { live = null; lib.items.length ? show(lib.pos) : clear(); } });
+    if (vt) vt.addEventListener('ended', () => { if (slots[cur] === s) { const was = s.screen ? 'screen' : 'camera'; live = null; lib.items.length ? show(lib.pos) : clear(); emit('liveLost', was); } });
     emit('media', label);
   }
   async function camera(deviceId, md) {
-    const video = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    const h = opts.liveH || 1080;
+    const video = { width: { ideal: Math.round(h * 16 / 9) }, height: { ideal: h }, frameRate: { ideal: opts.liveFps } };
     if (deviceId) video.deviceId = { exact: deviceId };
     const stream = await (md || navigator.mediaDevices).getUserMedia({ video, audio: false });
-    showStream(stream, 'Camera', true);
+    const label = (stream.getVideoTracks()[0] || {}).label || '';
+    showStream(stream, 'Camera', wantFlip(label));
+    return label;
   }
   async function listCameras() {
     const d = await navigator.mediaDevices.enumerateDevices();
     return d.filter(x => x.kind === 'videoinput').map((x, i) => ({ id: x.deviceId, label: x.label || `Camera ${i + 1}` }));
   }
-  async function screen(md) {
-    const stream = await (md || navigator.mediaDevices).getDisplayMedia({ video: { frameRate: 60 }, audio: true });
+  async function screen(md, quiet) {
+    const stream = await (md || navigator.mediaDevices).getDisplayMedia({ video: liveSize(), audio: !quiet });
     showStream(stream, 'Screen share', false);
     slots[cur].screen = true;
     return stream;
@@ -233,7 +264,11 @@ MV.Media = (() => {
     for (const s of [slots[cur], slots[cur ^ 1]]) {
       if (s !== slots[cur] && xf >= 1) continue;
       if (!isReady(s)) continue;
-      if (s.isVideo) s.aspect = s.el.videoWidth / s.el.videoHeight;
+      if (s.isVideo) {
+        s.aspect = s.el.videoWidth / s.el.videoHeight;
+        if (s.fresh === false && s.up && performance.now() - s.freshAt < 400) continue;   // same picture as last time
+        if (s.fresh !== undefined) s.fresh = false;
+      }
       else if (!s.dirty) continue;
       s.dirty = false;
       gl.activeTexture(gl.TEXTURE4);
@@ -339,7 +374,7 @@ MV.Media = (() => {
   return {
     opts, TRANSITIONS, lib, slots,
     add, next, prev, gotoItem, randomItem, remove, clearLibrary, setShuffle,
-    camera, listCameras, screen, backToLibrary, clear,
+    camera, listCameras, screen, retuneLive, backToLibrary, clear,
     tick, upload, kenBurns, jumpRandom, stutter, setRate, setFollowAudio, setAdvance,
     filesFromDrop, kindOf,
     get live() { return live; },

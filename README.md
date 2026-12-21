@@ -130,6 +130,23 @@ The audio is split into six bands, and each one drives something different:
 - **Photo look:** natural, palette colors, two-tone, black & white, poster, heat map, negative, rainbow cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat. **Tint photos** sets how much the palette colors your media (0 keeps it natural).
 - **Mixing:** media appears *inside the fractals* (orbit traps, tunnel walls, mirrors), as an *on-top layer* (screen, multiply, difference, add, replace, or visuals over media, with an optional luma key), and can *melt into the trails*.
 
+## Dance streams (VRChat and other live footage)
+
+**Visuals → Dance stream** runs a live show by itself while you dance: you stay clearly in view for a while, then heavier abstract effects take over so you can rest, then back to you.
+
+1. Pick your music input in the Sound tab.
+2. Bring in your footage: **Share VRChat window**, or start the OBS Virtual Camera and click **OBS virtual camera** (handy with VRChat's stream camera).
+3. Turn **Dance stream** on. Pick any vibe, or Match the music.
+
+- **Time on you / Break length:** 1:15 and 30 seconds to start with. **How clear you are** trades effects for cleaner footage.
+- **Break now / Back to me:** the button, **X**, or **Ctrl+Alt+X** from inside any app (desktop app). **Stay** stops the clock.
+- **Let the music pick the moment:** breaks can start early when the song goes quiet, and a drop can bring you back. Everything switches on the beat.
+- **Hide my footage during breaks:** nobody sees you resting. Off, your footage is still folded into some of the effects.
+- **Leave more GPU for the game:** footage at 720p and 30 fps, effects drawn at a lower resolution.
+- **Dance scenes:** *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you). While you're on, other scenes stay upright, with no kaleidoscope, mirror or heavy warping.
+- **If the footage drops out,** effects keep running. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
+- The pop-out controls show **You're on** or **Break** with a countdown in large text, so you can pin that window in a VR desktop overlay.
+
 ## Scenes
 
 **Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace · Ink Bloom (ink swirling in water) · Lava Lamp (blobs that merge and split) · Pulse Ridges (mountain lines drawn by the spectrum)
@@ -270,6 +287,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 | W | black & white |
 | S (hold) | strobe |
 | T | tap tempo |
+| X | dance stream: take a break / come back (Ctrl+Alt+X from any app on desktop) |
 | B | blackout |
 | L | overlay on/off |
 | H | hide the panel |
