@@ -124,6 +124,7 @@
     pace:        { type: 'seg', label: 'How often', opts: [['off', 'Never'], ['auto', 'Auto'], ['beats', 'Beats'], ['secs', 'Seconds']], v: 'auto', on: () => { S.pending = null; S.beatCount = 0; S.autoTimer = 0; paceUI(); } },
     stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: your footage is still folded into some of the effects.', v: false, dev: 1 },
     eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Your footage comes in at 30 fps and effects are drawn at a lower resolution, so the picture is a little softer.', v: false, dev: 1, on: () => tuneLive() },
+    relink:      { type: 'tog', adv: 1, label: 'Pick my footage back up when MuVis opens', h: 'Finds the window or camera you used last. Desktop app only.', v: true, dev: 1 },
     liveRes:     { type: 'seg', adv: 1, label: 'Live picture size', opts: [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [0, 'Full']], v: 1440, dev: 1, on: () => tuneLive() },
     mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams but not virtual cameras like OBS, so text in your world reads the right way round.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
     match:       { type: 'tog', label: 'Match the music', h: 'Listens, picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
@@ -1083,6 +1084,17 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     toast(`${what} failed: ${err && err.message || err}`, 5000);
   }
 
+  // the music input went away (cable restarted, device unplugged): keep trying to get it back
+  const RA = { on: false, at: 0, busy: false };
+  MV.on('audioLost', () => { if (devPref) { RA.on = true; RA.at = performance.now() + 1500; devStatus('Music input lost. Trying to get it back…', 'err'); toast('Music input lost. Trying to get it back…', 5000); } });
+  async function audioTick(now) {
+    if (!RA.on || RA.busy || devBusy || now < RA.at) return;
+    if (MV.Audio.active) { RA.on = false; return; }
+    RA.busy = true;
+    try { const r = await MV.Audio.useDevice(devPref.id === 'default' ? null : devPref.id, devPref.label === 'default' ? null : devPref.label); RA.on = false; toast('Listening to ' + r.label + ' again'); refreshDevices(false); }
+    catch (e) { /* not back yet */ }
+    RA.at = performance.now() + 4000; RA.busy = false;
+  }
   let labelsKnown = false, devBusy = false;
   function devStatus(text, kind) {
     const el = q('#devStatus');
@@ -1197,7 +1209,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   });
   q('#bScreen').addEventListener('click', () => goScreen(false));
   q('#bBackLib').addEventListener('click', () => { if (MV.Media.lib.items.length) MV.Media.backToLibrary(); else toast('The library is empty'); });
-  q('#bMediaOff').addEventListener('click', () => MV.Media.clear());
+  q('#bMediaOff').addEventListener('click', () => { RL.kind = null; RL.opening = false; MV.Media.clear(); stageUI(); });
   q('#bAddFiles').addEventListener('click', () => q('#fMedia').click());
   q('#bAddFolder').addEventListener('click', () => q('#fFolder').click());
   q('#bPrev').addEventListener('click', () => MV.Media.prev());
@@ -1391,12 +1403,12 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     q('#modes').hidden = !DS.on;
     qa('#modes [data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', b.dataset.mode === m); });
     q('#stageOff').hidden = DS.on; q('#stageOnBox').hidden = !DS.on;
-    const live = MV.Media.live, st = DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again below.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet. Share your window or start a camera.';
+    const live = MV.Media.live, st = !live && RL.kind && RL.opening ? 'Looking for ' + (RL.kind === 'screen' ? RL.name : 'your camera') + '…' : DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again below.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet. Share your window or start a camera.';
     if (q('#stageSrc').textContent !== st) q('#stageSrc').textContent = st;
   }
   qa('#modes [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   q('#bStage').addEventListener('click', () => { setSel('stage', true); if (!hasFootage()) goScreen(false); });
-  q('#bStageEnd').addEventListener('click', () => { setSel('stage', false); toast('Dance stream ended'); });
+  q('#bStageEnd').addEventListener('click', () => { if (RL.opening) { RL.kind = null; RL.opening = false; } setSel('stage', false); toast('Dance stream ended'); });
   qa('[data-act=share]').forEach(b => b.addEventListener('click', () => goScreen(false)));
   qa('[data-act=obscam]').forEach(b => b.addEventListener('click', async () => {
     // prefer a virtual camera (OBS) over a webcam
@@ -1483,6 +1495,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     RL.at = performance.now() + 2000; RL.tries = 0;
     toast(RL.kind ? 'Live footage lost. Trying to get it back…' : 'Live footage ended. Share it again when you\'re ready.', 5000);
   });
+  // what to pick up again next time: the live source that's on, or the one still being looked for
+  const lastLive = () => { const k = RL.kind || (MV.Media.live === 'Screen share' ? 'screen' : MV.Media.live ? 'camera' : ''); return k === 'screen' && RL.name ? { kind: k, name: RL.name } : k === 'camera' && RL.camId ? { kind: k, cam: RL.camId } : null; };
   function reconnectTick(now) {
     if (!RL.kind || RL.busy || now < RL.at) return;
     if (MV.Media.live) { RL.kind = null; return; }
@@ -1496,16 +1510,16 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   window.__muvisReconnect = async () => {
     if (!RL.kind || MV.Media.live) return;
     RL.auto = true;
-    try { const st = await MV.Media.screen(null, true); st.getAudioTracks().forEach(t => t.stop()); RL.kind = null; toast('Live footage is back'); }
+    try { const st = await MV.Media.screen(null, true); st.getAudioTracks().forEach(t => t.stop()); RL.kind = null; toast(RL.opening ? 'Using ' + (RL.name || 'your window') + ' again' : 'Live footage is back'); RL.opening = false; }
     catch (e) { /* not open yet: tries again */ }
     RL.auto = false; RL.busy = false;
   };
   async function startCamera(id, quiet) {
     const label = await MV.Media.camera(id || null, quiet ? null : md());
     const tr = MV.Media.current.stream && MV.Media.current.stream.getVideoTracks()[0];
-    RL.kind = null; RL.camId = (tr && tr.getSettings().deviceId) || id;
+    const again = RL.opening; RL.kind = null; RL.opening = false; RL.camId = (tr && tr.getSettings().deviceId) || id;
     listCams();
-    toast(quiet ? 'Live footage is back' : (label || 'Camera') + ' on');
+    toast(quiet ? (again ? 'Using ' + (label || 'your camera') + ' again' : 'Live footage is back') : (label || 'Camera') + ' on');
   }
   if (DESK && DESK.onHotkey) DESK.onHotkey(k => (k === 'next' ? skipNow() : toggleMode(k === 'chat' ? 'chat' : 'break')));
 
@@ -1595,7 +1609,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       if (P[k].mine && kind === 'full') o.mine.push(k);
     }
     for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
-    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.dev = devPref; o.live = lastLive(); o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
     return o;
   }
   function applyState(o) {
@@ -1622,6 +1636,9 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); buildScenes(); }
     if (typeof o.scene === 'number') setScene(o.scene, true);
     if (o.dev) devPref = o.dev;
+    if (o.live && DESK && V.relink && !MV.Media.live && !RL.kind) {   // same window or camera as last time
+      Object.assign(RL, { kind: o.live.kind, name: o.live.name || '', camId: o.live.cam || null, at: performance.now() + 1500, tries: 0, opening: true });
+    }
     syncSliders(true); autoUI();
     return true;
   }
@@ -1890,6 +1907,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     matchMusic(now, dt);
     stageTick(now);
     reconnectTick(now);
+    audioTick(now);
     autoQuality(dt, now);
     const footage = M.hasA || M.hasB, pw = powerK(), chatty = DS.on && DS.chat;
     const scNow = MV.SCENES[S.scene];

@@ -102,6 +102,7 @@ MV.Audio = (() => {
     const track = stream.getAudioTracks()[0];
     const name = (track && track.label) || labelHint || 'Audio input';
     attach(ctx.createMediaStreamSource(stream), false, name, stream);
+    if (track) track.addEventListener('ended', () => { if (curStream === stream) { stop(); MV.emit && MV.emit('audioLost'); } });   // only fires when the device goes away, not when we stop it
     deviceId = (track && track.getSettings && track.getSettings().deviceId) || wanted || 'default';
     return { id: deviceId, label: name };
   }
@@ -326,7 +327,7 @@ MV.Audio = (() => {
     if (e0 < 1e-9) return;
     // round each hit off a little, so a tempo that falls between two samples still lines up with itself
     for (let n = 0; n < 2; n++) { let p = 0; for (let i = 0; i < N; i++) { const c = x[i]; x[i] = .25 * p + .5 * c + .25 * (i + 1 < N ? x[i + 1] : 0); p = c; } }
-    e0 = 0; for (let i = 0; i < N; i++) e0 += x[i] * x[i];
+    e0 = 0; let mean = 0; for (let i = 0; i < N; i++) { e0 += x[i] * x[i]; mean += x[i] / N; }
     const minL = Math.floor(RATE * 60 / 185), maxL = Math.ceil(RATE * 60 / 68);
     const top = Math.min(maxL * 4 + 4, Math.floor(N * .75)), r = new Float32Array(top + 3);
     for (let L = minL >> 1; L <= top; L++) {
@@ -352,7 +353,7 @@ MV.Audio = (() => {
     let fine = best, fineS = -1;
     for (let l = best * .985; l <= best * 1.015; l += best * .001) { const v = l * 4 <= top ? at(l * 4) + at(l * 2) : at(l * 2); if (v > fineS) { fineS = v; fine = l; } }
     const cand = RATE * 60 / fine;
-    const conf = Math.max(0, Math.min(1, at(best) / norm));
+    const conf = Math.max(0, Math.min(1, (at(best) - mean * mean) / (norm - mean * mean + 1e-9)));   // above what chance alone would give
     TP.conf += (conf - TP.conf) * .3;
     if (conf < .12) return;                                       // not rhythmic enough to say: keep what we have
 
@@ -415,7 +416,7 @@ MV.Audio = (() => {
     else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); lockPhase(); }
     out.bpm = Math.round(TP.bpm);
     out.tempoConf = TP.conf;
-    out.steady = TP.bpm > 0 && (TP.conf > .3 || SN.pulse > .08);   // a beat you could actually clap to
+    out.steady = TP.bpm > 0 && (TP.conf > .42 || (TP.conf > .25 && SN.pulse > .1));   // a beat you could actually clap to
     if (!TP.bpm) return;
     const per = 60000 / TP.bpm;
     if (!TP.next) TP.next = now + per * .5;
