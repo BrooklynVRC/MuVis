@@ -1063,7 +1063,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       const title = (card.querySelector('h3') || { textContent: '' }).textContent.toLowerCase();
       const titleHit = title.includes(t);
       let any = titleHit;
-      card.querySelectorAll('.sl, [data-sel]').forEach(it => {
+      card.querySelectorAll('.sl, [data-sel], .vibe, .scene').forEach(it => {
         const hit = titleHit || it.textContent.toLowerCase().includes(t);
         it.classList.toggle('nomatch', !hit);
         any = any || hit;
@@ -1620,7 +1620,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (popped) return;
     if (document.body.classList.contains('clean')) { setClean(false); return; }
     const hide = document.body.classList.toggle('hideui');
-    if (hide) { toast('Controls hidden. Press H to bring them back.'); idleSoon(); }
+    if (hide) { toast('Controls hidden. Press H to bring them back.'); idleSoon(); } else $('#toastMain').classList.remove('show');
   }
   function setClean(on) {
     if (popped) return;

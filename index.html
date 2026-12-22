@@ -168,7 +168,7 @@ details.card > .cfoot { margin: -6px 14px 0; padding-bottom: 6px; }
 #panel.searching .pane { display: block; }
 #panel.searching .nomatch { display: none !important; }
 #panel.searching .adv { display: block !important; }
-#panel.searching .cfoot { display: none; }
+#panel.searching :is(.cfoot, .scbar, #scCard .hd, .scenes h4, .vg:not(:has(.vibe:not(.nomatch)))) { display: none; }
 #panel.searching .tabs button.on { border-color: transparent; color: var(--dim); }
 
 .hint { margin: 6px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
@@ -443,7 +443,7 @@ body.desktop .webonly { display: none !important; }
       </button>
       <button class="ib sm" id="bFind" title="Find a setting (/)" aria-label="Find a setting"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
       <div class="search" id="searchBox" hidden>
-        <input id="setSearch" placeholder="Find a setting, like strobe or logo" aria-label="Find a setting" autocomplete="off">
+        <input id="setSearch" placeholder="Find a setting, vibe or scene" aria-label="Find a setting" autocomplete="off">
         <button id="setSearchX" class="x" title="Close (Esc)" aria-label="Close search">×</button>
       </div>
     </div>
