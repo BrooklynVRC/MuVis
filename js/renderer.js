@@ -64,6 +64,12 @@ MV.Renderer = (canvas, onError) => {
   wrap(cpP);
   gl.useProgram(cpP); cpP.sampler('uTex', 1);
 
+  const whoFs = shader(gl.FRAGMENT_SHADER, MV.WHO_FRAG);
+  const whoP = link(vs, whoFs);
+  if (!checkLinked(whoP, whoFs, 'dancer mask')) throw new Error('mask shader');
+  wrap(whoP);
+  gl.useProgram(whoP); whoP.sampler('uNow', 0); whoP.sampler('uOld', 1); whoP.sampler('uWho', 3);
+
   // ----- scene programs -----
   const progs = [];
   let lastReady = -1;
@@ -80,7 +86,7 @@ MV.Renderer = (canvas, onError) => {
     wrap(e.p);
     gl.useProgram(e.p);
     e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
-    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12);
+    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12); e.p.sampler('uWho', 13);
     e.ready = true;
     return true;
   }
@@ -196,6 +202,8 @@ MV.Renderer = (canvas, onError) => {
   // ----- short footage history (dance stream): eight small copies, about 90 ms apart, all on the GPU -----
   const HW = 640, HH = 360, HN = 8;
   let hist = null, histI = 0, histAt = 0;
+  // the world without the dancer (color) and where the dancer is (alpha), learned from the same copies
+  let who = null, whoI = 0, whoN = 0;
   function recordHistory(now, slot) {
     if (now - histAt < 90) return;
     const fresh = !hist || now - histAt > 1000;
@@ -216,6 +224,24 @@ MV.Renderer = (canvas, onError) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, hist[histI].f);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    if (!who) who = [0, 1].map(() => {
+      const t = tex();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, HW, HH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      const f = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { t, f };
+    });
+    const from = who[whoI], to = who[whoI ^= 1];
+    gl.useProgram(whoP);
+    whoP.set('uReset', fresh ? 1 : 0); whoP.set('uTick', whoN = (whoN + 1) % 300);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hist[histI].t);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hist[(histI - 4 + HN) % HN].t);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, from.t);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.f);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, to.t); gl.generateMipmap(gl.TEXTURE_2D);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -263,9 +289,14 @@ MV.Renderer = (canvas, onError) => {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
       gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, frz.t);
-      if (scene >= 43) for (let i = 0; i < 4; i++) {
-        gl.activeTexture(gl.TEXTURE9 + i);
-        gl.bindTexture(gl.TEXTURE_2D, hist ? hist[(histI - i * 2 + HN) % HN].t : mediaTex[texA]);
+      if (scene >= 43) {
+        const live = hist && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
+        for (let i = 0; i < 4; i++) {
+          gl.activeTexture(gl.TEXTURE9 + i);
+          gl.bindTexture(gl.TEXTURE_2D, live ? hist[(histI - i * 2 + HN) % HN].t : mediaTex[texA]);
+        }
+        gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, live ? who[whoI].t : mediaTex[texA]);
+        sp.set('uWhoOn', live ? 1 : 0);
       }
       sp.set('R', tw, th);
       for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }

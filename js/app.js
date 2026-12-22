@@ -1803,6 +1803,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
 
   // ================= RENDER LOOP =================
   let last = performance.now(), lastDraw = 0, frames = 0, fpsT = 0, uiT = 0, lastRate = 1;
+  const STEP = { n: 0, at: 0, beat: 0, bar: 0 };
   const mini = q('#miniSpec').getContext('2d');
   const beatDot = q('#beatDot');
   let accCss = '#8be0ff';
@@ -1880,7 +1881,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const scNow = MV.SCENES[S.scene];
     const onYou = DS.on && footage && (DS.chat || scNow.chat || (scNow.dance && (DS.phase === 'dance' || S.want >= 0)));       // keep the dancer upright, unwarped and readable
     const resting = DS.on && !onYou;
-    if (DS.on && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
+    if ((DS.on || scNow.dance === 2) && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
     R.resize(drawScale(), V.res === 'auto' ? null : V.res.split('x').map(Number));
 
     const d = V.eco ? Math.min(.25, P.detail.v) : P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
@@ -1893,6 +1894,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     S.eF = energy();
     S.hit = (S.hit || 0) * Math.exp(-dt * .9);                    // a drop lands with a couple of seconds of extra glow
     const eF = S.eF;
+    // a slower count for scenes that change shape on the beat: one step per beat, at most about 1.5 a second (and it keeps going without a beat)
+    if ((S.lastBeatAt !== STEP.beat && now - STEP.at > 640) || now - STEP.at > 2600) { STEP.beat = S.lastBeatAt; STEP.at = now; STEP.n = (STEP.n + 1) % 4096; if (STEP.n % 4 === 0) STEP.bar = now; }
     R.draw(S.scene, MV.Audio.spec, {
       T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
@@ -1911,6 +1914,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       uCenter: MANDEL_SPOTS[S.spot],
       uK: [.8 + .15 * Math.sin(S.T * .13) + A.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
       uTint: P.tint.v,
+      uLift: eF, uStep: STEP.n, uStepT: Math.min(9, (now - STEP.at) / 1000), uBarT: Math.min(20, (now - STEP.bar) / 1000),
       uRip: rip,
     }, {
       uChroma: (chatty ? .1 : pw) * (onYou ? Math.min(P.chroma.v, .8) * (1 - P.clear.v) * .6 : P.chroma.v) * (.7 + .5 * eF), uHue: P.hue.v, uVign: P.vign.v, uMirror: onYou ? 0 : V.mirror, uInvert: V.invert ? 1 : 0,
