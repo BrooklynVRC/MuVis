@@ -25,7 +25,8 @@
   let toastT;
   function toast(msg, ms = 2400) {
     if (!popped && (OBS || document.body.classList.contains('clean'))) return;
-    const t = popped ? q('#toast') : $('#toastMain');
+    const inPanel = popped || !document.body.classList.contains('hideui'), t = inPanel ? q('#toast') : $('#toastMain');
+    (inPanel ? $('#toastMain') : q('#toast'))?.classList.remove('show');
     t.textContent = msg; t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms);
   }
@@ -49,12 +50,12 @@
     b5:         { g: 'bands',  label: 'Treble',     sub: '4–20 kHz · RGB split, sparkle, edges',  min: 0, max: 3, v: 1, band: 5 },
     gain:       { g: 'audio',  label: 'Input gain',     h: 'Boost or cut the incoming signal.', min: 0, max: 4, v: 1, adv: 1 },
     sens:       { g: 'audio',  label: 'Sensitivity',    h: 'How strongly the visuals react to the music.', min: .2, max: 3, v: 1.2 },
-    sxTime:     { g: 'trans',  label: 'Transition length', h: 'How long scene changes take. Auto picks its own length to match the music.', min: .2, max: 4, v: 1.2, adv: 1 },
-    smooth:     { g: 'trans',  label: 'Smoothness',        h: 'How gently settings glide when randomness or chaos changes them. Right = slow and dreamy.', min: 0, max: 1, v: .5, adv: 1 },
+    sxTime:     { g: 'trans',  label: 'Transition length', h: 'When the transition isn\'t on Auto.', min: .2, max: 4, v: 1.2, adv: 1 },
+    smooth:     { g: 'trans',  label: 'Smoothness',        h: 'How gently things change. Right = slow and dreamy.', min: 0, max: 1, v: .5, adv: 1 },
     autoN:      { g: 'none',   label: 'Vibe pace', min: 2, max: 64, v: 14, step: 1 },
     beatN:      { g: 'paceB',  label: 'Every',          min: 2, max: 128, v: 16, step: 1 },
     secN:       { g: 'paceS',  label: 'Every',          min: 3, max: 180, v: 20, step: 1 },
-    chaos:      { g: 'random', label: 'Chaos',          h: 'Small random changes on every beat. 0 keeps things steady.', min: 0, max: 1, v: .35 },
+    chaos:      { g: 'random', label: 'Chaos',          h: 'Small random changes on the beat. 0 = steady.', min: 0, max: 1, v: .35 },
     power:      { g: 'power',  label: 'Intensity',         h: 'One knob for everything: flashes, warping, glow, color split and chaos.', min: 0, max: 1, v: .5 },
     danceSecs:  { g: 'stage2', label: 'Time on you',       h: 'Roughly how long you stay in view.', min: 20, max: 400, v: 120, step: 5, adv: 1 },
     breakSecs:  { g: 'stage2', label: 'Break length',      h: 'Roughly how long a break lasts.', min: 10, max: 180, v: 35, step: 5, adv: 1 },
@@ -109,7 +110,7 @@
     ovGlow:     { g: 'ov',     label: 'Glow',              min: 0, max: 1.5, v: .5 },
     ovPulse:    { g: 'ov',     label: 'Beat pulse',        h: 'The overlay bumps on each beat.', min: 0, max: 1, v: .35 },
     ovEvery:    { g: 'ov',     label: 'Show every',        h: 'For "Every so often": seconds between appearances (each one lasts 6 s).', min: 10, max: 180, v: 45, step: 5, adv: 1 },
-    scale:      { g: 'perf',   label: 'Render quality',    h: 'The most detail MuVis will draw. With Auto quality on, it drops below this when needed to stay smooth.', min: .35, max: 1, v: .75 },
+    scale:      { g: 'perf',   label: 'Render quality',    h: 'The most detail it draws. Auto can go lower.', min: .35, max: 1, v: .75 },
   };
   for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; if (!p.step) { const w = (p.max - p.min) / 200 * 1.05; p.step = [.05, .02, .01, .005, .002].find(s => s <= w) || .001; } }   // round steps, so every slider reaches its own end
 
@@ -118,17 +119,17 @@
     channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Count in', adv: 1, opts: [['timer', 'Seconds'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
-    order:       { type: 'seg', adv: 1, label: 'Order', h: 'No repeats plays every scene once in a mixed order before any comes back.', opts: [['random', 'Random'], ['shuffle', 'No repeats'], ['tour', 'In order']], v: 'random', on: v => { S.deck = null;  } },
+    order:       { type: 'seg', adv: 1, label: 'Order', h: 'No repeats: every scene once before any comes back.', opts: [['random', 'Random'], ['shuffle', 'No repeats'], ['tour', 'In order']], v: 'random', on: v => { S.deck = null;  } },
     stage:       { type: 'tog', label: 'Dance stream', v: false, dev: 1, on: v => stageOn(v) },
     breaks:      { type: 'seg', label: 'Breaks', opts: [['off', 'Only when I press'], ['some', 'Now and then'], ['often', 'Often']], v: 'some', dev: 1, on: v => { const t = { some: [120, 35], often: [60, 30] }[v]; if (t && !PAL.loading) { P.danceSecs.v = P.danceSecs.t = t[0]; P.breakSecs.v = P.breakSecs.t = t[1]; DS.len = 0; syncSliders(true); } } },
     pace:        { type: 'seg', label: 'How often', opts: [['off', 'Never'], ['auto', 'Auto'], ['beats', 'Beats'], ['secs', 'Seconds']], v: 'auto', on: () => { S.pending = null; S.beatCount = 0; S.autoTimer = 0; paceUI(); } },
-    stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: your footage is still folded into some of the effects.', v: false, dev: 1 },
-    eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Your footage comes in at 30 fps and effects are drawn at a lower resolution, so the picture is a little softer.', v: false, dev: 1, on: () => tuneLive() },
+    stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: some of the effects still use it.', v: false, dev: 1 },
+    eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Softer picture: footage at 30 fps, effects in less detail.', v: false, dev: 1, on: () => tuneLive() },
     liveRes:     { type: 'seg', adv: 1, label: 'Live picture size', opts: [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [0, 'Full']], v: 1440, dev: 1, on: () => tuneLive() },
-    mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams but not virtual cameras like OBS, so text in your world reads the right way round.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
-    match:       { type: 'tog', label: 'Match the music', h: 'Listens, picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
-    pickMode:    { type: 'seg', label: 'Clicking a scene', opts: [['now', 'Shows it now'], ['next', 'Plays it next']], v: 'now', dev: 1 },
-    pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams, but not virtual cameras like OBS.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
+    match:       { type: 'tog', label: 'Match the music', h: 'Picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
+    pickMode:    { type: 'seg', label: 'Click to', opts: [['now', 'Show now'], ['next', 'Play next']], v: 'now', dev: 1 },
+    pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [15, 'Shockwave'], [16, 'Kaleido fold'], [17, 'Burn'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', adv: 1, label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
     randPal:     { type: 'tog', adv: 1, label: 'Also change the palette', v: true },
@@ -147,7 +148,7 @@
     mono:        { type: 'tog', label: 'Black & white', v: false },
     strobe:      { type: 'select', label: 'Strobe', opts: [['off', 'Off'], ['beat', 'Every beat'], ['2', 'Every 2nd beat'], ['bar', 'Every bar (4 beats)'], ['8th', 'Double time'], ['free', 'Free-run']], v: 'off', on: v => strobeWarn(v) },
     strobeKind:  { type: 'seg', label: 'Strobe style', opts: [[0, 'White flash'], [1, 'Invert'], [2, 'Blackout gate']], v: 0 },
-    strobeSafe:  { type: 'tog', label: 'Flash safety limit (max 3 flashes a second)', v: true, dev: 1 },
+    strobeSafe:  { type: 'tog', label: 'Safety limit (3 flashes a second)', v: true, dev: 1 },
     beatSrc:     { type: 'seg', label: 'Beat comes from', opts: [['detect', 'The music'], ['tap', 'My taps']], v: 'detect', dev: 1, on: v => { MV.Audio.setDetect(v === 'detect'); tapUI(); } },
     ovShow:      { type: 'select', label: 'Show', opts: [['always', 'Always'], ['every', 'Every so often'], ['drops', 'When the drop hits'], ['off', 'Hidden']], v: 'always', dev: 1 },
     ovPos:       { type: 'select', label: 'Position', opts: [['center', 'Center'], ['bottom', 'Bottom'], ['top', 'Top'], ['bl', 'Bottom left'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tr', 'Top right']], v: 'center', dev: 1, on: () => ovDirty() },
@@ -221,7 +222,7 @@
     [-0.7746806106269, -0.1374168856037], [0.001643721971153, -0.822467633298876], [-1.768778833, -0.001738996],
   ];
   const S = { want: -1, black: 0, blackT: false, beatPh: 0, beatN: 0, scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0, fn: 0, mRot: 0, autoTimer: 0, beatCount: 0, slideT: 0, slideBeat: 0 };
-  const fav = new Set();
+  const fav = new Set(), off = new Set();       // your favorites, and the scenes you turned off (never picked automatically)
   const rip = new Float32Array(18); for (let i = 0; i < 6; i++) rip[i * 3 + 2] = -100;
   let ripI = 0;
 
@@ -252,7 +253,7 @@
     if (!host) continue;
     const d = document.createElement('div');
     d.className = 'sl';
-    d.innerHTML = `<div class="top2"><span class="name" title="Click to lock against randomizing">${p.label}</span><span class="val"></span></div>
+    d.innerHTML = `<div class="top2"><span class="name" title="${p.h ? esc(p.h) + ' ' : ''}Click the name to lock it.">${p.label}</span><span class="val"></span></div>
       ${p.sub || p.h ? `<div class="subl">${p.sub || p.h}</div>` : ''}
       ${p.band !== undefined ? '<i class="bm"><b></b></i>' : ''}
       <input type="range" id="p-${k}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.v}" aria-label="${p.label}">`;
@@ -265,13 +266,14 @@
     inp.addEventListener('dblclick', () => { p.mine = false; p.v = p.t = p.d; syncSliders(true); });
     d.querySelector('.name').addEventListener('click', () => { p.locked = !p.locked; d.classList.toggle('locked', !!p.locked); });
     host.appendChild(d);
-    sliderUI[k] = { inp, val, row: d, meter: d.querySelector('.bm b') };
+    sliderUI[k] = { inp, val, row: d, meter: d.querySelector('.bm b'), pane: host.closest('.pane').dataset.pane };
   }
   function syncSliders(force) {
     const ae = panel.ownerDocument.activeElement;
     for (const k in sliderUI) {
       const p = P[k], e = sliderUI[k];
-      if (!force && (p.drag || ae === e.inp)) continue;
+      if (!force && (p.drag || ae === e.inp || (e.pane !== TAB.name && !TAB.all) || (Math.abs(p.v - e.last) < (p.max - p.min) / 1000 && e.lock === !!p.locked))) continue;
+      e.last = p.v; e.lock = !!p.locked;
       e.inp.value = p.v; e.val.textContent = fmt(k); fill(e.inp, p);
       e.row.classList.toggle('locked', !!p.locked);
     }
@@ -282,7 +284,7 @@
     const d = SEL[k], host = q(`[data-sel="${k}"]`);
     if (!host) continue;
     if (d.type === 'tog') {
-      host.innerHTML = `<label class="tog"><span>${d.label}</span><input type="checkbox" id="s-${k}"><span class="sw"></span></label>`;
+      host.innerHTML = `<label class="tog"${d.h ? ` title="${esc(d.h)}"` : ''}><span>${d.label}</span><input type="checkbox" id="s-${k}"><span class="sw"></span></label>`;
       const inp = host.querySelector('input');
       inp.addEventListener('change', () => handSel(k, inp.checked));
       selUI[k] = () => (inp.checked = !!V[k]);
@@ -290,7 +292,7 @@
       host.innerHTML = `<div class="field stack"><span>${d.label}</span><div class="seg" role="group" aria-label="${d.label}">${d.opts.map((o, i) => `<button data-i="${i}">${o[1]}</button>`).join('')}</div></div>`;
       const bs = host.querySelectorAll('button');
       bs.forEach(b => b.addEventListener('click', () => handSel(k, d.opts[+b.dataset.i][0])));
-      selUI[k] = () => bs.forEach((b, i) => b.classList.toggle('on', d.opts[i][0] === V[k]));
+      selUI[k] = () => bs.forEach((b, i) => { const on = d.opts[i][0] === V[k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     } else {
       host.innerHTML = `<label class="field"><span>${d.label}</span><select id="s-${k}">${d.opts.map((o, i) => `<option value="${i}">${o[1]}</option>`).join('')}</select></label>`;
       const sel = host.querySelector('select');
@@ -320,13 +322,21 @@
   bandHint();
 
   // tabs
-  qa('.tabs button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+  const TAB = { name: 'show', all: false };   // all: every tab is showing (while searching)
+  const scroller = q('.body');
+  // how far the header scrolls before only its lower part is left
+  const headAway = () => -parseFloat(getComputedStyle(q('.top')).top) || 0;
+  scroller.addEventListener('scroll', () => panel.classList.toggle('slim', scroller.scrollTop > headAway() - 12), { passive: true });
+  qa('.tabs button').forEach(b => b.addEventListener('click', () => { if (b.dataset.tab === TAB.name && !TAB.all) scroller.scrollTo({ top: 0, behavior: 'smooth' }); else openTab(b.dataset.tab); }));
   function openTab(name) {
     name = { audio: 'sound', overlay: 'text' }[name] || name;   // names from before 2.1
     if (!q(`.pane[data-pane="${name}"]`)) name = 'show';
-    q('.body').scrollTop = 0;
-    qa('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === name));
+    TAB.name = name;
+    qa('.tabs button').forEach(x => { const on = x.dataset.tab === name; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
     qa('.pane').forEach(x => x.classList.toggle('on', x.dataset.pane === name));
+    scroller.scrollTop = Math.min(scroller.scrollTop, headAway());     // starts at the top, and the header stays as small as it was
+    syncSliders(true);
+    if (name === 'scenes') showScene(S.scene);
     if (name === 'media' && !camsListed) listCams();
   }
 
@@ -338,29 +348,67 @@
   panel.style.setProperty('--shots', `url("${SHOTS}")`); document.documentElement.style.setProperty('--shots', `url("${SHOTS}")`);
   panel.style.setProperty('--shotrows', SHOT_ROWS); document.documentElement.style.setProperty('--shotrows', SHOT_ROWS);
   const catOf = sc => (sc.dance || sc.chat ? 'dance' : sc.grp === 'lights' ? 'lights' : sc.anime ? 'anime' : sc.m ? 'media' : 'fractal');
-  let scFilter = 'all';
+  const SC_GROUPS = [['dance', 'Dance'], ['media', 'Media'], ['fractal', 'Fractals'], ['lights', 'Lights'], ['anime', 'Anime']];
+  let scFilter = 'all', scEdit = false;
   function buildScenes() {
-    const g = q('#scGrid');
-    g.innerHTML = MV.SCENES.map((sc, i) => `<div class="scene${fav.has(i) ? ' fav' : ''}" data-i="${i}" data-cat="${catOf(sc)}${sc.anime ? ' anime' : ''}${sc.m ? ' media' : ''}">
-      <button class="go" aria-label="${sc.name}">${shotHtml(i)}<span>${sc.name}</span></button>
-      <button class="star" aria-label="Favorite ${sc.name}" title="Favorite">★</button></div>`).join('');
+    const tile = i => { const sc = MV.SCENES[i], key = i < 10 ? ` (${(i + 1) % 10})` : ''; return `<div class="scene${fav.has(i) ? ' fav' : ''}" data-i="${i}" data-cat="${catOf(sc)}${sc.anime ? ' anime' : ''}${sc.m ? ' media' : ''}">
+      <button class="go" title="${sc.name}${key}">${shotHtml(i)}<span${sc.name.length > 12 ? ' class="long"' : ''}>${sc.name}</span><i class="ck"></i></button>
+      <button class="star" aria-label="Favorite ${sc.name}" title="Favorite">★</button></div>`; };
+    const all = MV.SCENES.map((_, i) => i);
+    q('#scGrid').innerHTML = SC_GROUPS.map(([g, name]) => `<h4 data-g="${g}"><span>${name}</span><button class="link onlyedit" data-all="${g}"></button></h4>` + all.filter(i => catOf(MV.SCENES[i]) === g).sort((a, b) => (MV.SCENES[b].dance || 0) - (MV.SCENES[a].dance || 0)).map(tile).join('')).join('');
     filterScenes();
+    markOff();
     markScenes();
   }
   function filterScenes() {
     qa('#scFilter button').forEach(b => b.classList.toggle('on', b.dataset.f === scFilter));
     let n = 0;
     qa('.scene').forEach(b => { const ok = scFilter === 'all' || (scFilter === 'fav' ? fav.has(+b.dataset.i) : b.dataset.cat.split(' ').includes(scFilter)); b.hidden = !ok; n += ok; });
+    qa('#scGrid h4').forEach(h => (h.hidden = scFilter !== 'all'));
     q('#scEmpty').hidden = n > 0;
   }
+  // Scenes you turned off never come up by themselves. You can still click them.
+  function markOff() {
+    qa('.scene').forEach(b => { const o = off.has(+b.dataset.i); b.classList.toggle('isoff', o); b.querySelector('.ck').textContent = o ? '' : '✓'; if (scEdit) b.querySelector('.go').setAttribute('aria-pressed', !o); });
+    qa('#scGrid h4 [data-all]').forEach(b => (b.textContent = groupOf(b.dataset.all).some(i => !off.has(i)) ? 'Turn all off' : 'Turn all on'));
+    q('#scInfo').textContent = scEdit ? 'Click a scene to turn it off or on' : off.size ? `${off.size} turned off` : '';
+    q('#bScAll').hidden = !off.size; q('#scLine').hidden = !scEdit && !off.size;
+  }
+  const groupOf = g => MV.SCENES.map((_, i) => i).filter(i => !MV.SCENES[i].chat && catOf(MV.SCENES[i]) === g);
+  function setOff(list, o) {
+    list.forEach(i => (o ? off.add(i) : off.delete(i)));
+    S.deck = null; NX.c = {};                                      // whatever was lined up gets picked again
+    markOff(); deckUI(true); saveSoon();
+  }
+  function editScenes(on) {
+    scEdit = on;
+    q('#scCard').classList.toggle('scedit', on);
+    qa('.scene .go').forEach(b => b.removeAttribute('aria-pressed'));
+    markOff();
+  }
+  // brings a scene into view in the Scenes tab, only when it isn't already
+  function showScene(i) {
+    let c = q(`.scene[data-i="${i}"]`); if (!c) return;
+    if (c.hidden) { scFilter = 'all'; filterScenes(); }
+    const box = scroller.getBoundingClientRect(), r = c.getBoundingClientRect(), bar = q('#scBar');
+    if (r.top >= bar.getBoundingClientRect().bottom && r.bottom <= box.bottom - 6) return;
+    const head = q('.top').offsetHeight - headAway() + bar.offsetHeight;
+    scroller.scrollTop += r.top - box.top - head - (box.height - head - r.height) / 2;
+  }
   q('#scGrid').addEventListener('click', e => {
+    const g = e.target.closest('[data-all]');
+    if (g) { const l = groupOf(g.dataset.all); setOff(l, l.some(i => !off.has(i))); return; }
     const c = e.target.closest('.scene'); if (!c) return;
     const i = +c.dataset.i;
-    if (e.target.closest('.star')) { fav.has(i) ? fav.delete(i) : fav.add(i); c.classList.toggle('fav', fav.has(i)); if (scFilter === 'fav') filterScenes(); saveSoon(); }
+    if (scEdit) { if (i === CHAT) toast(MV.SCENES[i].name + " only shows while you're chatting"); else setOff([i], !off.has(i)); }
+    else if (e.target.closest('.star')) { fav.has(i) ? fav.delete(i) : fav.add(i); c.classList.toggle('fav', fav.has(i)); if (scFilter === 'fav') filterScenes(); saveSoon(); }
     else if (V.pickMode === 'next') queueScene(i);
     else { setScene(i, true, true); deckUI(true); }
   });
-  q('#scFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { scFilter = b.dataset.f; filterScenes(); } });
+  q('#scFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { scFilter = b.dataset.f; filterScenes(); scroller.scrollTop = Math.min(scroller.scrollTop, headAway() + 60); } });
+  q('#bScEdit').addEventListener('click', () => editScenes(true));
+  q('#bScDone').addEventListener('click', () => editScenes(false));
+  q('#bScAll').addEventListener('click', () => { setOff([...off], false); toast('Every scene is on again'); });
   buildScenes();
   // Shows a scene. If its shader isn't ready yet (the first minute after starting), what's on stays on,
   // the panel says it's loading, and the switch happens the moment it can. byHand: you picked it yourself.
@@ -401,9 +449,19 @@
   }
 
   // ---------- randomness ----------
+  // Takes out the scenes you turned off. If that leaves nothing, the first of the wider lists that still has some
+  // is used instead; only when everything is off does the full list come back.
+  function onOnly(list, ...wider) {
+    if (!off.size) return list;
+    for (const l of [list, ...wider, MV.SCENES.map((_, i) => i).filter(i => i !== CHAT)]) { const a = l.filter(i => !off.has(i)); if (a.length) return a; }
+    return list;
+  }
   function scenePool(phase) {
-    const all = MV.SCENES.map((_, i) => i).filter(i => i !== CHAT);
     if (DS.on) return stagePool(phase);
+    return onOnly(poolList(), MV.SCENES.map((_, i) => i).filter(i => i !== CHAT && (MV.Media.hasAny || !MV.SCENES[i].m)));
+  }
+  function poolList() {
+    const all = MV.SCENES.map((_, i) => i).filter(i => i !== CHAT);
     const fr = all.filter(i => !MV.SCENES[i].m);
     const me = all.filter(i => MV.SCENES[i].m);
     switch (V.pool) {
@@ -444,7 +502,7 @@
     const b = V.pace === 'beats', sBox = V.pace === 'secs', k = b ? 'beatN' : 'secN';
     q('#paceNums').hidden = !b && !sBox; q('#paceB').hidden = !b; q('#paceS').hidden = !sBox;
     if (b || sBox) q('#paceNums').innerHTML = PACE_NUMS[V.pace].map(n => `<button data-n="${n}" class="${Math.round(P[k].v) === n ? 'on' : ''}">${n}</button>`).join('');
-    q('#paceHint').textContent = V.pace === 'off' ? 'Scenes only change when you change them.' : V.pace === 'auto' ? 'Each vibe has its own pace, and a big drop can switch early.' : '';
+    q('#paceHint').textContent = V.pace === 'off' ? 'Scenes only change when you do it.' : V.pace === 'auto' ? 'Each vibe has its own pace. Big drops can switch early.' : '';
     deckUI(true);
   }
   const NX = { pin: -1, c: {} };   // pin: a scene you queued yourself; c: the pick for each part of the show
@@ -622,7 +680,7 @@
   q('#bPalRand').addEventListener('click', () => { HAND.add('palMode'); if (PAL.mode !== 'random') setSel('palMode', 'random'); else newPalette(); });
   q('#qPal').addEventListener('click', () => { HAND.add('palMode'); newPalette(); });
   q('#qBlack').addEventListener('click', toggleBlackout);
-  q('#bWipe').addEventListener('click', () => R.clearTrails());
+  q('#bWipe').addEventListener('click', () => { R.clearTrails(); toast('Trails wiped'); });
   const toggleHold = () => { setHold(!S.hold); toast(S.hold ? 'Holding this scene' : 'Scenes are changing again'); };
 
   // ================= AUTO EDIT =================
@@ -691,9 +749,9 @@
     grid.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', PAL.mode === 'preset' && b.dataset.pal === PAL.name));
     const st = q('#palStatus');
     if (st) st.textContent =
-      PAL.mode === 'image' ? (PAL.imgOk ? 'Colors are taken from what\'s on screen and follow every new photo. Press P to remix them.' : `Add a photo or video and the colors will follow it. Using ${PAL.name} until then.`)
-      : PAL.mode === 'random' ? 'A random palette built from color harmony rules. Press P for another.'
-      : 'Click a palette. P steps to the next one.';
+      PAL.mode === 'image' ? (PAL.imgOk ? 'Colors follow your picture.' : `Nothing on screen yet, so it's using ${PAL.name}.`)
+      : PAL.mode === 'random' ? 'Made-up colors that go together.' : '';
+    q('#bPal2').firstChild.textContent = PAL.mode === 'image' && PAL.imgOk ? 'Remix colors ' : PAL.mode === 'preset' ? 'Next palette ' : 'New colors ';
   }
 
   // ================= QUICK VIBES =================
@@ -753,15 +811,17 @@
     if (vb.pals && !HAND.has('palMode')) st.palName = pick(vb.pals);
     if (keepMatch || S.hold || (DS.on && DS.chat)) delete st.scene;       // the look changes now, the scene at its usual moment
     else if (DS.on) st.scene = nextScene();
-    else if (vb.scenes && typeof v.scene !== 'number') st.scene = pick(vb.scenes.filter(i => i !== S.scene));
+    else if (vb.scenes && typeof v.scene !== 'number') st.scene = pick(onOnly(vb.scenes.filter(i => i !== S.scene)));
+    if (off.has(st.scene)) st.scene = pick(scenePool());
     applyState(st);
     qa('#vibes .vibe').forEach(b => b.classList.toggle('on', b.dataset.vibe === name));
+    markLook(null);
     if (!quiet) toast('Vibe: ' + name);
     saveSoon();
   }
   const VIBE_SHOT = { 'Neon city': 12, 'Disco': 29, 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 36, 'Party': 45, 'Kaleido rave': 8, 'Glitchy': 6, 'Anime OP': 31, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 3, 'Scene tour': 10 };
-const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}">${shotHtml(VIBE_SHOT[n] || 0)}${VIBES[n].pals ? `<em style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"></em>` : ''}<b>${esc(n)}</b></button>`;
-  q('#vibes').innerHTML = ['Calm', 'Groovy', 'Wild', 'Special'].map(g => `<h4>${g}</h4><div class="vibes">${Object.keys(VIBES).filter(n => VIBES[n].grp === g).map(vibeHtml).join('')}</div>`).join('');
+const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}"><span class="crop">${shotHtml(VIBE_SHOT[n] || 0)}</span><em${VIBES[n].pals ? ` style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"` : ''}></em><b${n.length > 14 ? ' class="long"' : ''}>${esc(n)}</b></button>`;
+  q('#vibes').innerHTML = ['Calm', 'Groovy', 'Wild', 'Special'].map(g => `<div class="vg"><h4>${g}</h4><div class="vibes">${Object.keys(VIBES).filter(n => VIBES[n].grp === g).map(vibeHtml).join('')}</div></div>`).join('');
   q('#vibes').addEventListener('click', e => { const b = e.target.closest('[data-vibe]'); if (b) applyVibe(b.dataset.vibe); });
 
   // ================= SIMPLE / ALL SETTINGS =================
@@ -806,7 +866,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   function toggleBlackout() {
     S.blackT = !S.blackT;
     q('#qBlack').classList.toggle('on', S.blackT);
-    q('#qBlack').textContent = S.blackT ? 'Bring it back' : 'Blackout';
+    q('#qBlackT').textContent = S.blackT ? 'Bring it back' : 'Blackout';
   }
   q('#bStrobeHold').addEventListener('pointerdown', () => (ST.hold = true));
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => q('#bStrobeHold').addEventListener(ev, () => (ST.hold = false)));
@@ -982,6 +1042,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   function runSearch() {
     const t = sInp.value.trim().toLowerCase();
     panel.classList.toggle('searching', !!t);
+    if (TAB.all !== !!t) { TAB.all = !!t; if (t) syncSliders(true); }
     let shown = 0;
     qa('.pane .card').forEach(card => {
       if (card.tagName === 'DETAILS') { if (t && card.dataset.was === undefined) card.dataset.was = card.open ? 1 : 0; if (t) card.open = true; else if (card.dataset.was !== undefined) { card.open = card.dataset.was === '1'; delete card.dataset.was; } }
@@ -1000,10 +1061,10 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     });
     q('#noResults').hidden = !t || shown > 0;
   }
-  sInp.addEventListener('input', runSearch);
+  sInp.addEventListener('input', () => { runSearch(); scroller.scrollTop = 0; });
   sInp.addEventListener('keydown', e => { if (e.key === 'Escape') findOpen(false); });
   q('#setSearchX').addEventListener('click', () => findOpen(false));
-  qa('.tabs button').forEach(b => b.addEventListener('click', () => { if (!q('#searchBox').hidden) findOpen(false); }));
+  qa('.tabs button').forEach(b => b.addEventListener('click', () => { if (!q('#searchBox').hidden) { findBack = 0; findOpen(false); } }));
 
   // foot of each card: "More options" when it has some, and "Reset" when there's something to reset
   qa('.pane .card').forEach(card => {
@@ -1030,9 +1091,15 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     card.appendChild(f);
   });
   q('#bListen').addEventListener('click', () => openTab('sound'));
-  function findOpen(on) { q('#searchBox').hidden = !on; if (on) sInp.focus(); else if (sInp.value) { sInp.value = ''; runSearch(); } }
+  let findBack = 0;   // where you were before searching
+  function findOpen(on) {
+    if (on === q('#searchBox').hidden) { if (on) findBack = scroller.scrollTop; q('#searchBox').hidden = !on; panel.classList.toggle('finding', on); if (on) scroller.scrollTop = 0; }
+    else if (!on) return;
+    if (on) sInp.focus();
+    else { if (sInp.value) { sInp.value = ''; runSearch(); } scroller.scrollTop = findBack; }
+  }
   q('#bFind').addEventListener('click', () => findOpen(q('#searchBox').hidden));
-  q('#pitchShots').innerHTML = [43, 45, 46].map(shotHtml).join('');
+  q('#pitchShots').innerHTML = shotHtml(45);
   $('#introShots').innerHTML = [36, 45, 8, 35].map(shotHtml).join('');
 
   // ================= ERRORS AND GPU RESETS =================
@@ -1114,12 +1181,31 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     }
     devBusy = false;
   }
+  // ---------- "What MuVis hears" ----------
+  // Six bars and one line of words, about 12 times a second, only while the Sound tab is open.
+  q('#hear').innerHTML = ['Sub', 'Bass', 'Low mid', 'Mid', 'High mid', 'Treble'].map(n => `<div><i><b></b></i>${n}</div>`).join('');
+  const HEAR = { bars: [...qa('#hear b')], at: 0, txt: '' };
+  function hearTick(A, now) {
+    if ((TAB.name !== 'sound' && !TAB.all) || now - HEAR.at < 80) return;
+    HEAR.at = now;
+    for (let i = 0; i < 6; i++) {
+      const v = Math.min(1, A.bands[i] * .75);
+      HEAR.bars[i].style.transform = `scaleY(${Math.max(.03, v).toFixed(3)})`;
+      const m = sliderUI['b' + i].meter; if (m) m.style.transform = `scaleX(${v.toFixed(3)})`;
+    }
+    const sn = MV.Audio.sense, beat = A.bpm && A.steady !== false ? A.bpm + ' BPM' : 'no clear beat';
+    const t = !MV.Audio.active ? 'A demo beat. Pick your music input below.'
+      : sn.sil > 1 ? 'Nothing coming in. Is the music playing?'
+      : ({ breakdown: 'Breakdown', build: 'Building up', drop: 'Drop!' }[sn.phase || sn.section] || 'In the groove') + ', ' + beat;
+    if (t !== HEAR.txt) q('#hearNow').textContent = HEAR.txt = t;
+  }
   function devTick(A) {
     if (devBusy) return;
-    const lvl = q('#devLevel');
-    if (!MV.Audio.isDevice) { lvl.style.width = '0'; return; }
-    const w = Math.round(Math.min(100, (A.raw[0] + A.raw[1] + A.raw[2] + A.raw[3] + A.raw[4]) / 5 * 160)) + '%';
-    if (lvl.style.width !== w) lvl.style.width = w;
+    const lvl = q('#devLevel'), on = MV.Audio.isDevice, use = q('#bDevUse');
+    if (use.classList.contains('hot') === on) { use.classList.toggle('hot', !on); use.textContent = on ? 'Connect again' : 'Listen to this input'; }
+    const w = on ? `scaleX(${Math.min(1, (A.raw[0] + A.raw[1] + A.raw[2] + A.raw[3] + A.raw[4]) / 5 * 1.6).toFixed(2)})` : 'scaleX(0)';
+    if (lvl.dataset.w !== w) lvl.style.transform = lvl.dataset.w = w;
+    if (!on) return;
     if (MV.Audio.ctxState === 'suspended') devStatus(popped ? 'Audio is paused by the browser. Click once in the output window to start it.' : 'Audio is paused by the browser. Click anywhere to start it.', 'err');
     else devStatus('Listening to ' + MV.Audio.label, 'ok');
   }
@@ -1166,7 +1252,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   }
   q('#bSong').addEventListener('click', goSong);
   q('#bTabAudio').addEventListener('click', () => goScreen(true));
-  q('#bAudioStop').addEventListener('click', () => { MV.Audio.stop(); aud.pause(); });
+  q('#bAudioStop').addEventListener('click', () => { MV.Audio.stop(); aud.pause(); toast('Stopped listening. The demo beat is running.'); });
   q('#fAudio').addEventListener('change', e => { if (e.target.files[0]) playSong(e.target.files[0]); e.target.value = ''; });
 
   // ================= MEDIA =================
@@ -1185,7 +1271,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   });
   q('#bScreen').addEventListener('click', () => goScreen(false));
   q('#bBackLib').addEventListener('click', () => { if (MV.Media.lib.items.length) MV.Media.backToLibrary(); else toast('The library is empty'); });
-  q('#bMediaOff').addEventListener('click', () => MV.Media.clear());
+  q('#bMediaOff').addEventListener('click', () => { MV.Media.clear(); toast('Picture turned off'); });
   q('#bAddFiles').addEventListener('click', () => q('#fMedia').click());
   q('#bAddFolder').addEventListener('click', () => q('#fFolder').click());
   q('#bPrev').addEventListener('click', () => MV.Media.prev());
@@ -1325,11 +1411,12 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   }
   function stagePool(phase) {
     const vb = vibeDef(), own = (vb && vb.scenes) || [];
-    if ((phase || DS.phase) === 'dance' && hasFootage()) return vb && vb.dance ? vb.dance :  [...new Set([...DANCE_ONLY, ...(own.length ? own.filter(i => DANCE.includes(i)) : DANCE)])];
+    if ((phase || DS.phase) === 'dance' && hasFootage()) return onOnly(vb && vb.dance ? vb.dance :  [...new Set([...DANCE_ONLY, ...(own.length ? own.filter(i => DANCE.includes(i)) : DANCE)])], DANCE, MV.SCENES.map((s, i) => (s.m && i !== CHAT ? i : -1)).filter(i => i >= 0));
     // breaks: the vibe's own abstract scenes, topped up with the heavy ones
     const h = own.filter(i => !DANCE.includes(i) && i !== 10 && i !== 12 && i !== 23);
     const pool = [...new Set([...h, ...MV.HEAVY])];
-    return !hasFootage() || V.stageHide ? pool.filter(i => !MV.SCENES[i].m) : pool;
+    const fits = i => i !== CHAT && !((!hasFootage() || V.stageHide) && MV.SCENES[i].m);
+    return onOnly(pool.filter(fits), MV.SCENES.map((_, i) => i).filter(i => fits(i) && !DANCE.includes(i)));
   }
   function stageOn(v) {
     Object.assign(DS, { on: !!v, phase: 'dance', chat: false, t: 0, len: 0, due: false });
@@ -1373,9 +1460,10 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     panel.dataset.mode = m;
     q('#modes').hidden = !DS.on;
     qa('#modes [data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', b.dataset.mode === m); });
-    q('#stageOff').hidden = DS.on; q('#stageOnBox').hidden = !DS.on;
-    const live = MV.Media.live, st = DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again below.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet. Share your window or start a camera.';
-    if (q('#stageSrc').textContent !== st) q('#stageSrc').textContent = st;
+    q('#stageOff').hidden = DS.on; q('#stageOnBox').hidden = q('#lvClear').hidden = !DS.on;
+    q('#stageAlert').hidden = !DS.on || hasFootage(); q('#poolHint').hidden = !DS.on;
+    const live = MV.Media.live, st = DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet';
+    if (q('#stageSrc').textContent !== st) q('#stageSrc').textContent = q('#stageMsg').textContent = st;
   }
   qa('#modes [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   q('#bStage').addEventListener('click', () => { setSel('stage', true); if (!hasFootage()) goScreen(false); });
@@ -1410,18 +1498,18 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const loading = S.want >= 0 ? MV.SCENES[S.want].name : '';
     const sub = loading ? 'Loading ' + loading + '…' : [VB.name, m === 'chat' ? 'staying on you' : m === 'break' ? 'break' : m === 'dance' && cur.dance ? 'you\'re on' : ''].filter(Boolean).join(', ') || 'Your own mix';
     const head = pl.kind === 'hold' ? 'Held' : pl.kind === 'chat' ? 'Chatting' : pl.kind === 'break' ? 'Break next' : pl.kind === 'back' ? 'Back to you' : 'Next';
-    const when = pl.kind === 'hold' ? 'Stays here until you press play' : pl.kind === 'chat' ? 'Stays on you until you pick Dancing or Break' : pl.kind === 'none' ? 'whenever you press skip' : pl.beats != null ? inBeats(pl) : about(pl.s);
+    const when = pl.kind === 'hold' ? 'Stays until you press play' : pl.kind === 'chat' ? 'Stays on you until you switch' : pl.kind === 'none' ? 'whenever you press skip' : pl.beats != null ? inBeats(pl) : about(pl.s);
     const key = [cur.name, sub, head, nx && nx.name, when, S.hold].join('|');
     if (key === PL.shown && !force) return;
     PL.shown = key;
-    q('#vibeNow').textContent = VB.name ? VB.name + ': ' + VIBES[VB.name].d.replace(/^./, c => c.toLowerCase()) : 'Each one sets the scenes, colors, pace and transitions';
+    q('#vibeNow').textContent = VB.name ? VB.name + ': ' + VIBES[VB.name].d.replace(/^./, c => c.toLowerCase()) : 'Sets the scenes, colors, pace and transitions';
     q('#nowName').textContent = cur.name; q('#nowSub').textContent = sub; shot(q('#nowShot'), S.scene);
     const quiet = pl.kind === 'hold' || pl.kind === 'chat';
     q('#deck').classList.toggle('quiet', quiet);
-    q('#nextHead').textContent = head; q('#nextName').textContent = nx ? nx.name : ''; q('#nextWhen').textContent = when;
+    q('#nextHead').textContent = head; q('#nextName').textContent = nx ? nx.name : 'no other scene is on'; q('#nextWhen').textContent = when;
+    q('#bNextPic').style.visibility = nx ? '' : 'hidden';
     if (nx) shot(q('#nextShot'), pl.scene);
-    q('#bHold').classList.toggle('on', !!S.hold); q('#bHold').setAttribute('aria-pressed', !!S.hold);
-    q('#bHold').title = q('#bHold').ariaLabel = S.hold ? 'Let scenes change again (A)' : 'Hold this scene (A)';
+    qa('.bHold').forEach(b => { b.classList.toggle('on', !!S.hold); b.setAttribute('aria-pressed', !!S.hold); b.title = b.ariaLabel = S.hold ? 'Let scenes change again (A)' : 'Hold this scene (A)'; });
     qa('.scene').forEach(b => b.classList.toggle('next', !quiet && +b.dataset.i === pl.scene));
   }
   // skip: go to what the deck says is next, right now
@@ -1431,11 +1519,13 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (pl.kind === 'back' || pl.kind === 'chat') return setMode('dance');
     randomize(true); deckUI(true);
   }
-  q('#bHold').addEventListener('click', toggleHold);
-  q('#bSkip').addEventListener('click', skipNow);
+  qa('.bHold').forEach(b => b.addEventListener('click', toggleHold));
+  qa('.bSkip').forEach(b => b.addEventListener('click', skipNow));
+  q('#bNowPic').addEventListener('click', () => { openTab('scenes'); showScene(S.scene); });
+  q('#bNextPic').addEventListener('click', () => { openTab('scenes'); showScene(+q('#nextShot').dataset.i); });
   q('#bOther').addEventListener('click', swapNext);
   q('#nextWhen').addEventListener('click', () => {                                               // straight to where you set it
-    openTab('show'); const c = q('#paceCard'); c.scrollIntoView({ block: 'start' }); c.classList.add('look'); setTimeout(() => c.classList.remove('look'), 1200);
+    openTab('show'); const c = q('#paceCard'); c.scrollIntoView({ block: 'nearest' }); c.classList.add('look'); setTimeout(() => c.classList.remove('look'), 1200);
   });
 
   // live picture settings
@@ -1498,7 +1588,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   function toggleUI() {
     if (popped) return;
     if (document.body.classList.contains('clean')) { setClean(false); return; }
-    document.body.classList.toggle('hideui');
+    const hide = document.body.classList.toggle('hideui');
+    if (hide) { toast('Controls hidden. Press H to bring them back.'); idleSoon(); }
   }
   function setClean(on) {
     if (popped) return;
@@ -1508,20 +1599,20 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   $('#fab').addEventListener('click', toggleUI);
   q('#qHide').addEventListener('click', () => { if (popped) dock(); else toggleUI(); });
   q('#bClean').addEventListener('click', () => { setClean(true); toastAfterClean(); });
+  // says how to get back: when it starts, and again when you click the clean picture
+  let tipT;
   function toastAfterClean() {
-    const t = $('#toastMain');
-    document.body.classList.remove('clean');
-    toast('Clean output. Press O or Esc, or double-click, to bring the controls back.', 2500);
-    document.body.classList.add('clean');
-    t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500);
+    const t = $('#toastMain'), c = document.body.classList;
+    t.textContent = 'Press O or Esc, or double-click, to bring the controls back.';
+    c.add('tip'); t.classList.add('show');
+    clearTimeout(tipT); tipT = setTimeout(() => { t.classList.remove('show'); c.remove('tip'); }, 2500);
   }
+  canvas.addEventListener('click', () => { if (document.body.classList.contains('clean') && !popped) toastAfterClean(); });
   canvas.addEventListener('dblclick', () => { if (document.body.classList.contains('clean')) setClean(false); });
 
   let idleT;
-  addEventListener('pointermove', () => {
-    document.body.classList.remove('idle'); clearTimeout(idleT);
-    idleT = setTimeout(() => document.body.classList.add('idle'), 2200);
-  });
+  function idleSoon() { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2200); }
+  ['pointermove', 'pointerdown'].forEach(ev => addEventListener(ev, idleSoon));
 
   function fullscreen() {
     if (popped) return toast('Click the output window and press F there.');
@@ -1533,7 +1624,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   // ---------- pop-out controls ----------
   function popOut() {
     if (popped && ctlWin && !ctlWin.closed) { ctlWin.focus(); return; }
-    const w = window.open('', 'muvis-controls', 'width=420,height=940');
+    const z = store.get('muvis.pop.v1') || { w: 420, h: 940 }, at = scroller.scrollTop;
+    const w = window.open('', 'muvis-controls', `width=${z.w},height=${z.h}`);
     if (!w) return toast('Pop-up blocked. Allow pop-ups for this page and try again.', 5000);
     ctlWin = w;
     const d = w.document;
@@ -1543,7 +1635,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const st = d.createElement('style'); st.textContent = $('#muvis-css').textContent; d.head.appendChild(st);
     document.querySelectorAll('link[rel=stylesheet][href^="https:"]').forEach(l => { const n = d.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; d.head.appendChild(n); });
     d.body.appendChild(d.adoptNode(panel));
-    popped = true;
+    popped = true; scroller.scrollTop = at;
+    let zT; w.addEventListener('resize', () => { clearTimeout(zT); zT = setTimeout(() => { if (w.innerWidth > 300 && w.innerHeight > 300) store.set('muvis.pop.v1', { w: w.innerWidth, h: w.innerHeight }); }, 400); });
     document.body.classList.add('clean');
     document.body.classList.remove('hideui');
     q('#bPop').textContent = 'Dock controls';
@@ -1557,8 +1650,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   }
   function dock() {
     if (!popped) return;
-    popped = false;
-    try { document.body.appendChild(document.adoptNode(panel)); } catch (e) { location.reload(); return; }
+    popped = false; const at = scroller.scrollTop;
+    try { document.body.appendChild(document.adoptNode(panel)); scroller.scrollTop = at; } catch (e) { location.reload(); return; }
     document.body.classList.remove('clean');
     const w = ctlWin; ctlWin = null;
     if (w && !w.closed) w.close();
@@ -1580,7 +1673,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       if (P[k].mine && kind === 'full') o.mine.push(k);
     }
     for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
-    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.off = [...off]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
     return o;
   }
   function applyState(o) {
@@ -1604,7 +1697,9 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (o.folds) for (const id in o.folds) { const d = q('#' + id); if (d) d.open = !!o.folds[id]; }
     if (o.ov) setOverlayContent(o.ov);
     palUI();
-    if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); buildScenes(); }
+    if (o.off) { off.clear(); o.off.forEach(i => MV.SCENES[i] && off.add(i)); S.deck = null; NX.c = {}; }
+    if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); }
+    if (o.fav || o.off) buildScenes();
     if (typeof o.scene === 'number') setScene(o.scene, true);
     if (o.dev) devPref = o.dev;
     syncSliders(true); autoUI();
@@ -1622,20 +1717,67 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const b64d = s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
 
+  // ---------- your looks ----------
+  const LK = { edit: false, on: null };
+  const looks = () => store.get(PKEY) || {};
+  const lookCss = o => (Array.isArray(o.palStops) && o.palStops.length === 5 ? MV.Palette.css(o.palStops) : MV.Palette.css(MV.Palette.named(MV.Palette.NAMED[o.palName] ? o.palName : 'Synthwave')));
+  const lookShot = o => shotHtml(MV.SCENES[o.scene] ? o.scene : 0);
+  function markLook(n) { LK.on = n; qa('#presetList .vibe').forEach(b => b.classList.toggle('on', b.dataset.load === n)); }
   function renderPresets() {
-    const mine = store.get(PKEY) || {};
-    const rows = Object.keys(mine).map(n => ({ n, b: 0 }));
-    q('#presetList').innerHTML = rows.map(r => `<div class="preset"><span>${esc(r.n)}${r.b ? ' <small style="color:var(--dim)">built-in</small>' : ''}</span><button data-load="${esc(r.n)}" data-b="${r.b}">Load</button>${r.b ? '' : `<button class="del" data-del="${esc(r.n)}">Delete</button>`}</div>`).join('');
+    const m = looks(), names = Object.keys(m), list = q('#presetList');
+    list.classList.toggle('edit', LK.edit);
+    list.innerHTML = names.map((n, i) => (LK.edit
+      ? `<div class="lookrow">${lookShot(m[n])}<input data-name="${esc(n)}" value="${esc(n)}" maxlength="40" aria-label="Rename ${esc(n)}"><button class="btn sm" data-del="${esc(n)}">Delete</button></div>`
+      : `<button class="vibe" data-load="${esc(n)}" title="${esc(n)}${i < 9 ? ` (Shift+${i + 1})` : ''}"><span class="crop">${lookShot(m[n])}</span><em style="background:${lookCss(m[n])}"></em><b${n.length > 13 ? ' class="long"' : ''}>${esc(n)}</b></button>`)).join('');
+    q('#lookEmpty').hidden = names.length > 0;
+    q('#lookMore').hidden = !LK.edit;
+    q('#bLookEdit').textContent = LK.edit ? 'Done' : names.length ? 'Edit' : 'Paste one';
+    markLook(LK.on);
+  }
+  function loadLook(n) {
+    const o = Object.assign({ instant: false }, looks()[n]), sc = o.scene, stay = S.hold || (DS.on && DS.chat);
+    if (!o.app) return;
+    delete o.scene;
+    applyState(o);
+    if (!stay && MV.SCENES[sc]) setScene(sc, true, true);
+    markLook(n); deckUI(true); save();
+    toast('Loaded ' + n + (stay ? (S.hold ? '. The scene is still held.' : '. The scene stays while you chat.') : ''));
+  }
+  function renameLook(from, to) {
+    const m = looks(); to = to.trim();
+    if (!to || to === from || !m[from]) return renderPresets();
+    if (m[to]) { toast('You already have a look called ' + to); return renderPresets(); }
+    store.set(PKEY, Object.fromEntries(Object.entries(m).map(([k, v]) => [k === from ? to : k, v])));   // keeps its place
+    if (LK.on === from) LK.on = to;
+    renderPresets(); toast('Renamed to ' + to);
   }
   q('#presetList').addEventListener('click', e => {
     const l = e.target.closest('[data-load]'), d = e.target.closest('[data-del]');
-    if (l) { if (l.dataset.b === '1') applyVibe(l.dataset.load); else { applyState(Object.assign({ instant: false }, (store.get(PKEY) || {})[l.dataset.load])); toast('Loaded ' + l.dataset.load); save(); } }
-    if (d) { const m = store.get(PKEY) || {}; delete m[d.dataset.del]; store.set(PKEY, m); renderPresets(); }
+    if (l) loadLook(l.dataset.load);
+    if (d && !d.classList.contains('bad')) {                       // asks first, and forgets you asked after a moment
+      d.classList.add('bad'); d.textContent = 'Really?';
+      setTimeout(() => { if (d.isConnected) { d.classList.remove('bad'); d.textContent = 'Delete'; } }, 3000);
+    } else if (d) { const m = looks(); delete m[d.dataset.del]; store.set(PKEY, m); renderPresets(); toast('Deleted ' + d.dataset.del); }
   });
+  q('#presetList').addEventListener('change', e => { if (e.target.dataset.name) renameLook(e.target.dataset.name, e.target.value); });
+  q('#presetList').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.name) e.target.blur(); });
+  function newLook(on) {
+    q('#lookNew').hidden = !on; q('#bLookSave').hidden = on;
+    if (!on) return;
+    const m = looks(), base = VB.name || MV.SCENES[S.scene].name, inp = q('#presetName'); let n = base;
+    for (let i = 2; m[n]; i++) n = base + ' ' + i;
+    inp.value = n; lookName(); inp.focus(); inp.select();
+  }
+  const lookName = () => (q('#bPresetSave').textContent = looks()[q('#presetName').value.trim()] ? 'Replace' : 'Save');
+  q('#presetName').addEventListener('input', lookName);
+  q('#presetName').addEventListener('keydown', e => { if (e.key === 'Enter') q('#bPresetSave').click(); else if (e.key === 'Escape') newLook(false); });
+  q('#bLookSave').addEventListener('click', () => newLook(true));
+  q('#bLookCancel').addEventListener('click', () => newLook(false));
+  q('#bLookEdit').addEventListener('click', () => { LK.edit = !LK.edit; q('#lookMore').hidden = !LK.edit; if (!LK.edit) q('#presetText').hidden = true; renderPresets(); });
   q('#bPresetSave').addEventListener('click', () => {
-    const name = q('#presetName').value.trim() || 'Preset ' + new Date().toLocaleTimeString();
-    const m = store.get(PKEY) || {}; m[name] = snapshot('look'); store.set(PKEY, m);
-    q('#presetName').value = ''; renderPresets(); toast('Saved ' + name);
+    const name = q('#presetName').value.trim() || 'Look ' + (Object.keys(looks()).length + 1);
+    const m = looks(); m[name] = snapshot('look'); store.set(PKEY, m);
+    newLook(false); LK.on = name; renderPresets(); toast('Saved ' + name);
   });
   async function copyText(text) {
     try { await panel.ownerDocument.defaultView.navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
@@ -1643,21 +1785,21 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   q('#bExport').addEventListener('click', async () => {
     const t = q('#presetText'), txt = JSON.stringify(snapshot('look'));
     t.hidden = false; t.value = txt; t.select();
-    toast((await copyText(txt)) ? 'Preset copied to the clipboard' : 'Copy the text in the box');
+    toast((await copyText(txt)) ? 'Copied. Paste it anywhere to keep or share it.' : 'Copy the text in the box');
   });
   q('#bImport').addEventListener('click', () => {
     const t = q('#presetText');
-    if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a preset into the box, then click Import again'); return; }
-    try { applyState(JSON.parse(t.value)) ? toast('Preset imported') : toast('That isn\'t a MuVis preset'); }
-    catch (e) { toast('That text couldn\'t be read as a preset'); }
+    if (t.hidden || !t.value.trim()) { t.hidden = false; t.value = ''; t.focus(); toast('Paste a look into the box, then press Paste one in again'); return; }
+    try { applyState(JSON.parse(t.value)) ? toast('Look loaded. Press Save this look to keep it.') : toast('That isn\'t a MuVis look'); }
+    catch (e) { toast('That text couldn\'t be read as a look'); }
   });
   q('#bReset').addEventListener('click', () => {
-    HAND.clear(); VB.name = null; NX.pin = -1; NX.c = {}; S.hold = false;
+    HAND.clear(); VB.name = null; NX.pin = -1; NX.c = {}; S.hold = false; off.clear(); markOff(); markLook(null);
     qa('#vibes .vibe').forEach(b => b.classList.remove('on'));
     for (const k in P) { P[k].v = P[k].t = P[k].d; P[k].locked = P[k].mine = false; }
     for (const k in SEL) if (!SEL[k].dev) setSel(k, SEL[k].v);
     PAL.name = 'Synthwave';
-    setScene(0, true); syncSliders(true); R.clearTrails(); toast('Reset to defaults');
+    setScene(0, true); syncSliders(true); R.clearTrails(); toast('Everything is back to normal. Your favorites and saved looks are still here.', 4000);
   });
 
   function obsLink() {
@@ -1673,7 +1815,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (V.bandMode !== 'auto') ps.set('bands', 'manual');
     const bg = [0, 1, 2, 3, 4, 5].map(i => (+P['b' + i].v).toFixed(2));
     if (bg.some(x => x !== '1.00')) ps.set('bg', bg.join(','));
-    ps.set('p', b64e(JSON.stringify(snapshot('look'))));
+    ps.set('p', b64e(JSON.stringify(Object.assign(snapshot('look'), off.size ? { off: [...off] } : {}, V.pool === 'fav' ? { fav: [...fav] } : {}))));
     if (OV.title || OV.tag) {
       const ov = { title: OV.title, tag: OV.tag, V: {}, P: {} };
       for (const k in SEL) if (k.startsWith('ov')) ov.V[k] = V[k];
@@ -1726,7 +1868,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const t = e.target;
     if (t && t.matches && t.matches('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(), digit = e.shiftKey && !(k >= '0' && k <= '9') && /^Digit([1-9])$/.exec(e.code || '');
+    if (digit) { const n = Object.keys(looks())[digit[1] - 1]; if (n) loadLook(n); return; }
     if ((k === ' ' || k === 'enter') && t && t.matches && t.matches(':focus-visible') && t.closest('button, summary, input')) return;
     if (k === ' ') { e.preventDefault(); e.shiftKey ? S.prevScene !== undefined && setScene(S.prevScene, false, true) : skipNow(); }
     else if (k >= '1' && k <= '9') setScene(+k - 1, false, true);
@@ -1926,8 +2069,9 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const panelVisible = popped || !(document.body.classList.contains('hideui') || document.body.classList.contains('clean'));
     if (panelVisible) {
       devTick(A);
-      for (let i = 0; i < 6; i++) { const m = sliderUI['b' + i].meter; if (m) m.style.width = Math.min(100, A.bands[i] * 75) + '%'; }
+      hearTick(A, now);
       beatDot.style.opacity = .15 + A.beat * .85;
+      if (!panel.classList.contains('slim')) {
       const cw = mini.canvas.width, ch = mini.canvas.height, n = 25, bw = cw / n;
       mini.clearRect(0, 0, cw, ch);
       mini.fillStyle = accCss;
@@ -1938,6 +2082,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
         mini.fillRect(i * bw + 1, (ch - h) / 2, bw - 4, h);
       }
       mini.globalAlpha = 1;
+      }
     }
     frames++; fpsT += dt; uiT += dt;
     if (uiT > .25) {
@@ -1999,5 +2144,5 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   stageUI(); deckUI(true);
   requestAnimationFrame(frame);
 
-  MV.app = { randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL, AQ, NX, HAND, plan, setMode };   // handy from the console
+  MV.app = { off, setOff, scenePool, stagePool, upNext, nextScene, loadLook, openTab, randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL, AQ, NX, HAND, plan, setMode };   // handy from the console
 })();
