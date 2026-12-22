@@ -61,7 +61,7 @@ MV.Audio = (() => {
     node.connect(gainN);
     if (audible) node.connect(ctx.destination);
     active = true; label = name;
-    peak.fill(.3); floor.fill(.1);
+    peak.fill(.3); floor.fill(.1); barReset();
     Object.assign(SN, { section: 'groove', high: 0, pk: 0, tr: 0, lull: 0, inSec: 0, sil: 0 });
     Object.assign(TP, { bpm: 0, conf: 0, cand: 0, candN: 0, next: 0, hitR: .5 }); odfN = 0;
     MV.emit && MV.emit('audio', label);
@@ -159,15 +159,16 @@ MV.Audio = (() => {
   //    going through breakdowns (softly), so everything that counts beats stays in time.
   let onAn = null, onBuf = null, onPrev = null, wk = null, wkLast = 0;
   const RATE = 100, HIST = 600;
-  const odf = new Float32Array(HIST);
+  const odf = new Float32Array(HIST), odfLo = new Float32Array(HIST);   // all hits, and mostly just the kick and bass
+  let odfT = 0;
   let odfW = 0, odfN = 0;
   const TP = { bpm: 0, conf: 0, cand: 0, candN: 0, next: 0, lastPoll: 0, lastEst: 0, mean: 0, dev: 1, v1: 0, v2: 0,
-               lastOnset: 0, lastFire: 0, silentSince: 0, px: 0, py: 0, beatAt: 0, beatHit: false, hitR: .5, perr: .25 };
+               lastOnset: 0, lastFire: 0, silentSince: 0, off: 0, beatAt: 0, beatHit: false, hitR: .5, perr: .25 };
 
   const WORKLET = `
   class MVOnset extends AudioWorkletProcessor {
     constructor(){ super(); this.hop = Math.round(sampleRate / ${RATE}); this.n = 0; this.a = 0; this.b = 0; this.h = 0;
-      this.eL = 0; this.eH = 0; this.pL = 0; this.pH = 0; this.aL = .01; this.aH = .01; this.buf = []; this.kL = 1 - Math.exp(-2 * Math.PI * 160 / sampleRate); this.kH = 1 - Math.exp(-2 * Math.PI * 2500 / sampleRate); }
+      this.eL = 0; this.eH = 0; this.pL = 0; this.pH = 0; this.aL = .01; this.aH = .01; this.buf = []; this.low = []; this.kL = 1 - Math.exp(-2 * Math.PI * 160 / sampleRate); this.kH = 1 - Math.exp(-2 * Math.PI * 2500 / sampleRate); }
     process(inputs){
       const ch = inputs[0];
       if (ch && ch.length) {
@@ -182,9 +183,10 @@ MV.Audio = (() => {
             const L = Math.sqrt(this.eL / this.n), H = Math.sqrt(this.eH / this.n);
             this.aL += (L - this.aL) * .01; this.aH += (H - this.aH) * .01;
             const quiet = Math.max(L, H) < 1e-4;
-            this.buf.push(quiet ? 0 : Math.max(0, L - this.pL) / (this.aL + 1e-4) + .4 * Math.max(0, H - this.pH) / (this.aH + 1e-4));
+            const dl = quiet ? 0 : Math.max(0, L - this.pL) / (this.aL + 1e-4), dh = quiet ? 0 : .4 * Math.max(0, H - this.pH) / (this.aH + 1e-4);
+            this.buf.push(dl + dh); this.low.push(dl + .3 * dh);
             this.pL = L; this.pH = H; this.eL = this.eH = 0; this.n = 0;
-            if (this.buf.length >= 4) { this.port.postMessage({ v: this.buf, t: currentTime }); this.buf = []; }
+            if (this.buf.length >= 4) { this.port.postMessage({ v: this.buf, lo: this.low, t: currentTime }); this.buf = []; this.low = []; }
           }
         }
       }
@@ -201,10 +203,10 @@ MV.Audio = (() => {
       const mute = ctx.createGain(); mute.gain.value = 0;
       analyser.connect(wk); wk.connect(mute); mute.connect(ctx.destination);   // keeps it running, makes no sound
       wk.port.onmessage = e => {
-        const { v, t } = e.data;
+        const { v, lo, t } = e.data;
         wkLast = performance.now();
         const lag = Math.max(0, (ctx.currentTime - t) * 1000);
-        for (let i = 0; i < v.length; i++) pushOdf(v[i], wkLast - lag - (v.length - 1 - i) * (1000 / RATE));
+        for (let i = 0; i < v.length; i++) pushOdf(v[i], wkLast - lag - (v.length - 1 - i) * (1000 / RATE), lo[i]);
       };
     } catch (e) { wk = null; }
   }
@@ -230,19 +232,59 @@ MV.Audio = (() => {
     return 2.2 * Math.exp(-ph * 30) + .6 * Math.exp(-hp * 40) + Math.random() * .15;
   }
 
+  // ---------- which beat is the "one" ----------
+  // Chords, bass notes and crashes tend to change on the first beat of a bar. Once per beat, compare the
+  // notes with the beat before and keep score for each of the four beats. Needs no extra audio work.
+  const BAR = { n: -1, one: 0, conf: 0, at: 0, wait: 0, acc: new Float32Array(4), low: 0, lowAvg: 0, sum: new Float32Array(6), k: 0, prev: null, pcs: null };
+  function barReset() { BAR.acc.fill(0); BAR.conf = 0; BAR.wait = 0; BAR.prev = null; }
+  const unit = v => { let m = 0, e = 0; for (const x of v) m += x; m /= v.length; for (let i = 0; i < v.length; i++) { v[i] -= m; e += v[i] * v[i]; } e = Math.sqrt(e) + 1e-6; for (let i = 0; i < v.length; i++) v[i] /= e; return v; };
+  const differ = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return (1 - d) * .5; };
+  function barTick(planned) {
+    const per = TP.bpm ? 60000 / TP.bpm : 0;
+    if (!per) { BAR.n = -1; BAR.conf = 0; out.bar = 0; out.barConf = 0; return; }
+    const step = BAR.at ? Math.max(1, Math.round((planned - BAR.at) / per)) : 1;   // counts beats missed in a stall too
+    BAR.at = planned; BAR.n = (BAR.n + step) & 3;
+    if (active && BAR.k > 1) {
+      if (!BAR.pcs) { BAR.pcs = new Int8Array(freq.length); for (let i = 1; i < freq.length; i++) BAR.pcs[i] = ((Math.round(12 * Math.log2(i * ctx.sampleRate / analyser.fftSize / 440)) % 12) + 12) % 12; }
+      const a = binOf(200), b = binOf(1700), c = binOf(38), d = binOf(220), notes = new Float32Array(12), bass = new Float32Array(d - c), lev = new Float32Array(6);
+      for (let i = a; i < b; i++) { const v = freq[i] / 255; notes[BAR.pcs[i]] += v * v * v * v * v * v; }
+      for (let i = c; i < d; i++) { const v = freq[i] / 255; bass[i - c] = v * v * v * v; }
+      for (let i = 0; i < 6; i++) lev[i] = BAR.sum[i] / BAR.k;
+      unit(notes); unit(bass);
+      if (BAR.prev && step === 1) {
+        let jump = 0; for (let i = 0; i < 6; i++) jump += Math.max(0, lev[i] - BAR.prev.lev[i]) / 6;
+        score((BAR.n + 3) & 3, 1.5 * differ(notes, BAR.prev.notes) + .4 * differ(bass, BAR.prev.bass) + .6 * jump + Math.max(0, BAR.low - BAR.lowAvg));   // what we just heard was the beat before
+      }
+      BAR.lowAvg += (BAR.low - BAR.lowAvg) * .15;
+      BAR.prev = { notes, bass, lev };
+    }
+    BAR.sum.fill(0); BAR.k = 0; BAR.low = 0;
+    out.bar = (BAR.n - BAR.one + 4) & 3; out.barConf = active ? BAR.conf : 1;
+  }
+  function score(i, v) {
+    const A = BAR.acc; let best = 0, second = -1, sum = 0;
+    for (let k = 0; k < 4; k++) A[k] *= .985;
+    A[i] += v;
+    for (let k = 0; k < 4; k++) { sum += A[k]; if (A[k] > A[best]) best = k; }
+    for (let k = 0; k < 4; k++) if (k !== best && A[k] > second) second = A[k];
+    if (best !== BAR.one && A[best] > A[BAR.one] * 1.12) { if (++BAR.wait >= 4) { BAR.one = best; BAR.wait = 0; } } else BAR.wait = 0;
+    BAR.conf = best === BAR.one ? (A[best] - second) / (sum / 4 + 1e-6) * Math.min(1, sum / 1.2) : 0;
+  }
+
   // planned: when this beat was due (for checking afterwards whether a real hit landed on it)
   function fire(strength, onset, planned) {
     TP.lastFire = performance.now();
     if (TP.beatAt) TP.hitR += ((TP.beatHit ? 1 : 0) - TP.hitR) * .06;
     TP.beatAt = planned || TP.lastFire; TP.beatHit = !!onset;
     out.hitRate = TP.hitR;
+    barTick(TP.beatAt);
     out.beat = Math.max(out.beat, Math.min(1, strength));
     beatListeners.forEach(f => { try { f(onset); } catch (e) { console.error(e); } });
   }
 
   // one onset-strength sample (at time tMs); finds drum hits and keeps the beat grid in phase
-  function pushOdf(v, tMs) {
-    odf[odfW] = v; odfW = (odfW + 1) % HIST; odfN++;
+  function pushOdf(v, tMs, lo = v) {
+    odf[odfW] = v; odfLo[odfW] = lo; odfT = tMs; odfW = (odfW + 1) % HIST; odfN++;
     TP.mean += (v - TP.mean) * .02;
     TP.dev += (Math.abs(v - TP.mean) - TP.dev) * .02;
     const prev = TP.v1, isPeak = TP.v1 > TP.v2 && TP.v1 >= v;
@@ -257,16 +299,7 @@ MV.Audio = (() => {
     if (TP.bpm) {
       const per = 60000 / TP.bpm;
       if (!TP.next) return;
-      // phase lock: where do the hits fall relative to the grid? steer the grid onto them
-      let ph = (at - TP.next) / per; ph -= Math.round(ph);
-      TP.perr += (Math.abs(ph) - TP.perr) * .05;
-      out.phaseErr = TP.perr;
       if (TP.beatAt && Math.abs(at - TP.beatAt) < per * .2 && strength > .25) { TP.beatHit = true; out.beat = Math.max(out.beat, .45 + strength * .6); }
-      const w = strength * strength;                              // big hits (the kick) steer, small ones barely
-      TP.px += (Math.cos(ph * 6.2832) * w - TP.px) * .12;
-      TP.py += (Math.sin(ph * 6.2832) * w - TP.py) * .12;
-      const mag = Math.hypot(TP.px, TP.py), mph = Math.atan2(TP.py, TP.px) / 6.2832;
-      if (mag > .08 && Math.abs(mph) > .06) { TP.next += mph * per * .3; TP.px *= .7; TP.py *= .7; }
       const eNext = at - TP.next, ePrev = at - (TP.next - per);
       if (Math.abs(eNext) < per * .2) {
         // a hit right around the predicted beat: play the beat on the hit and pull the grid in
@@ -291,32 +324,35 @@ MV.Audio = (() => {
     let e0 = 0;
     for (let i = 0; i < N; i++) { x[i] = Math.max(0, x[i] - m); e0 += x[i] * x[i]; }
     if (e0 < 1e-9) return;
+    // round each hit off a little, so a tempo that falls between two samples still lines up with itself
+    for (let n = 0; n < 2; n++) { let p = 0; for (let i = 0; i < N; i++) { const c = x[i]; x[i] = .25 * p + .5 * c + .25 * (i + 1 < N ? x[i + 1] : 0); p = c; } }
+    e0 = 0; for (let i = 0; i < N; i++) e0 += x[i] * x[i];
     const minL = Math.floor(RATE * 60 / 185), maxL = Math.ceil(RATE * 60 / 68);
-    const top = Math.min(maxL * 4 + 1, Math.floor(N * .7)), r = new Float32Array(maxL * 4 + 2);
-    for (let L = minL; L <= top; L++) {
+    const top = Math.min(maxL * 4 + 4, Math.floor(N * .75)), r = new Float32Array(top + 3);
+    for (let L = minL >> 1; L <= top; L++) {
       let acc = 0;
       for (let i = L; i < N; i++) acc += x[i] * x[i - L];
       r[L] = acc / (N - L);
     }
-    const norm = e0 / N;
-    let best = -1, bestS = -1;
-    for (let L = minL; L <= maxL; L++) {
-      const bpm = RATE * 60 / L;
-      const prior = Math.exp(-.5 * (Math.log2(bpm / 115) / .9) ** 2);
-      // the real beat also lines up two and four beats later; a lucky rhythm inside a breakbeat doesn't
-      const r4 = 4 * L <= top ? r[4 * L] : r[2 * L];
-      const sc = (r[L] + .5 * r[2 * L] + .6 * r4) * (.55 + .45 * prior);
+    const norm = e0 / N, at = l => { const i = Math.floor(l), f = l - i; return r[i] * (1 - f) + r[i + 1] * f; };
+    // The real beat lines up with itself one, two, three and four beats later. A rhythm that only
+    // looks like a beat (every beat and a half, say) falls out of step on some of those.
+    const W = [.7, 1, .3, 1];
+    let best = 0, bestS = -1;
+    for (let L = minL; L <= maxL; L += .25) {
+      let sum = 0, w = 0;
+      for (let k = 0; k < 4; k++) if (L * (k + 1) <= top) { sum += W[k] * at(L * (k + 1)); w += W[k]; }
+      const sc = sum / w * (.7 + .3 * Math.exp(-.5 * Math.log2(RATE * 60 / L / 126) ** 2));
       if (sc > bestS) { bestS = sc; best = L; }
     }
-    if (best < 0) return;
-    // kick-snare patterns repeat every two beats, which can win over the beat itself: take the faster
-    // reading when it's nearly as strong and still a normal tempo
-    const h = Math.round(best / 2);
-    if (h >= minL && RATE * 60 / h <= 160 && r[h] > .55 * r[best]) best = h;
-    const a = r[best - 1] || 0, b = r[best], c = r[best + 1] || 0;
-    const off = (a - 2 * b + c) !== 0 ? .5 * (a - c) / (a - 2 * b + c) : 0;
-    const cand = RATE * 60 / (best + Math.max(-.5, Math.min(.5, off)));
-    const conf = Math.max(0, Math.min(1, r[best] / norm));
+    if (best < 1 || bestS <= 0) return;
+    // twice as fast is just as strong, and still a normal tempo: then that's the beat
+    if (best / 2 >= minL && RATE * 60 / (best / 2) <= 150 && at(best / 2) > .8 * at(best)) best /= 2;
+    // read it off four beats at once, for an exact tempo
+    let fine = best, fineS = -1;
+    for (let l = best * .985; l <= best * 1.015; l += best * .001) { const v = l * 4 <= top ? at(l * 4) + at(l * 2) : at(l * 2); if (v > fineS) { fineS = v; fine = l; } }
+    const cand = RATE * 60 / fine;
+    const conf = Math.max(0, Math.min(1, at(best) / norm));
     TP.conf += (conf - TP.conf) * .3;
     if (conf < .12) return;                                       // not rhythmic enough to say: keep what we have
 
@@ -332,6 +368,32 @@ MV.Audio = (() => {
     if (SN.section === 'drop' && SN.inSec < 6) return;
     if (TP.cand && Math.abs(cand / TP.cand - 1) < .03) { if (++TP.candN >= 4) { TP.bpm = cand; TP.candN = 0; if (TP.conf > .3 && SN.pulse > .08) newSong(); } }   // a real change, seen for ~2 s
     else { TP.cand = cand; TP.candN = 1; }
+  }
+
+  // Where in the bar's grid do the kick and bass land? Lays the last few seconds of them over one beat and
+  // finds the spot where they pile up. Off-beat hats and stabs can be just as loud, but they aren't down there.
+  const FB = 24, fh = new Float32Array(FB);
+  function lockPhase() {
+    if (!TP.bpm || !TP.next) return;
+    const n = Math.min(odfN, 400), per = 60000 / TP.bpm, step = 1000 / RATE;
+    if (n < 250) return;
+    let m = 0; for (let i = 0; i < n; i++) m += odfLo[(odfW - n + i + HIST) % HIST]; m /= n;
+    fh.fill(0);
+    for (let i = 0; i < n; i++) {
+      const x = Math.max(0, odfLo[(odfW - n + i + HIST) % HIST] - m); if (!x) continue;
+      let k = ((odfT - (n - 1 - i) * step - TP.next) / per) % 1; if (k < 0) k += 1; k *= FB;
+      const a = Math.floor(k), f = k - a; fh[a % FB] += x * x * (1 - f); fh[(a + 1) % FB] += x * x * f;
+    }
+    let sum = 0, best = 0, bv = -1; const h = i => fh[(i - 1 + FB) % FB] + 2 * fh[i % FB] + fh[(i + 1) % FB];
+    for (let i = 0; i < FB; i++) { const v = h(i); sum += v; if (v > bv) { bv = v; best = i; } }
+    if (sum <= 0) return;
+    let second = 0; for (let d = 4; d <= FB - 4; d++) second = Math.max(second, h((best + d) % FB));
+    if ((bv - second) / (sum / FB) < .5) { TP.off = 0; return; }              // no clear spot (a breakdown, a drum fill): keep the grid as it is
+    const l = h((best + FB - 1) % FB), r = h((best + 1) % FB), pk = l - 2 * bv + r;
+    let d = (best + (pk ? .5 * (l - r) / pk : 0)) / FB; if (d > .5) d -= 1;     // how far off the grid is, in beats
+    TP.perr += (Math.abs(d) - TP.perr) * .3; out.phaseErr = TP.perr;
+    if (Math.abs(d) < .1) { TP.next += d * per * .35; TP.off = 0; }
+    else if (++TP.off >= 2) { TP.next += d * per; TP.off = 0; barReset(); }    // sitting on the wrong spot: move over
   }
 
   function poll() {
@@ -350,13 +412,14 @@ MV.Audio = (() => {
     if (now - TP.silentSince > 8000) { TP.bpm = 0; TP.conf = 0; TP.cand = 0; TP.next = 0; }   // long silence: forget the tempo
     if (!detect) return;                                          // tap tempo is in charge
     if (!active) { TP.bpm = 124; TP.conf = .9; TP.hitR = .9; }    // demo signal: exactly its own tempo
-    else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); }
+    else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); lockPhase(); }
     out.bpm = Math.round(TP.bpm);
     out.tempoConf = TP.conf;
     out.steady = TP.bpm > 0 && (TP.conf > .3 || SN.pulse > .08);   // a beat you could actually clap to
     if (!TP.bpm) return;
     const per = 60000 / TP.bpm;
-    if (!TP.next || TP.next < now - per * 2) TP.next = now + per * .5;
+    if (!TP.next) TP.next = now + per * .5;
+    else if (TP.next < now - per) TP.next += per * Math.floor((now - TP.next) / per);   // after a stall: skip ahead, stay in time
     if (now >= TP.next) {
       // no hit landed on this beat (a breakdown, a quiet bar): keep time, softly
       const due = TP.next;
@@ -373,7 +436,7 @@ MV.Audio = (() => {
   const SN = { section: 'groove', lift: .55, pk: 0, top: 0, tr: 0, high: 0, pulse: .1, hi: 0, hiMin: 1, lull: 0, inSec: 0, sil: 0, song: 0 };
   const senseListeners = [];
   const tell = what => senseListeners.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
-  function newSong() { Object.assign(SN, { section: 'groove', high: 0, lull: 0, inSec: 0 }); SN.song++; tell('song'); }
+  function newSong() { barReset(); Object.assign(SN, { section: 'groove', high: 0, lull: 0, inSec: 0 }); SN.song++; tell('song'); }
   function sense(dt) {
     const lo = (rawB[0] + rawB[1]) * .5, hi = (rawB[3] + rawB[4] + rawB[5]) / 3, ease = (a, b, sec) => a + (b - a) * Math.min(1, dt / sec);
     if (lo + hi + rawB[2] < .08) { SN.sil += dt; SN.lift = ease(SN.lift, .2, 1.5); return; }
@@ -418,6 +481,8 @@ MV.Audio = (() => {
       rawB[5] = .2 + .12 * Math.sin(t * 3.1) + .12 * Math.random() * Math.exp(-((t * 248 / 60) % 1) * 4);
     }
 
+    for (let i = 0; i < nb; i++) BAR.sum[i] += rawB[i];
+    BAR.k++; BAR.low = Math.max(BAR.low, (rawB[0] + rawB[1]) * .5);
     if (live) sense(dt); else { SN.section = 'groove'; SN.lift += (.62 - SN.lift) * Math.min(1, dt); }
 
     // per-band levels: auto = each band evened out on its own, manual = your gains
@@ -470,7 +535,7 @@ MV.Audio = (() => {
     get ctxState() { return ctx ? ctx.state : 'none'; },
     // tap tempo: switch off detection and fire beats from an external clock
     setDetect(v) { detect = v; },
-    forceBeat(bpm) { out.beat = 1; if (bpm) { out.bpm = Math.round(bpm); TP.bpm = bpm; } beatListeners.forEach(f => f(true)); },
+    forceBeat(bpm) { out.beat = 1; if (bpm) { out.bpm = Math.round(bpm); TP.bpm = bpm; out.steady = true; } barTick(performance.now()); beatListeners.forEach(f => f(true)); },
     onBeat: f => beatListeners.push(f),
     onSense: f => senseListeners.push(f),   // 'drop' or 'song'
     sense: SN,
