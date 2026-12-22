@@ -416,7 +416,7 @@ MV.Audio = (() => {
     else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); lockPhase(); }
     out.bpm = Math.round(TP.bpm);
     out.tempoConf = TP.conf;
-    out.steady = TP.bpm > 0 && (TP.conf > .42 || (TP.conf > .25 && SN.pulse > .1));   // a beat you could actually clap to
+    out.steady = TP.bpm > 0 && (TP.conf > .34 || (TP.conf > .2 && SN.pulse > .08));   // a beat you could actually clap to
     if (!TP.bpm) return;
     const per = 60000 / TP.bpm;
     if (!TP.next) TP.next = now + per * .5;

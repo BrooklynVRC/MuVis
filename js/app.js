@@ -529,7 +529,7 @@
     if (S.want >= 0) { S.pending = null; return false; }                                          // one is already on its way
     if (reason === 'drop' || reason === 'chaos') { if (pc.mine || now - (S.pickedAt || -1e9) < 20000) return false; }   // your count and your pick come first
     if (DS.on && V.breaks !== 'off' && hasFootage() && (DS.due || stageLen() - DS.t < guardSecs())) { S.pending = null; S.pendingAt = 0; return false; }   // about to switch anyway
-    if ((SX.t < 1 && !pc.mine) || now - (S.lastSceneAt || 0) < sceneGap()) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
+    if ((SX.t < 1 && !pc.mine) || now - (S.lastSceneAt || 0) < sceneGap() - 40) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
     S.pending = null; S.pendingAt = 0;
     randomize(true);
     return true;
@@ -1384,7 +1384,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (DS.lost) { DS.lost = false; setMode(DS.wasChat ? 'chat' : 'dance', true); }
     if (S.hold || DS.chat || V.breaks === 'off') { DS.due = false; return; }
     DS.t += dt;
-    if (!DS.due && DS.t >= stageLen() && !(waitsForDrop() && DS.t < stageLen() + 20)) { DS.due = true; DS.dueAt = now; }
+    if (!DS.due && DS.t >= stageLen() - .04 && !(waitsForDrop() && DS.t < stageLen() + 20)) { DS.due = true; DS.dueAt = now; }
     // switches on the next "one" (see onBeat); with no beat, it just goes
     if (DS.due && now - DS.dueAt > (beatLive() ? 4 * beatSecs() * 1000 + 400 : 1500)) stageSwitch(now - DS.dueAt > 6000);
   }
@@ -1881,7 +1881,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const rdt = Math.min(2, (now - (S.lastTick || now)) / 1000); S.lastTick = now;   // real time, even when frames are slow
     if (autoOn() && pace().secs) {
       S.autoTimer += rdt;
-      if (S.autoTimer >= pace().secs) { S.autoTimer = 0; S.pendingAt = now; if (pace().mine) autoScene('timer'); else S.pending = 'timer'; }   // your seconds: right on time; Auto: on the next beat
+      if (S.autoTimer >= pace().secs - .02) { S.autoTimer = 0; S.pendingAt = now; if (pace().mine) autoScene('timer'); else S.pending = 'timer'; }   // your seconds: right on time; Auto: on the next beat
     }
     // a waiting scene change happens on the next beat; with no beat for 2 s it just happens
     if (S.pending && now - (S.lastBeatAt || 0) > 2000 && now - (S.pendingAt || now) > 2000) autoScene(S.pending);
