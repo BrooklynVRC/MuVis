@@ -2087,8 +2087,14 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     S.eF = energy();
     S.hit = (S.hit || 0) * Math.exp(-dt * .9);                    // a drop lands with a couple of seconds of extra glow
     const eF = S.eF;
-    // a slower count for scenes that change shape on the beat: one step per beat, at most about 1.5 a second (and it keeps going without a beat)
-    if ((S.lastBeatAt !== STEP.beat && now - STEP.at > 640) || now - STEP.at > 2600) { STEP.beat = S.lastBeatAt; STEP.at = now; STEP.n = (STEP.n + 1) % 4096; if (STEP.n % 4 === 0) STEP.bar = now; }
+    // a slower count for scenes that change shape on the beat: every beat, or every other one above ~94 BPM, so at most
+    // about 1.5 a second; every 4th step starts on the first beat of a bar. Keeps going without a beat.
+    const stepTo = n => { STEP.at = now; STEP.n = n % 4096; if (STEP.n % 4 === 0) STEP.bar = now; };
+    if (S.lastBeatAt !== STEP.beat) {
+      STEP.beat = S.lastBeatAt;
+      const every = beatSecs() < .64 ? 2 : 1, n = Math.floor(S.beatN / every);
+      if (S.beatN % every === 0 && now - STEP.at > 600 && n % 4096 !== STEP.n) stepTo(n);
+    } else if (now - STEP.at > 2600) stepTo(STEP.n + 1);
     R.draw(S.scene, MV.Audio.spec, {
       T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
