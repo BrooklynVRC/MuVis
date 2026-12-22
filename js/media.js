@@ -16,7 +16,7 @@ MV.Media = (() => {
     followAudio: false,  // current video's soundtrack drives the visuals
     advance: 'timer',    // manual | timer | beats | videoEnd
     shuffle: false,
-    liveH: 1080,         // tallest live picture to take in (0 = full size)
+    liveH: 1440,         // tallest live picture to take in (0 = full size)
     liveFps: 60,
     mirrorCam: 'auto',   // auto: mirror webcams, but not virtual cameras (OBS, VRChat...), whose text would read backwards
     gentle: true,        // easy on the eyes: no glitch/flash in random transitions

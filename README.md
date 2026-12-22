@@ -98,8 +98,9 @@ MuVis finds the beat the way DJ software does, not by watching for loud bass:
 - It works out the tempo from the last 6 seconds of hits and holds it steady. Small drifts are followed smoothly; half-time, double-time and other readings of the same groove are ignored; a real tempo change has to hold for a couple of seconds before it's accepted.
 - Beats come from a steady grid at that tempo, pulled into line with the actual drum hits. The grid keeps going softly through breakdowns, so scene changes, auto edit, strobes and transitions stay in time, and the hits themselves still punch.
 - With no clear beat (ambient, spoken word) the BPM tag disappears and the visuals follow the hits as they come. **Tap tempo** overrides it any time.
+- It also follows the shape of the song: groove, breakdown, build and drop. Motion and glow ease off in a breakdown, climb through the build and land on the drop. A short silence or a real tempo change counts as a new song.
 
-Everything automatic waits for the music: timed scene changes, drops and chaos land on a beat, never in the middle of another transition, and at least 8 beats apart (longer in a dance stream). Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
+Everything automatic waits for the music: scene changes, drops and chaos land on a beat, and on **Auto** they never cut into another transition and stay at least 8 beats apart (longer in a dance stream). If you set your own number of beats or seconds, that number is followed exactly. Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
 
 ## Frequency bands
 
@@ -140,11 +141,13 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 - **Chatting (C):** a clean, calm picture that stays on you until you pick something else. No scene changes, flashes or strobe.
 - **Break (X):** heavier, abstract effects while you rest.
 
-**Breaks** can be *Only when I press*, *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (footage at 720p and 30 fps, effects drawn at a lower resolution).
+**Breaks** can be *Only when I press*, *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (30 fps, with effects drawn at a lower resolution).
+
+**Sharp footage:** footage comes in at up to 1440p (Media → Live footage → More options → *Live picture size*), and scenes that show you directly are drawn close to full size even when the computer is busy. Auto quality lowers the abstract scenes first.
 
 - **How clear you are** trades effects for cleaner footage. **Hide my footage during breaks** keeps you off screen while you rest.
 - **From inside any app** (desktop app): Ctrl+Alt+X break, Ctrl+Alt+C chat, Ctrl+Alt+N next scene.
-- **If the footage drops out,** effects keep running. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
+- **If the footage drops out,** or the graphics driver resets, effects keep running or come right back. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
 - Pop out the controls and pin that window in a VR desktop overlay to see what's on and what's next while you dance.
 - **Dance scenes:** *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you), *Clean View* (used for Chatting).
 
@@ -201,7 +204,8 @@ The overlay is drawn into the picture itself, so OBS, recordings and transparent
 At the top is the **Now / Next deck**: what's on, what comes next, and roughly when. The next scene really is the next one; only the moment can come early, on a big drop.
 
 - **Hold (A)** keeps the current scene until you press it again. **Skip (Space)** switches to the next one right away; Shift+Space goes back.
-- **Swap** picks a different next scene. In the Scenes tab, press **Next** on any scene to queue it.
+- **Swap** picks a different next scene. Click the countdown to jump to where the timing is set.
+- **Clicking a scene** (top of the Scenes tab) either *Shows it now* or *Plays it next*. A scene that's still loading says so and appears as soon as it's ready. In a dance stream, a break never cuts in right after you pick a scene.
 
 The tabs: **Show** (dance stream, vibes, intensity, pace) · **Scenes** (every scene with a picture, filters and favorites) · **Look** (colors, glow, motion, trails, strobe) · **Sound** · **Media** (live footage, photos, videos) · **Text** (your name or logo) · **Output** (OBS, quality, recording, saved looks, shortcuts).
 
@@ -219,6 +223,8 @@ The Show tab has **one-click vibes**. Each one is a full identity, not just a st
 | Dreamy | candy haze, bokeh, petals, dissolves | dream pop, soft vocals |
 | Deep space | hyperspace, nebulas, fractal dives, zooms | deep house, ambient electronic |
 | Retro VHS | tape wobble, synthwave sun, grain, bitshifts | synthwave, lo-fi, 80s |
+| Neon city | night streets, neon outlines, rain, long light trails | hip-hop, R&B, future bass |
+| Disco | mirror balls, warm bokeh, light rings | disco, funk, nu-disco |
 | Party | club lights, neon streaks, shockwaves on drops | house, pop, dance |
 | Kaleido rave | mirrored mandalas that fold on every beat | techno, trance |
 | Glitchy | datamosh, stutters, pixel sorting | dubstep, glitch, hyperpop |
@@ -226,9 +232,11 @@ The Show tab has **one-click vibes**. Each one is a full identity, not just a st
 | Anime | cel shading, sakura petals, sparkles | lighter pop |
 | Shonen hype | speed lines, bold colors, shattering cuts | fast rock, metal, drum & bass |
 
-Plus Photo slideshow, B&W strobe rave and Scene tour.
+Plus Photo slideshow, B&W strobe rave and Scene tour. They're grouped as Calm, Groovy, Wild and Special, and each vibe has its own set of dance scenes for dance streams.
 
-**Match the music** (the switch above the vibes) listens to what's playing (how hard and steady the beat is, the tempo, how busy and how bright the sound is), picks the vibe that fits, and changes vibe when the music changes. It shows what it's hearing under the buttons, waits a bit before switching so it doesn't flip-flop, and re-checks when a new song starts. Within any vibe, beat flashes, color split and glow also follow the song's energy: quieter parts calm down and drops hit harder.
+**What you set stays set.** A slider you move or a palette you pick is left alone by Randomize, Chaos and automatic vibe changes, until you pick a vibe yourself. Lock a slider (click its name) and it survives that too.
+
+**Match the music** (the switch below the vibes) listens to what's playing (how hard and steady the beat is, the tempo, how busy and how bright the sound is), picks the vibe that fits, and changes vibe when the music changes. It shows what it's hearing under the buttons, waits a bit before switching so it doesn't flip-flop, and re-checks when a new song starts. Within any vibe, beat flashes, color split and glow also follow the song's energy: quieter parts calm down and drops hit harder.
 
 ## Flash guard
 
@@ -241,9 +249,7 @@ Beats, motion, glitches and bitshifts keep their punch. The strobe is a separate
 
 ## Transitions and smoothness
 
-**Show → How the show runs**
-
-- **Scene transition:** how one scene turns into the next.
+- **Scene transition** (Show → Scene changes): how one scene turns into the next.
   - **Morph:** the old frame flows along the new effect's own motion while the new scene's brightest shapes surface first.
   - **Bitshift:** rows slide in quantized steps and the colors crunch down.
   - **Glitch slice:** slices jolt and split color on the beat.
@@ -264,9 +270,9 @@ Each vibe sets its own transition personality: Chill morphs and melts, Dreamy di
 
 ## Pace and randomness
 
-All on the Show tab, under **How the show runs**:
+On the Show tab, under **Scene changes** and **How the show runs**:
 
-- **Change scenes:** never, slowly, normal or fast. Each vibe has its own base pace, which More options shows as *Change every*, in seconds or beats.
+- **How often:** *Never*, *Auto* (each vibe has its own pace, and a big drop can switch early), *Beats* or *Seconds*. Beats has quick buttons for 4, 8, 16, 32 and 64 and a slider from 2 to 128. Seconds goes from 3 to 180. Your own number is counted exactly.
 - **Order:** random, no repeats, or in order. The **Scene tour** vibe plays every scene for 20 seconds each.
 - **Chaos** makes small random changes on every beat. Click a slider's name to lock it, so nothing changes it.
 - **Randomize (R)** at the bottom of the panel moves on with new settings, and **New colors (P)** changes the palette.

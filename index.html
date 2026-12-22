@@ -82,10 +82,15 @@ body.popped { overflow: hidden; background: var(--solid); }
 .dtx span { color: var(--dim); font-size: 13px; }
 .dbar { height: 4px; margin: 12px 0; border-radius: 4px; background: var(--surf3); overflow: hidden; }
 .dbar i { display: block; height: 100%; background: var(--acc); transform-origin: left; transform: scaleX(0); transition: transform .3s linear; }
-.dnext { display: flex; align-items: center; gap: 12px; }
+.seg.nums { margin-top: 8px; } .seg.nums button { font-variant-numeric: tabular-nums; }
+.dnext { min-height: 41px; display: flex; align-items: center; gap: 12px; }
 .dnext .shot { width: 72px; }
 .dnext .dtx b { font-size: 14px; font-weight: 600; letter-spacing: 0; }
 .dnext .dtx span { font-variant-numeric: tabular-nums; }
+#nextWhen { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+#nextWhen:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+#paceCard { scroll-margin-top: 10px; }
+.card.look { box-shadow: 0 0 0 2px var(--sel); transition: box-shadow .2s; }
 #nextHead { color: var(--dim); font-weight: 500; }
 .deck.quiet .dnext .shot, .deck.quiet #bOther, .deck.quiet #nextName { display: none; }
 .deck.quiet .dbar { opacity: .4; }
@@ -208,6 +213,8 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 
 /* ---------- vibes, scenes, palettes ---------- */
 .vibes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+h4 { margin: 14px 0 7px; font-size: 13px; font-weight: 500; color: var(--dim); }
+#vibes h4:first-child { margin-top: 0; }
 .vibe { display: flex; flex-direction: column; text-align: left; padding: 0 0 8px; background: var(--surf2); border: 0; border-radius: 12px; overflow: hidden; }
 .vibe .shot { width: 100%; aspect-ratio: 16/9; border-radius: 0; }
 .vibe em { height: 4px; }
@@ -223,18 +230,18 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 .scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
 .scene { position: relative; }
 .scene .go { display: block; width: 100%; padding: 0; background: none; border: 0; text-align: left; border-radius: 9px; }
-.scene .go span { display: block; padding: 4px 2px 0; font-size: 12.5px; line-height: 1.25; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene .go span { display: block; height: 24px; padding: 4px 20px 0 1px; font-size: 12px; letter-spacing: -.01em; line-height: 1.25; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene .go:hover span { color: var(--ink); }
 .scene .go:hover .shot { filter: brightness(1.15); }
 .scene.on .shot { box-shadow: 0 0 0 2px var(--surf), 0 0 0 4px var(--sel); }
 .scene.on .go span { color: var(--ink); font-weight: 600; }
 .scene.next::after { content: "Next"; position: absolute; left: 5px; top: 5px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: var(--sel); color: var(--selink); pointer-events: none; }
-.scene .star, .scene .q { position: absolute; top: 4px; border: 0; opacity: 0; background: rgba(10, 10, 14, .8); }
-.scene .star { right: 4px; width: 26px; height: 24px; padding: 0; border-radius: 7px; color: #fff; }
-.scene .q { left: 4px; height: 24px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 600; }
-.scene:hover .star, .scene:hover .q, .scene:focus-within .star, .scene:focus-within .q, .scene.fav .star { opacity: 1; }
+.scene.loading .shot { animation: pulse .7s ease-in-out infinite alternate; }
+.scene.loading::before { content: "Loading"; position: absolute; z-index: 1; left: 5px; top: 5px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: rgba(10,10,14,.85); pointer-events: none; }
+@keyframes pulse { from { filter: brightness(.45); } to { filter: brightness(1.1); } }
+.scene .star { position: absolute; right: -2px; bottom: 0; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: #6d6c78; font-size: 14px; }
+.scene .star:hover { background: var(--surf3); color: var(--ink); }
 .scene.fav .star { color: #ffd257; }
-.scene.next .q { display: none; }
 .empty { color: var(--dim); }
 
 .palnow { height: 18px; border-radius: 9px; margin: 0 0 4px; }
@@ -363,7 +370,7 @@ body.desktop .webonly { display: none !important; }
       <div class="dbar"><i id="nextBar"></i></div>
       <div class="dnext">
         <i class="shot" id="nextShot"></i>
-        <div class="dtx"><b><span id="nextHead">Next</span> <span id="nextName" style="color:var(--ink);font-size:14px"></span></b><span id="nextWhen"></span></div>
+        <div class="dtx"><b><span id="nextHead">Next</span> <span id="nextName" style="color:var(--ink);font-size:14px"></span></b><button id="nextWhen" type="button" title="Change how often scenes switch"></button></div>
         <button class="btn sm" id="bOther" title="Pick a different next scene">Swap</button>
       </div>
     </section>
@@ -416,9 +423,20 @@ body.desktop .webonly { display: none !important; }
         <p class="hint deskonly">From inside any app: <i>Ctrl+Alt+X</i> break, <i>Ctrl+Alt+C</i> chat, <i>Ctrl+Alt+N</i> next scene.</p>
       </div>
 
+      <div class="card" id="paceCard">
+        <h3>Scene changes</h3>
+        <div data-sel="pace"></div>
+        <div class="seg nums" id="paceNums" role="group" aria-label="How many" hidden></div>
+        <div class="sliders" data-g="paceB" id="paceB" hidden></div>
+        <div class="sliders" data-g="paceS" id="paceS" hidden></div>
+        <p class="hint" id="paceHint"></p>
+        <div data-sel="sceneX"></div>
+        <div data-sel="order"></div>
+      </div>
+
       <div class="card" data-nofoot>
         <h3>Vibe <small id="vibeNow">Each one sets the scenes, colors, pace and transitions</small></h3>
-        <div id="vibes" class="vibes"></div>
+        <div id="vibes"></div>
         <div data-sel="match" style="margin-top:12px"></div>
         <p class="hint" id="matchInfo"></p>
       </div>
@@ -427,10 +445,6 @@ body.desktop .webonly { display: none !important; }
         <h3>How the show runs</h3>
         <div class="sliders" data-g="power"></div>
         <div class="power"><span>Calm</span><span>Full on</span></div>
-        <div data-sel="pace"></div>
-        <div data-sel="sceneX"></div>
-        <div data-sel="order"></div>
-        <div data-sel="auto"></div>
         <div class="sliders" data-g="random"></div>
         <div data-sel="chaosMode"></div>
         <div class="sliders" data-g="trans"></div>
@@ -443,15 +457,16 @@ body.desktop .webonly { display: none !important; }
     <!-- SCENES -->
     <section data-pane="scenes" class="pane">
       <div class="card" data-nofoot>
+        <div data-sel="pickMode" style="margin-bottom:14px"></div>
         <div class="chips" id="scFilter">
           <button data-f="all" class="on">All</button><button data-f="dance">Dance</button><button data-f="media">Media</button><button data-f="fractal">Fractals</button><button data-f="lights">Lights</button><button data-f="anime">Anime</button><button data-f="fav">Favorites</button>
         </div>
         <div class="scenes" id="scGrid"></div>
-        <p class="empty" id="scEmpty" hidden>No favorites yet. Point at a scene and press ★.</p>
+        <p class="empty" id="scEmpty" hidden>No favorites yet. Press the ★ next to a scene's name.</p>
       </div>
       <div class="card" data-nofoot>
         <div data-sel="pool"></div>
-        <p class="hint">Click a scene to show it now, or press <i>Next</i> on it to queue it up. While a dance stream is on, it picks from its own scenes.</p>
+        <p class="hint">While a dance stream is on, it picks from its own scenes. You can still click any scene.</p>
       </div>
     </section>
 
@@ -655,7 +670,7 @@ body.desktop .webonly { display: none !important; }
       <div class="card" data-nofoot>
         <h3>Panel and help</h3>
         <label class="tog" style="margin-top:0"><span>Always show every option</span><input type="checkbox" id="s-all"><span class="sw"></span></label>
-        <p class="hint">Click a slider's name to lock it, so nothing changes it. Double-click a slider to reset it.</p>
+        <p class="hint">Anything you set by hand stays put until you pick another vibe. Click a slider's name to lock it for good, or double-click the slider to reset it.</p>
         <div class="row" style="margin-top:12px"><button class="btn grow" id="bErr">Copy error report</button><button class="btn ghost" id="bReset">Reset everything</button></div>
       </div>
     </section>

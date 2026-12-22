@@ -69,7 +69,7 @@ MV.Renderer = (canvas, onError) => {
   let lastReady = -1;
   function start(n) {
     if (progs[n]) return progs[n];
-    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n));
+    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n + '\n#define PHOTO ' + (MV.SCENES[n].m ? 1 : 0)));
     return (progs[n] = { p: link(vs, fs), fs, ready: false, failed: false });
   }
   function poll(n) {
@@ -80,7 +80,7 @@ MV.Renderer = (canvas, onError) => {
     wrap(e.p);
     gl.useProgram(e.p);
     e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
-    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11);
+    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12);
     e.ready = true;
     return true;
   }
@@ -109,6 +109,7 @@ MV.Renderer = (canvas, onError) => {
     if (poll(n)) { lastReady = n; return progs[n].p; }
     return lastReady >= 0 ? progs[lastReady].p : null;
   }
+  const failed = n => !!(progs[n] && progs[n].failed);
   function isReady(n) { return !!(progs[n] && progs[n].ready); }
 
   const vao = gl.createVertexArray();
@@ -192,8 +193,8 @@ MV.Renderer = (canvas, onError) => {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   }
 
-  // ----- short footage history (dance stream): six small copies, about 90 ms apart, all on the GPU -----
-  const HW = 640, HH = 360, HN = 6;
+  // ----- short footage history (dance stream): eight small copies, about 90 ms apart, all on the GPU -----
+  const HW = 640, HH = 360, HN = 8;
   let hist = null, histI = 0, histAt = 0;
   function recordHistory(now, slot) {
     if (now - histAt < 90) return;
@@ -226,9 +227,17 @@ MV.Renderer = (canvas, onError) => {
     const s = Math.round(scale * 20) / 20;
     const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
     if (w !== tw || h !== th) {
-      tg.concat(frz ? [frz] : []).forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
+      // carry the picture over (and the frozen frame a transition is using), so a size change is never seen
+      const old = tg.length ? { a: tg[cur], frz, w: tw, h: th } : null, all = tg.concat(frz ? [frz] : []);
       tg = [target(w, h), target(w, h)];
       frz = target(w, h);
+      cur = 0;
+      if (old) for (const [from, to] of [[old.a, tg[0]], [old.frz, frz]]) {
+        gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.f);
+        gl.blitFramebuffer(0, 0, old.w, old.h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      all.forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
       tw = w; th = h;
     }
   }
@@ -254,9 +263,9 @@ MV.Renderer = (canvas, onError) => {
       gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
       gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
       gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, frz.t);
-      if (scene >= 43) for (let i = 0; i < 3; i++) {
+      if (scene >= 43) for (let i = 0; i < 4; i++) {
         gl.activeTexture(gl.TEXTURE9 + i);
-        gl.bindTexture(gl.TEXTURE_2D, hist ? hist[(histI - 1 - i * 2 + HN) % HN].t : mediaTex[texA]);
+        gl.bindTexture(gl.TEXTURE_2D, hist ? hist[(histI - i * 2 + HN) % HN].t : mediaTex[texA]);
       }
       sp.set('R', tw, th);
       for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }
@@ -293,5 +302,5 @@ MV.Renderer = (canvas, onError) => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, prepare, recordHistory, clearTrails, isReady, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, prepare, recordHistory, clearTrails, isReady, failed, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
 };

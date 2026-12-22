@@ -62,6 +62,7 @@ MV.Audio = (() => {
     if (audible) node.connect(ctx.destination);
     active = true; label = name;
     peak.fill(.3); floor.fill(.1);
+    Object.assign(SN, { section: 'groove', high: 0, pk: 0, tr: 0, lull: 0, inSec: 0, sil: 0 });
     Object.assign(TP, { bpm: 0, conf: 0, cand: 0, candN: 0, next: 0, hitR: .5 }); odfN = 0;
     MV.emit && MV.emit('audio', label);
   }
@@ -291,8 +292,8 @@ MV.Audio = (() => {
     for (let i = 0; i < N; i++) { x[i] = Math.max(0, x[i] - m); e0 += x[i] * x[i]; }
     if (e0 < 1e-9) return;
     const minL = Math.floor(RATE * 60 / 185), maxL = Math.ceil(RATE * 60 / 68);
-    const r = new Float32Array(maxL * 2 + 2);
-    for (let L = minL; L <= Math.min(maxL * 2 + 1, N - 1); L++) {
+    const top = Math.min(maxL * 4 + 1, Math.floor(N * .7)), r = new Float32Array(maxL * 4 + 2);
+    for (let L = minL; L <= top; L++) {
       let acc = 0;
       for (let i = L; i < N; i++) acc += x[i] * x[i - L];
       r[L] = acc / (N - L);
@@ -302,7 +303,9 @@ MV.Audio = (() => {
     for (let L = minL; L <= maxL; L++) {
       const bpm = RATE * 60 / L;
       const prior = Math.exp(-.5 * (Math.log2(bpm / 115) / .9) ** 2);
-      const sc = (r[L] + .5 * (r[2 * L] || 0)) * (.55 + .45 * prior);
+      // the real beat also lines up two and four beats later; a lucky rhythm inside a breakbeat doesn't
+      const r4 = 4 * L <= top ? r[4 * L] : r[2 * L];
+      const sc = (r[L] + .5 * r[2 * L] + .6 * r4) * (.55 + .45 * prior);
       if (sc > bestS) { bestS = sc; best = L; }
     }
     if (best < 0) return;
@@ -325,7 +328,9 @@ MV.Audio = (() => {
     const ratio = cand / TP.bpm;
     if (Math.abs(ratio - 1) < .035) { TP.bpm += (cand - TP.bpm) * .25; TP.candN = 0; return; }   // same tempo: follow small drift
     if (Math.abs(ratio - 2) < .08 || Math.abs(ratio - .5) < .04 || Math.abs(ratio - 1.5) < .05 || Math.abs(ratio - 2 / 3) < .03 || Math.abs(ratio - 4 / 3) < .04 || Math.abs(ratio - .75) < .03) return;   // same groove counted differently
-    if (TP.cand && Math.abs(cand / TP.cand - 1) < .03) { if (++TP.candN >= 4) { TP.bpm = cand; TP.candN = 0; } }   // a real change, seen for ~2 s
+    if ((SN.section === 'breakdown' || SN.section === 'build') && SN.inSec < 25) { TP.candN = 0; return; }   // fills and rolls aren't a new tempo
+    if (SN.section === 'drop' && SN.inSec < 6) return;
+    if (TP.cand && Math.abs(cand / TP.cand - 1) < .03) { if (++TP.candN >= 4) { TP.bpm = cand; TP.candN = 0; if (TP.conf > .3 && SN.pulse > .08) newSong(); } }   // a real change, seen for ~2 s
     else { TP.cand = cand; TP.candN = 1; }
   }
 
@@ -348,6 +353,7 @@ MV.Audio = (() => {
     else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); }
     out.bpm = Math.round(TP.bpm);
     out.tempoConf = TP.conf;
+    out.steady = TP.bpm > 0 && (TP.conf > .3 || SN.pulse > .08);   // a beat you could actually clap to
     if (!TP.bpm) return;
     const per = 60000 / TP.bpm;
     if (!TP.next || TP.next < now - per * 2) TP.next = now + per * .5;
@@ -359,6 +365,41 @@ MV.Audio = (() => {
     }
   }
   setInterval(poll, 1000 / RATE);
+
+  // ---------- song sections ----------
+  // Follows the shape of the song from the six band levels that are already measured (a few additions
+  // per frame): groove, breakdown (the bass drops out), build (tension rises without it) and drop
+  // (it comes back). Also notices a new song. `lift` is how hard the visuals should go right now, 0..1.
+  const SN = { section: 'groove', lift: .55, pk: 0, top: 0, tr: 0, high: 0, pulse: .1, hi: 0, hiMin: 1, lull: 0, inSec: 0, sil: 0, song: 0 };
+  const senseListeners = [];
+  const tell = what => senseListeners.forEach(f => { try { f(what); } catch (e) { console.error(e); } });
+  function newSong() { Object.assign(SN, { section: 'groove', high: 0, lull: 0, inSec: 0 }); SN.song++; tell('song'); }
+  function sense(dt) {
+    const lo = (rawB[0] + rawB[1]) * .5, hi = (rawB[3] + rawB[4] + rawB[5]) / 3, ease = (a, b, sec) => a + (b - a) * Math.min(1, dt / sec);
+    if (lo + hi + rawB[2] < .08) { SN.sil += dt; SN.lift = ease(SN.lift, .2, 1.5); return; }
+    if (SN.sil > .3) { newSong(); Object.assign(TP, { bpm: 0, conf: 0, cand: 0, candN: 0, next: 0 }); odfN = 0; out.bpm = 0; }   // a pause: new song, new tempo
+    SN.sil = 0;
+    SN.pk = Math.max(lo, SN.pk - dt * .35);
+    SN.top = Math.max(lo, SN.top - dt * .1); SN.tr = Math.min(lo, SN.tr + dt * .1);
+    SN.pulse = ease(SN.pulse, SN.top - SN.tr, 2.5);                    // how hard the low end pumps
+    SN.hi = ease(SN.hi, hi, .8);
+    SN.inSec += dt;
+    const away = SN.high > .25 && SN.pk < SN.high - .15;            // the bass this song normally has is missing
+    SN.high = SN.pk > SN.high ? ease(SN.high, SN.pk, 1.5) : ease(SN.high, SN.pk, away ? 160 : 12);
+    const go = s => { SN.section = s; SN.inSec = 0; };
+    if (SN.section === 'groove' || SN.section === 'drop') {
+      SN.lull = away ? SN.lull + dt : 0;
+      if (SN.lull > 1.2) { go('breakdown'); SN.hiMin = SN.hi; }
+      else if (SN.section === 'drop' && SN.inSec > 12) go('groove');
+    } else {
+      SN.hiMin = Math.min(SN.hiMin, SN.hi);
+      if (SN.pk > SN.high - .07) { const real = SN.lull + SN.inSec > 3; SN.lull = 0; go(real ? 'drop' : 'groove'); if (real) tell('drop'); }
+      else { if (SN.section === 'breakdown' && SN.hi > SN.hiMin + .06) { SN.lull += SN.inSec; go('build'); } if (SN.inSec > 40) { SN.lull = 0; go('groove'); } }
+    }
+    const base = .32 + .34 * Math.min(1, SN.pulse / .16);           // steady, pumping music sits higher than ambient
+    const want = SN.section === 'drop' ? 1 - .28 * Math.min(1, SN.inSec / 12) : SN.section === 'breakdown' ? .28 : SN.section === 'build' ? Math.min(.85, .4 + (SN.hi - SN.hiMin) * 2.2) : base;
+    SN.lift = ease(SN.lift, want, SN.section === 'drop' ? .15 : .9);
+  }
 
   function update(dt, t, sens, gain) {
     if (gainN) gainN.gain.value = gain;
@@ -376,6 +417,8 @@ MV.Audio = (() => {
       rawB[4] = .25 + .15 * Math.sin(t * 2.1) ** 2 + .1 * Math.random();
       rawB[5] = .2 + .12 * Math.sin(t * 3.1) + .12 * Math.random() * Math.exp(-((t * 248 / 60) % 1) * 4);
     }
+
+    if (live) sense(dt); else { SN.section = 'groove'; SN.lift += (.62 - SN.lift) * Math.min(1, dt); }
 
     // per-band levels: auto = each band evened out on its own, manual = your gains
     for (let i = 0; i < nb; i++) {
@@ -429,6 +472,8 @@ MV.Audio = (() => {
     setDetect(v) { detect = v; },
     forceBeat(bpm) { out.beat = 1; if (bpm) { out.bpm = Math.round(bpm); TP.bpm = bpm; } beatListeners.forEach(f => f(true)); },
     onBeat: f => beatListeners.push(f),
+    onSense: f => senseListeners.push(f),   // 'drop' or 'song'
+    sense: SN,
     setChannel(c) { channel = c; route(); },
     get label() { return label; },
     get active() { return active; },

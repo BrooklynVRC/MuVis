@@ -51,7 +51,9 @@
     sens:       { g: 'audio',  label: 'Sensitivity',    h: 'How strongly the visuals react to the music.', min: .2, max: 3, v: 1.2 },
     sxTime:     { g: 'trans',  label: 'Transition length', h: 'How long scene changes take. Auto picks its own length to match the music.', min: .2, max: 4, v: 1.2, adv: 1 },
     smooth:     { g: 'trans',  label: 'Smoothness',        h: 'How gently settings glide when randomness or chaos changes them. Right = slow and dreamy.', min: 0, max: 1, v: .5, adv: 1 },
-    autoN:      { g: 'random', label: 'Change every', h: 'Before Slowly or Fast stretches or shortens it.', adv: 1, min: 2, max: 64, v: 14, step: 1 },
+    autoN:      { g: 'none',   label: 'Vibe pace', min: 2, max: 64, v: 14, step: 1 },
+    beatN:      { g: 'paceB',  label: 'Every',          min: 2, max: 128, v: 16, step: 1 },
+    secN:       { g: 'paceS',  label: 'Every',          min: 3, max: 180, v: 20, step: 1 },
     chaos:      { g: 'random', label: 'Chaos',          h: 'Small random changes on every beat. 0 keeps things steady.', min: 0, max: 1, v: .35 },
     power:      { g: 'power',  label: 'Intensity',         h: 'One knob for everything: flashes, warping, glow, color split and chaos.', min: 0, max: 1, v: .5 },
     danceSecs:  { g: 'stage2', label: 'Time on you',       h: 'Roughly how long you stay in view.', min: 20, max: 400, v: 120, step: 5, adv: 1 },
@@ -109,7 +111,7 @@
     ovEvery:    { g: 'ov',     label: 'Show every',        h: 'For "Every so often": seconds between appearances (each one lasts 6 s).', min: 10, max: 180, v: 45, step: 5, adv: 1 },
     scale:      { g: 'perf',   label: 'Render quality',    h: 'The most detail MuVis will draw. With Auto quality on, it drops below this when needed to stay smooth.', min: .35, max: 1, v: .75 },
   };
-  for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; p.step = p.step || (p.max - p.min) / 200; }
+  for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; if (!p.step) { const w = (p.max - p.min) / 200 * 1.05; p.step = [.05, .02, .01, .005, .002].find(s => s <= w) || .001; } }   // round steps, so every slider reaches its own end
 
   // ---------- choices (segmented / select / toggle) ----------
   const SEL = {
@@ -119,12 +121,13 @@
     order:       { type: 'seg', adv: 1, label: 'Order', h: 'No repeats plays every scene once in a mixed order before any comes back.', opts: [['random', 'Random'], ['shuffle', 'No repeats'], ['tour', 'In order']], v: 'random', on: v => { S.deck = null;  } },
     stage:       { type: 'tog', label: 'Dance stream', v: false, dev: 1, on: v => stageOn(v) },
     breaks:      { type: 'seg', label: 'Breaks', opts: [['off', 'Only when I press'], ['some', 'Now and then'], ['often', 'Often']], v: 'some', dev: 1, on: v => { const t = { some: [120, 35], often: [60, 30] }[v]; if (t && !PAL.loading) { P.danceSecs.v = P.danceSecs.t = t[0]; P.breakSecs.v = P.breakSecs.t = t[1]; DS.len = 0; syncSliders(true); } } },
-    pace:        { type: 'seg', label: 'Change scenes', opts: [['off', 'Never'], ['slow', 'Slowly'], ['normal', 'Normal'], ['fast', 'Fast']], v: 'normal', on: v => { S.pending = null; if (v !== 'off' && V.auto === 'off') setSel('auto', 'beats'); } },
+    pace:        { type: 'seg', label: 'How often', opts: [['off', 'Never'], ['auto', 'Auto'], ['beats', 'Beats'], ['secs', 'Seconds']], v: 'auto', on: () => { S.pending = null; S.beatCount = 0; S.autoTimer = 0; paceUI(); } },
     stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: your footage is still folded into some of the effects.', v: false, dev: 1 },
-    eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Takes your footage in at 720p and 30 fps, and draws the effects at a lower resolution.', v: false, dev: 1, on: () => tuneLive() },
-    liveRes:     { type: 'seg', adv: 1, label: 'Live picture size', opts: [[720, '720p'], [1080, '1080p'], [0, 'Full']], v: 1080, dev: 1, on: () => tuneLive() },
+    eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Your footage comes in at 30 fps and effects are drawn at a lower resolution, so the picture is a little softer.', v: false, dev: 1, on: () => tuneLive() },
+    liveRes:     { type: 'seg', adv: 1, label: 'Live picture size', opts: [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [0, 'Full']], v: 1440, dev: 1, on: () => tuneLive() },
     mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams but not virtual cameras like OBS, so text in your world reads the right way round.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
     match:       { type: 'tog', label: 'Match the music', h: 'Listens, picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
+    pickMode:    { type: 'seg', label: 'Clicking a scene', opts: [['now', 'Shows it now'], ['next', 'Plays it next']], v: 'now', dev: 1 },
     pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto (media scenes once media is loaded)'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [15, 'Shockwave'], [16, 'Kaleido fold'], [17, 'Burn'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', adv: 1, label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
@@ -217,7 +220,7 @@
     [-0.743643887037151, 0.13182590420533], [-0.10109636384562, 0.95628651080914], [-1.2505704, 0.0201216],
     [-0.7746806106269, -0.1374168856037], [0.001643721971153, -0.822467633298876], [-1.768778833, -0.001738996],
   ];
-  const S = { black: 0, blackT: false, beatPh: 0, beatN: 0, scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0, fn: 0, mRot: 0, autoTimer: 0, beatCount: 0, slideT: 0, slideBeat: 0 };
+  const S = { want: -1, black: 0, blackT: false, beatPh: 0, beatN: 0, scene: 0, T: 0, colorT: 0, juliaPh: rand(0, 6.28), zoomLn: 0, spot: 0, fn: 0, mRot: 0, autoTimer: 0, beatCount: 0, slideT: 0, slideBeat: 0 };
   const fav = new Set();
   const rip = new Float32Array(18); for (let i = 0; i < 6; i++) rip[i * 3 + 2] = -100;
   let ripI = 0;
@@ -226,6 +229,8 @@
   const sliderUI = {};
   function fmt(k) {
     const p = P[k];
+    if (k === 'beatN') return Math.round(p.v) + ' beats';
+    if (k === 'secN') return Math.round(p.v) + ' s';
     if (k === 'autoN') return Math.round(p.v) + (V.auto === 'beats' ? ' beats' : ' s');
     if (k === 'danceSecs' || k === 'breakSecs') { const s = Math.round(p.v); return s < 60 ? s + ' s' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
     if (k === 'slideSecs') return (+p.v).toFixed(1) + ' s';
@@ -254,10 +259,10 @@
     if (p.band !== undefined) d.classList.add('band');
     if (p.adv) d.classList.add('adv');
     const inp = d.querySelector('input'), val = d.querySelector('.val');
-    inp.addEventListener('input', () => { p.v = p.t = +inp.value; val.textContent = fmt(k); fill(inp, p); });
+    inp.addEventListener('input', () => { p.mine = true; p.v = p.t = +inp.value; val.textContent = fmt(k); fill(inp, p); });
     inp.addEventListener('pointerdown', () => (p.drag = true));
     inp.addEventListener('pointerup', () => (p.drag = false));
-    inp.addEventListener('dblclick', () => { p.v = p.t = p.d; syncSliders(true); });
+    inp.addEventListener('dblclick', () => { p.mine = false; p.v = p.t = p.d; syncSliders(true); });
     d.querySelector('.name').addEventListener('click', () => { p.locked = !p.locked; d.classList.toggle('locked', !!p.locked); });
     host.appendChild(d);
     sliderUI[k] = { inp, val, row: d, meter: d.querySelector('.bm b') };
@@ -279,23 +284,26 @@
     if (d.type === 'tog') {
       host.innerHTML = `<label class="tog"><span>${d.label}</span><input type="checkbox" id="s-${k}"><span class="sw"></span></label>`;
       const inp = host.querySelector('input');
-      inp.addEventListener('change', () => setSel(k, inp.checked));
+      inp.addEventListener('change', () => handSel(k, inp.checked));
       selUI[k] = () => (inp.checked = !!V[k]);
     } else if (d.type === 'seg') {
       host.innerHTML = `<div class="field stack"><span>${d.label}</span><div class="seg" role="group" aria-label="${d.label}">${d.opts.map((o, i) => `<button data-i="${i}">${o[1]}</button>`).join('')}</div></div>`;
       const bs = host.querySelectorAll('button');
-      bs.forEach(b => b.addEventListener('click', () => setSel(k, d.opts[+b.dataset.i][0])));
+      bs.forEach(b => b.addEventListener('click', () => handSel(k, d.opts[+b.dataset.i][0])));
       selUI[k] = () => bs.forEach((b, i) => b.classList.toggle('on', d.opts[i][0] === V[k]));
     } else {
       host.innerHTML = `<label class="field"><span>${d.label}</span><select id="s-${k}">${d.opts.map((o, i) => `<option value="${i}">${o[1]}</option>`).join('')}</select></label>`;
       const sel = host.querySelector('select');
-      sel.addEventListener('change', () => setSel(k, d.opts[+sel.value][0]));
+      sel.addEventListener('change', () => handSel(k, d.opts[+sel.value][0]));
       selUI[k] = () => { const i = d.opts.findIndex(o => o[0] === V[k]); if (i >= 0) sel.value = i; };
     }
     selUI[k]();
     if (d.adv) host.classList.add('adv');
     if (d.h) host.insertAdjacentHTML('beforeend', `<p class="hint">${d.h}</p>`);
   }
+  // choices you make by hand (random changes and automatic vibe changes leave them alone)
+  const HAND = new Set();
+  function handSel(k, v) { HAND.add(k); if (k === 'randPal' && v) HAND.delete('palMode'); setSel(k, v); }
   function setSel(k, v) {
     if (!(k in SEL)) return;
     V[k] = v;
@@ -334,10 +342,10 @@
   function buildScenes() {
     const g = q('#scGrid');
     g.innerHTML = MV.SCENES.map((sc, i) => `<div class="scene${fav.has(i) ? ' fav' : ''}" data-i="${i}" data-cat="${catOf(sc)}${sc.anime ? ' anime' : ''}${sc.m ? ' media' : ''}">
-      <button class="go" title="Show ${sc.name} now">${shotHtml(i)}<span>${sc.name}</span></button>
-      <button class="star" aria-label="Favorite ${sc.name}" title="Favorite">★</button><button class="q" title="Play ${sc.name} next">Next</button></div>`).join('');
+      <button class="go" aria-label="${sc.name}">${shotHtml(i)}<span>${sc.name}</span></button>
+      <button class="star" aria-label="Favorite ${sc.name}" title="Favorite">★</button></div>`).join('');
     filterScenes();
-    qa('.scene').forEach(b => b.classList.toggle('on', +b.dataset.i === S.scene));
+    markScenes();
   }
   function filterScenes() {
     qa('#scFilter button').forEach(b => b.classList.toggle('on', b.dataset.f === scFilter));
@@ -349,20 +357,47 @@
     const c = e.target.closest('.scene'); if (!c) return;
     const i = +c.dataset.i;
     if (e.target.closest('.star')) { fav.has(i) ? fav.delete(i) : fav.add(i); c.classList.toggle('fav', fav.has(i)); if (scFilter === 'fav') filterScenes(); saveSoon(); }
-    else if (e.target.closest('.q')) queueScene(i);
-    else { setScene(i, true); deckUI(true); }
+    else if (V.pickMode === 'next') queueScene(i);
+    else { setScene(i, true, true); deckUI(true); }
   });
   q('#scFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { scFilter = b.dataset.f; filterScenes(); } });
   buildScenes();
-  function setScene(i, quiet) {
+  // Shows a scene. If its shader isn't ready yet (the first minute after starting), what's on stays on,
+  // the panel says it's loading, and the switch happens the moment it can. byHand: you picked it yourself.
+  function setScene(i, quiet, byHand) {
     const n = MV.SCENES.length;
     const next = ((i % n) + n) % n;
-    if (next !== S.scene) { sceneTransition(); S.lastSceneAt = performance.now(); S.prevScene = S.scene; S.beatCount = 0; S.autoTimer = 0; }
+    if (R.failed(next)) { if (byHand || !quiet) toast(MV.SCENES[next].name + " doesn't run on this graphics card"); return; }
+    if (byHand) {
+      S.pickedAt = performance.now(); S.pending = null; MT.pending = null;
+      if (NX.pin === next) NX.pin = -1;
+      if (DS.on) {
+        if (next === CHAT) { if (!DS.chat) return setMode('chat'); }
+        else if (DS.chat) { DS.chat = false; DS.phase = MV.SCENES[next].dance ? 'dance' : 'break'; DS.t = 0; DS.len = 0; }
+        DS.due = false; DS.dueAt = 0; DS.len = Math.max(stageLen(), DS.t + 25);                       // a break doesn't sweep your pick away
+        stageUI();
+      }
+    }
+    if (next !== S.scene && R.isReady(S.scene) && !R.isReady(next)) {
+      S.want = next; S.wantHand = !!byHand; S.beatCount = 0; S.autoTimer = 0;
+      R.prepare(next); markScenes(); deckUI(true);
+      return;
+    }
+    S.want = -1;
+    if (next !== S.scene) { sceneTransition(0, byHand); S.lastSceneAt = performance.now(); S.prevScene = S.scene; S.seen = [S.scene, ...(S.seen || []).filter(i => i !== S.scene)].slice(0, 3); S.beatCount = 0; S.autoTimer = 0; }
     S.scene = next;
-    qa('.scene').forEach(b => b.classList.toggle('on', +b.dataset.i === S.scene));
+    markScenes();
     if (S.scene === 1) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
     if (S.scene === 11) S.fn = Math.floor(Math.random() * 5);
     if (!quiet) toast(MV.SCENES[S.scene].name);
+  }
+  function markScenes() { qa('.scene').forEach(b => { b.classList.toggle('on', +b.dataset.i === S.scene); b.classList.toggle('loading', +b.dataset.i === S.want); }); }
+  function wantTick() {
+    if (!(S.want >= 0)) return;
+    const w = S.want;
+    if (R.failed(w)) { S.want = -1; markScenes(); deckUI(true); toast(MV.SCENES[w].name + " doesn't run on this graphics card"); return; }
+    R.prepare(w);
+    if (R.isReady(w)) { if (S.wantHand) S.pickedAt = performance.now(); S.want = -1; setScene(w, true); deckUI(true); }
   }
 
   // ---------- randomness ----------
@@ -390,14 +425,36 @@
   // ---------- what's next ----------
   // The next scene is always picked ahead of time, so the panel can show it, it can be swapped for
   // something else, and its shader is ready before it's needed.
-  const PACE = { slow: 2, normal: 1, fast: .5 };
-  const autoOn = () => V.pace !== 'off' && V.auto !== 'off' && !S.hold && !(DS.on && DS.chat);
-  const autoEvery = () => Math.max(2, Math.round(P.autoN.v * (PACE[V.pace] || 1)));
-  const sceneGap = () => { const bpm = MV.Audio.out.bpm; return Math.max(DS.on ? ({ slow: 28000, fast: 7000 }[V.pace] || 15000) : 4500, bpm ? (DS.on && V.pace !== 'fast' ? 16 : 8) * 60000 / bpm : 6000); };
+  const autoOn = () => V.pace !== 'off' && !S.hold && !(DS.on && DS.chat);
+  // your own number of beats or seconds, or (Auto) the vibe's
+  function pace() {
+    if (V.pace === 'beats') return { beats: Math.round(P.beatN.v), mine: true };
+    if (V.pace === 'secs') return { secs: Math.round(P.secN.v), mine: true };
+    return V.auto === 'beats' ? { beats: Math.round(P.autoN.v) } : { secs: Math.round(P.autoN.v) };
+  }
+  const beatSecs = () => 60 / (MV.Audio.out.bpm || 120);
+  const paceSecs = pc => (pc.beats ? pc.beats * beatSecs() : pc.secs);
+  // Auto leaves room for each look to land. Your own number is followed exactly.
+  const sceneGap = () => { if (pace().mine) return 0; const bpm = MV.Audio.out.bpm; return Math.max(S.pickedAt >= (S.lastSceneAt || 0) - 500 ? 25000 : 0, DS.on ? 15000 : 4500, bpm ? (DS.on ? 16 : 8) * 60000 / bpm : 6000); };
+  // (a scene you picked yourself gets at least 25 s)
+  // how close to a break (or the end of one) scenes stop changing
+  const guardSecs = () => { const pc = pace(); return pc.mine ? Math.min(6, paceSecs(pc) * .5) : 6; };
+  const PACE_NUMS = { beats: [4, 8, 16, 32, 64], secs: [5, 10, 20, 30, 60] };
+  function paceUI() {
+    const b = V.pace === 'beats', sBox = V.pace === 'secs', k = b ? 'beatN' : 'secN';
+    q('#paceNums').hidden = !b && !sBox; q('#paceB').hidden = !b; q('#paceS').hidden = !sBox;
+    if (b || sBox) q('#paceNums').innerHTML = PACE_NUMS[V.pace].map(n => `<button data-n="${n}" class="${Math.round(P[k].v) === n ? 'on' : ''}">${n}</button>`).join('');
+    q('#paceHint').textContent = V.pace === 'off' ? 'Scenes only change when you change them.' : V.pace === 'auto' ? 'Each vibe has its own pace, and a big drop can switch early.' : '';
+    deckUI(true);
+  }
   const NX = { pin: -1, c: {} };   // pin: a scene you queued yourself; c: the pick for each part of the show
+  const justSeen = i => (S.seen || []).includes(i);
   function pickNext(ph) {
-    const list0 = scenePool(ph), list = list0.filter(i => i !== S.scene && i !== CHAT);
+    const list0 = scenePool(ph).filter(i => !R.failed(i));
+    let list = list0.filter(i => i !== S.scene && i !== CHAT);
     if (!list.length) return -1;
+    if (V.order !== 'tour' && list.length > 5) list = list.filter(i => !justSeen(i));       // not one you've only just had
+    if (V.order === 'random') { const ready = list.filter(R.isReady); if (ready.length >= 3) list = ready; }   // right after starting, prefer what's already loaded
     if (V.order === 'tour') { const o = list0.filter(i => i !== CHAT); return o.find(i => i > S.scene) ?? o[0]; }
     if (V.order !== 'shuffle') return pick(list);
     const key = V.pool + ':' + ph + ':' + VB.name + ':' + list0.length;
@@ -405,12 +462,12 @@
       S.deckKey = key; S.deck = list.slice();
       for (let i = S.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.deck[i], S.deck[j]] = [S.deck[j], S.deck[i]]; }
     }
-    const k = S.deck.findIndex(i => i !== S.scene);
+    const k = S.deck.findIndex(i => list.includes(i));
     return k < 0 ? pick(list) : S.deck.splice(k, 1)[0];
   }
   function upNext(phase) {
     const ph = DS.on ? phase || DS.phase : '';
-    if (NX.pin >= 0 && NX.pin !== S.scene && (!DS.on || ph === DS.phase)) return NX.pin;
+    if (NX.pin >= 0 && NX.pin !== S.scene) return NX.pin;            // queued by you: next, whatever kind of change it is
     const key = [V.pool, V.order, VB.name, MV.Media.hasAny, V.stageHide, fav.size, V.order === 'tour' ? S.scene : ''].join();
     const c = NX.c[ph];
     if (c && c.key === key && c.i !== S.scene) return c.i;
@@ -418,6 +475,8 @@
     NX.c[ph] = { key, i };
     return i;
   }
+  q('#paceNums').addEventListener('click', e => { const n = e.target.closest('[data-n]'); if (!n) return; const k = V.pace === 'beats' ? 'beatN' : 'secN'; P[k].v = P[k].t = +n.dataset.n; S.beatCount = 0; S.autoTimer = 0; syncSliders(true); paceUI(); saveSoon(); });
+  ['beatN', 'secN'].forEach(k => sliderUI[k].inp.addEventListener('input', paceUI));
   function nextScene() {
     const i = upNext(DS.phase);
     if (i === NX.pin) NX.pin = -1; else delete NX.c[DS.on ? DS.phase : ''];
@@ -437,14 +496,16 @@
     if (S.hold) return { kind: 'hold', s: Infinity };
     if (DS.on && DS.chat) return { kind: 'chat', s: Infinity };
     let a = Infinity, b = Infinity;
+    let beats = null;
     if (autoOn()) {
-      const n = autoEvery();
-      a = S.pending ? 0 : V.auto === 'timer' ? n - S.autoTimer : (n - S.beatCount) * 60 / (MV.Audio.out.bpm || 120);
+      const pc = pace();
+      if (pc.beats) { beats = S.pending ? 0 : Math.max(0, pc.beats - S.beatCount); a = beats * beatSecs(); } else a = S.pending ? 0 : pc.secs - S.autoTimer;
       a = Math.max(0, a, (sceneGap() - (now - (S.lastSceneAt || 0))) / 1000);
+      if (!pc.mine) beats = null;
     }
     if (DS.on && V.breaks !== 'off' && hasFootage()) b = Math.max(0, stageLen() - DS.t);
-    if (b < a + 6) return { kind: DS.phase === 'dance' ? 'break' : 'back', s: b, scene: upNext(DS.phase === 'dance' ? 'break' : 'dance') };
-    return { kind: a < Infinity ? 'scene' : 'none', s: a, scene: upNext(DS.phase) };
+    if (b < a + guardSecs()) return { kind: DS.phase === 'dance' ? 'break' : 'back', s: b, scene: upNext(DS.phase === 'dance' ? 'break' : 'dance') };
+    return { kind: a < Infinity ? 'scene' : 'none', s: a, beats, scene: upNext(DS.phase) };
   }
   function setHold(on) { S.hold = !!on; S.pending = null; deckUI(true); }
   // Every automatic scene change (autopilot, drops, wild chaos) comes through here: it lands on a beat,
@@ -452,9 +513,11 @@
   function autoScene(reason) {
     const now = performance.now();
     if (!autoOn()) { S.pending = null; return false; }
-    if (DS.on && V.breaks !== 'off' && hasFootage() && (DS.due || stageLen() - DS.t < 6)) { S.pending = null; S.pendingAt = 0; return false; }   // about to switch anyway
-    const gap = sceneGap();
-    if (SX.t < 1 || now - (S.lastSceneAt || 0) < gap) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
+    const pc = pace();
+    if (S.want >= 0) { S.pending = null; return false; }                                          // one is already on its way
+    if (reason === 'drop' || reason === 'chaos') { if (pc.mine || now - (S.pickedAt || -1e9) < 20000) return false; }   // your count and your pick come first
+    if (DS.on && V.breaks !== 'off' && hasFootage() && (DS.due || stageLen() - DS.t < guardSecs())) { S.pending = null; S.pendingAt = 0; return false; }   // about to switch anyway
+    if ((SX.t < 1 && !pc.mine) || now - (S.lastSceneAt || 0) < sceneGap()) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
     S.pending = null; S.pendingAt = 0;
     randomize(true);
     return true;
@@ -465,7 +528,7 @@
     const vb = vibeDef();
     for (const k in P) {
       const p = P[k];
-      if (p.locked || (p.look && !V.randLook)) continue;
+      if (p.locked || p.mine || (p.look && !V.randLook)) continue;
       if (vb && vb.s.P && k in vb.s.P) {
         // stay close to the vibe's own look
         if (p.rand || p.randFn) { const span = (p.rand ? p.rand[1] - p.rand[0] : p.max - p.min) * .22; p.t = clamp(vb.s.P[k] + (Math.random() - .5) * span, p.min, p.max); if (p.step >= 1) p.t = Math.round(p.t); }
@@ -475,8 +538,8 @@
       else if (p.randFn) p.t = p.v = p.randFn();
       else if (p.rand) p.t = rand(p.rand[0], p.rand[1]);
     }
-    if (V.randLook && MV.Media.hasAny) setSel('cmode', Math.random() < .7 ? 0 : pick([1, 2, 4]));
-    if (V.randPal) {
+    if (V.randLook && MV.Media.hasAny && !HAND.has('cmode')) setSel('cmode', Math.random() < .7 ? 0 : pick([1, 2, 4]));
+    if (V.randPal && !HAND.has('palMode')) {
       if (PAL.mode === 'preset') { const vb2 = vibeDef(), src = vb2 && vb2.pals ? vb2.pals : Object.keys(MV.Palette.NAMED); const names = src.filter(n => n !== PAL.name); if (names.length) usePreset(pick(names), true); }
       else if (PAL.mode === 'random') newPalette(true);
     }
@@ -492,7 +555,7 @@
     const mode = V.chaosMode;
     if (mode === 'gentle' && S.beatN % 4 !== 0) return;
     const amt = mode === 'gentle' ? .35 : mode === 'wild' ? 1.5 : 1;
-    const keys = Object.keys(P).filter(k => P[k].rand && !P[k].locked && !(P[k].look && !V.randLook));
+    const keys = Object.keys(P).filter(k => P[k].rand && !P[k].locked && !P[k].mine && !(P[k].look && !V.randLook));
     for (let n = 0; n < (mode === 'wild' ? 3 : 2); n++) {
       const k = pick(keys), p = P[k];
       const span = p.rand[1] - p.rand[0];
@@ -501,15 +564,15 @@
       if (home !== null) t = home + clamp(t - home, -span * .2, span * .2);   // wander, but stay in the vibe
       p.t = clamp(t, p.min, p.max);
     }
-    if (V.randPal && PAL.mode === 'random' && Math.random() < c * .06 * amt) newPalette(true);
-    if (mode !== 'gentle' && !P.kal.locked && Math.random() < c * .05 * amt) { sceneTransition(.6); P.kal.t = P.kal.v = P.kal.randFn(); }
+    if (V.randPal && !HAND.has('palMode') && PAL.mode === 'random' && Math.random() < c * .06 * amt) newPalette(true);
+    if (mode !== 'gentle' && !P.kal.locked && !P.kal.mine && Math.random() < c * .05 * amt) { sceneTransition(.6); P.kal.t = P.kal.v = P.kal.randFn(); }
     if (S.scene === 11 && Math.random() < c * .1) { sceneTransition(.5); S.fn = Math.floor(Math.random() * 5); }
     if (mode === 'wild' && Math.random() < c * .035) autoScene('chaos');
   }
 
   // ---------- scene transitions ----------
   const SX = { t: 1, dur: 1.2, type: 0 };
-  function sceneTransition(len) {
+  function sceneTransition(len, restart) {
     if (!R || V.sceneX === 'cut') return;
     let type, dur;
     const vb = vibeDef();
@@ -527,7 +590,8 @@
     } else if (V.sceneX === 'mix') { type = pick(V.comfort ? [9, 10, 11, 12, 13, 14, 15, 16, 17, 6, 2, 3] : [9, 10, 11, 12, 13, 14, 15, 16, 17, 6, 2, 3, 5]); dur = P.sxTime.v; }
     else { type = V.sceneX; dur = P.sxTime.v; }
     if (len) { type = V.sceneX === 'auto' || V.sceneX === 'mix' ? 0 : type; dur = Math.min(dur, len); }
-    if (SX.t < 1 && SX.t > .05) return;   // already mid-transition: keep it going rather than freezing a half-blend
+    const pc = pace(); if (pc.mine && autoOn()) dur = Math.min(dur, paceSecs(pc) * .6);   // fits inside a short count
+    if (SX.t < 1 && SX.t > .05 && !restart && !pc.mine) return;   // already mid-transition: keep it going rather than freezing a half-blend
     R.freeze();
     SX.t = 0; SX.dur = dur; SX.type = type;
   }
@@ -536,13 +600,14 @@
     S.lastBeatAt = performance.now();
     chaosNudge();
     if (DS.due) stageSwitch();
-    if (autoOn() && V.auto === 'beats' && ++S.beatCount >= autoEvery()) { S.beatCount = 0; autoScene('auto'); }
+    if (autoOn() && pace().beats && ++S.beatCount >= pace().beats) { S.beatCount = 0; autoScene('auto'); }
     else if (S.pending) autoScene(S.pending);
     if (MT.pending && !S.hold && !(DS.on && DS.chat) && (S.beatN % 4 === 0) && SX.t >= 1) { const n = MT.pending; MT.pending = null; applyVibe(n, true, true); toast(`Vibe: ${n} (fits the music)`); }
     const lib = MV.Media.lib;
     if (V.advance === 'beats' && !MV.Media.live && lib.items.length > 1 && ++S.slideBeat >= P.slideBeats.v) { S.slideBeat = 0; MV.Media.next(); }
     if (V.advance === 'auto') autoEditBeat();
     strobeOnBeat();
+    if (V.pace === 'beats') deckUI();                                // keep the beat countdown tight
     if (V.beatAct === 'jump') MV.Media.jumpRandom();
     else if (V.beatAct === 'stutter') MV.Media.stutter();
     const ar = canvas.width / canvas.height;
@@ -553,9 +618,9 @@
   function autoUI() { syncSliders(true); }
 
   q('#qRand').addEventListener('click', () => randomize());
-  q('#bPal2').addEventListener('click', () => newPalette());
-  q('#bPalRand').addEventListener('click', () => { if (PAL.mode !== 'random') setSel('palMode', 'random'); else newPalette(); });
-  q('#qPal').addEventListener('click', () => newPalette());
+  q('#bPal2').addEventListener('click', () => { HAND.add('palMode'); newPalette(); });
+  q('#bPalRand').addEventListener('click', () => { HAND.add('palMode'); if (PAL.mode !== 'random') setSel('palMode', 'random'); else newPalette(); });
+  q('#qPal').addEventListener('click', () => { HAND.add('palMode'); newPalette(); });
   q('#qBlack').addEventListener('click', toggleBlackout);
   q('#bWipe').addEventListener('click', () => R.clearTrails());
   const toggleHold = () => { setHold(!S.hold); toast(S.hold ? 'Holding this scene' : 'Scenes are changing again'); };
@@ -563,14 +628,14 @@
   // ================= AUTO EDIT =================
   // Cuts between photos/videos following the music: slow dreamy fades when it's calm,
   // snappy cuts when it gets intense, and a hard flash cut when a drop hits.
-  const AE = { since: 0, beats: 0, fast: 0, slow: 0, peak: .3 };
+  const AE = { since: 0, beats: 0 };
   const XT = Object.fromEntries(MV.Media.TRANSITIONS.map((n, i) => [n, i]));
-  // 0..1: how loud it is compared to the recent peak, plus a bonus when it's rising
-  function energy() {
-    const rel = AE.fast / Math.max(.2, AE.peak);
-    const rise = clamp((AE.fast - AE.slow) / Math.max(AE.slow, .1) * 1.5 + .4, 0, 1);
-    return rel * .6 + rise * .4;
-  }
+  // 0..1: how hard the song is going right now (breakdowns low, builds rising, drops at the top)
+  const energy = () => MV.Audio.sense.lift;
+  MV.Audio.onSense(what => {
+    if (what === 'drop') { S.hit = 1; onDrop(); if (autoEditOn() && AE.since > 1.5) autoCut('drop'); }
+    else if (what === 'song') { MT.listen = 0; MT.fresh = 8; MT.cand = null; MT.candT = 0; if (V.match && MT.since > 20) MT.since = 1e9; }
+  });
   function autoCut(kind) {
     const e = energy();
     let types, time;
@@ -589,17 +654,11 @@
   }
   function autoEditOn() { return V.advance === 'auto' && !MV.Media.live && MV.Media.lib.items.length > 1; }
   function autoEditTick(dt, A) {
-    AE.fast += (A.level - AE.fast) * Math.min(1, dt * 2);
-    AE.slow += (A.level - AE.slow) * Math.min(1, dt * .15);
-    AE.peak = Math.max(AE.peak * Math.pow(.97, dt), AE.fast, .2);
     AE.since += dt;
     const e = energy();
-    const isDrop = e > .75 && AE.fast > AE.slow * 1.45;
-    if (isDrop && performance.now() - (AE.lastDrop || 0) > 4000) { AE.lastDrop = performance.now(); onDrop(); }
     if (!autoEditOn()) return;
     const maxS = e > .8 ? 5 : e > .6 ? 8 : 12;
     if (AE.since > maxS) autoCut();
-    else if (AE.since > 1.5 && isDrop) autoCut('drop');
   }
   function autoEditBeat() {
     if (!autoEditOn()) return;
@@ -627,7 +686,7 @@
     if (!grid.children.length) {
       grid.innerHTML = Object.keys(MV.Palette.NAMED).map(n =>
         `<button class="swatch" data-pal="${esc(n)}" title="${esc(n)}"><i style="background:${MV.Palette.css(MV.Palette.named(n))}"></i><span>${esc(n)}</span></button>`).join('');
-      grid.addEventListener('click', e => { const b = e.target.closest('[data-pal]'); if (b) usePreset(b.dataset.pal); });
+      grid.addEventListener('click', e => { const b = e.target.closest('[data-pal]'); if (b) { HAND.add('palMode'); usePreset(b.dataset.pal); } });
     }
     grid.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', PAL.mode === 'preset' && b.dataset.pal === PAL.name));
     const st = q('#palStatus');
@@ -641,32 +700,37 @@
   // Each vibe is a full identity: its own scenes, palettes, transitions, look and pace.
   // Randomness and chaos stay inside that look. `fit` says what music it suits
   // (energy 0..1, tempo, brightness 0 = bassy/dark .. 1 = bright/airy), used by "Match the music".
+  // `grp` sorts them from calm to wild in the panel; `dance` is what a dance stream shows while you're on.
   const VIBES = {
-    'Chill': { d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Ice', 'Aurora'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.3, bpm: 80, b: 0.4 },
+    'Chill': { grp: 'Calm', dance: [44,21,13,45], d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Ice', 'Aurora'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.25, bpm: 78, b: 0.4 },
       s: { P: { smooth: .85, sxTime: 3, speed: .55, chaos: .12, fb: .88, crisp: .55, glow: .3, chroma: .12, flash: .05, mFlash: .05, warp: .55, colorSpeed: .06, punch: .3, vib: .45, grain: .05, kal: 1, autoN: 24, pulse: .6, limit: .7 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
-    'Dreamy': { d: 'Candy haze, bokeh and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Candy', 'Sakura', 'Berry'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
+    'Dreamy': { grp: 'Calm', dance: [44,22,21,45], d: 'Candy haze, bokeh and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Candy', 'Sakura', 'Berry'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
       s: { P: { smooth: .85, sxTime: 2.6, speed: .6, chaos: .15, fb: .9, fbZoom: 1.006, crisp: .35, glow: .5, chroma: .3, flash: .06, grain: .12, warp: .8, colorSpeed: .07, tint: .35, punch: .4, vib: .5, kal: 1, autoN: 20 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
-    'Deep space': { d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 2, 7, 40], pals: ['Aurora', 'Ice', 'Moonlight'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: 0.55, bpm: 118, b: 0.3 },
+    'Deep space': { grp: 'Calm', dance: [43,44,45], d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 2, 7, 40], pals: ['Aurora', 'Ice', 'Moonlight'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: 0.62, bpm: 118, b: 0.2 },
       s: { P: { smooth: .7, sxTime: 2.2, speed: .9, chaos: .3, fb: .75, crisp: .55, glow: .35, chroma: .35, flash: .1, warp: .4, colorSpeed: .08, punch: .5, vib: .35, kal: 1, autoN: 16, limit: .72 }, V: { chaosMode: 'gentle', auto: 'beats', mirror: 0 } } },
-    'Retro VHS': { d: 'Tape wobble, synthwave sunsets, grain', scenes: [15, 36, 14, 40, 25, 18, 10], pals: ['Sunset', 'Synthwave', 'Fire'], sx: [9, 11, 4, 17], mx: ['Bitshift', 'Glitch slice', 'Wipe', 'Push'], beats: 16, fit: { e: 0.6, bpm: 92, b: 0.4 },
-      s: { P: { smooth: .5, sxTime: 1, speed: .8, chaos: .3, fb: .55, crisp: .6, glow: .3, chroma: 1.2, flash: .12, grain: .45, vign: .65, warp: .3, punch: .5, vib: .3, kal: 1, autoN: 16, mSat: .9 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Party': { d: 'Club lights, neon streaks, big drops', scenes: [27, 28, 29, 3, 30, 36, 38, 2], pals: ['Neon', 'Synthwave', 'Tropical'], sx: [9, 15, 14, 11, 2], mx: ['Bitshift', 'Zoom through', 'Glitch slice', 'Flash'], beats: 8, fit: { e: 0.8, bpm: 124, b: 0.35 },
+    'Retro VHS': { grp: 'Groovy', dance: [15,14,43,45], d: 'Tape wobble, synthwave sunsets, grain', scenes: [15, 36, 14, 40, 25, 18, 10], pals: ['Sunset', 'Synthwave', 'Fire'], sx: [9, 11, 4, 17], mx: ['Bitshift', 'Glitch slice', 'Wipe', 'Push'], beats: 16, fit: { e: 0.75, bpm: 92, b: 0.35 },
+      s: { P: { smooth: .5, sxTime: 1, speed: .8, chaos: .3, fb: .55, crisp: .6, glow: .3, chroma: 1.2, flash: .12, grain: .45, vign: .65, warp: .3, punch: .5, vib: .3, kal: 1, autoN: 16, mSat: .82, mContrast: 1.12, tint: .45 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
+    'Neon city': { grp: 'Groovy', dance: [44, 45, 43, 15], d: 'Night streets: neon outlines, rain and long light trails', scenes: [12, 18, 36, 27, 25, 33, 29], pals: ['Neon', 'Berry', 'Ice'], sx: [11, 13, 2, 10], mx: ['Glitch slice', 'Chroma warp', 'Zoom through'], beats: 16, fit: { e: .74, bpm: 107, b: .45 },
+      s: { P: { smooth: .55, sxTime: 1.1, speed: .95, chaos: .3, fb: .7, crisp: .65, glow: .5, chroma: .45, flash: .15, warp: .25, colorSpeed: .1, punch: .65, vib: .5, tint: .3, mContrast: 1.12, vign: .5, kal: 1, autoN: 16, limit: .74 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
+    'Disco': { grp: 'Groovy', dance: [45, 22, 46, 43], d: 'Mirror balls, warm bokeh and light rings', scenes: [29, 28, 30, 38, 14, 22, 32], pals: ['Tropical', 'Fire', 'Candy'], sx: [8, 16, 1, 15], mx: ['Iris', 'Zoom through', 'Dissolve'], beats: 16, fit: { e: .8, bpm: 116, b: .55 },
+      s: { P: { smooth: .5, sxTime: 1.2, speed: 1.05, chaos: .35, fb: .62, crisp: .55, glow: .55, chroma: .2, flash: .2, mFlash: .2, warp: .3, colorSpeed: .16, punch: .5, vib: .5, tint: .2, mSat: 1.12, kal: 1, autoN: 16, limit: .76 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
+    'Party': { grp: 'Groovy', dance: [45,43,46,44], d: 'Club lights, neon streaks, big drops', scenes: [27, 28, 29, 3, 30, 36, 38, 2], pals: ['Neon', 'Synthwave', 'Tropical'], sx: [9, 15, 14, 11, 2], mx: ['Bitshift', 'Zoom through', 'Glitch slice', 'Flash'], beats: 8, fit: { e: 0.88, bpm: 126, b: 0.35 },
       s: { P: { smooth: .35, sxTime: .8, speed: 1.25, chaos: .55, fb: .78, crisp: .6, glow: .4, chroma: .6, flash: .3, mFlash: .25, warp: .4, colorSpeed: .2, punch: .6, vib: .4, kal: 1, autoN: 8, limit: .82 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
-    'Kaleido rave': { d: 'Mirrored mandalas folding on every beat', scenes: [8, 11, 30, 16, 4, 0, 26], pals: ['Synthwave', 'Neon', 'Berry'], sx: [16, 3, 14, 15], mx: ['Zoom through', 'Chroma warp', 'Glitch blocks'], beats: 8, fit: { e: 0.88, bpm: 134, b: 0.45 },
+    'Kaleido rave': { grp: 'Wild', dance: [46,43,45,22], d: 'Mirrored mandalas folding on every beat', scenes: [8, 11, 30, 16, 4, 0, 26], pals: ['Synthwave', 'Neon', 'Berry'], sx: [16, 3, 14, 15], mx: ['Zoom through', 'Chroma warp', 'Glitch blocks'], beats: 8, fit: { e: 0.92, bpm: 138, b: 0.45 },
       s: { P: { smooth: .35, sxTime: .8, speed: 1.2, chaos: .7, kal: 8, fb: .9, fbRot: .02, crisp: .5, glow: .55, chroma: .5, flash: .4, mFlash: .4, warp: .5, colorSpeed: .25, punch: .55, autoN: 8 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 3 } } },
-    'Glitchy': { d: 'Datamosh, stutters, pixel sorting', scenes: [6, 18, 17, 12, 10, 25, 15], pals: ['Lime pop', 'Neon', 'Ice'], sx: [11, 9, 12, 7], mx: ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks', 'Hard cut'], beats: 4, fit: { e: 0.85, bpm: 145, b: 0.72 },
+    'Glitchy': { grp: 'Wild', dance: [43,15,46,14], d: 'Datamosh, stutters, pixel sorting', scenes: [6, 18, 17, 12, 10, 25, 15], pals: ['Lime pop', 'Neon', 'Ice'], sx: [11, 9, 12, 7], mx: ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks', 'Hard cut'], beats: 4, fit: { e: 0.88, bpm: 147, b: 0.75 },
       s: { P: { smooth: .15, sxTime: .4, speed: 1.1, chaos: .7, chroma: 1.8, fb: .7, crisp: .7, glow: .3, flash: .35, mediaDisp: .4, warp: .3, punch: .6, kal: 1, autoN: 6 }, V: { chaosMode: 'wild', auto: 'beats', beatAct: 'stutter', mirror: 0 } } },
-    'Anime OP': { d: 'Light streaks, lenses and manga panels', scenes: [27, 31, 30, 29, 23, 19, 22, 32], pals: ['Sakura', 'Shonen', 'Candy'], sx: [13, 9, 2, 15], mx: ['Chroma warp', 'Bitshift', 'Zoom through', 'Flash'], beats: 8, fit: { e: 0.75, bpm: 160, b: 0.65 },
+    'Anime OP': { grp: 'Groovy', dance: [19,43,46,22], d: 'Light streaks, lenses and manga panels', scenes: [27, 31, 30, 29, 23, 19, 22, 32], pals: ['Sakura', 'Shonen', 'Candy'], sx: [13, 9, 2, 15], mx: ['Chroma warp', 'Bitshift', 'Zoom through', 'Flash'], beats: 8, fit: { e: 0.82, bpm: 160, b: 0.7 },
       s: { P: { smooth: .45, sxTime: .9, speed: 1.1, fb: .65, crisp: .5, glow: .35, chroma: .9, flash: .2, tint: .15, kb: .6, chaos: .4, mediaLayer: 0, limit: .7, punch: .45, kal: 1, autoN: 8 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Anime': { d: 'Cel shading, sakura petals, sparkles', scenes: [19, 21, 22, 23, 28, 26], pals: ['Sakura', 'Candy', 'Tropical'], sx: [1, 6, 13, 10], mx: ['Dissolve', 'Liquid', 'Chroma warp'], beats: 16, fit: { e: 0.6, bpm: 120, b: 0.62 },
+    'Anime': { grp: 'Groovy', dance: [19,21,22,44], d: 'Cel shading, sakura petals, sparkles', scenes: [19, 21, 22, 23, 28, 26], pals: ['Sakura', 'Candy', 'Tropical'], sx: [1, 6, 13, 10], mx: ['Dissolve', 'Liquid', 'Chroma warp'], beats: 16, fit: { e: 0.68, bpm: 120, b: 0.75 },
       s: { P: { smooth: .6, sxTime: 1.6, tint: .3, glow: .5, fb: .55, crisp: .5, chroma: .25, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, punch: .4, kal: 1, autoN: 12 }, V: { chaosMode: 'gentle', auto: 'beats', cmode: 0, mirror: 0 } } },
-    'Shonen hype': { d: 'Speed lines, bold colors, shattering cuts', scenes: [20, 23, 19, 17, 3, 27], pals: ['Shonen', 'Fire', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: 0.9, bpm: 172, b: 0.55 },
+    'Shonen hype': { grp: 'Wild', dance: [19,43,46,45], d: 'Speed lines, bold colors, shattering cuts', scenes: [20, 23, 19, 17, 3, 27], pals: ['Shonen', 'Fire', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: 0.94, bpm: 174, b: 0.45 },
       s: { P: { smooth: .25, sxTime: .5, tint: .2, glow: .4, fb: .5, crisp: .65, chroma: .8, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, punch: .65, mediaLayer: 0, kal: 1, autoN: 8 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
-    'Photo slideshow': { d: 'Your photos up front, colors match them', scenes: [13, 14, 21, 22], pals: null, match: false,
+    'Photo slideshow': { grp: 'Special', d: 'Your photos up front, colors match them', scenes: [13, 14, 21, 22], pals: null, match: false,
       s: { scene: 13, P: { autoN: 60, mediaLayer: .7, fb: .55, kb: .9, chaos: .1, glow: .3, chroma: .15, tint: .1, flash: .05 }, V: { auto: 'timer', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0 } } },
-    'B&W strobe rave': { d: 'Black and white, strobes on the beat', scenes: [3, 0, 2, 30, 40, 12], pals: ['Moonlight'], sx: [9, 11, 7], mx: ['Hard cut', 'Glitch slice'], beats: 8, match: false,
+    'B&W strobe rave': { grp: 'Special', dance: [46,43,14,45], d: 'Black and white, strobes on the beat', scenes: [3, 0, 2, 30, 40, 12], pals: ['Moonlight'], sx: [9, 11, 7], mx: ['Hard cut', 'Glitch slice'], beats: 8, match: false,
       s: { P: { smooth: .3, sxTime: .35, monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', mirror: 0 } } },
-    'Scene tour': { d: 'Plays every scene in turn, 20 s each', scenes: null, pals: null, match: false,
+    'Scene tour': { grp: 'Special', d: 'Plays every scene in turn', scenes: null, pals: null, match: false,
       s: { scene: 0, P: { autoN: 20, smooth: .6, sxTime: 1.6, chaos: .3 }, V: { auto: 'timer', order: 'tour', pool: 'all', sceneX: 'mix', chaosMode: 'gentle' } } },
   };
   const VB = { name: null };   // the vibe that's on (its look anchors randomness)
@@ -677,19 +741,27 @@
     if (!keepMatch && V.match) setSel('match', false);
     const st = Object.assign({ app: 'muvis', instant: false }, v, {
       V: Object.assign({ mono: false, strobe: 'off', sceneX: 'auto', chaosMode: 'beat', order: 'random', beatAct: 'none', advance: 'auto' }, { pool: vb.scenes ? 'vibe' : 'auto' }, vb.pals ? { palMode: 'preset' } : {}, v.V),
-      P: Object.assign({ crisp: .4, limit: .7, smooth: .5, fbZoom: 1.012, fbRot: .004, mediaDisp: 0, vign: .35, grain: .1, tint: .25, warp: .5, mSat: 1 }, v.P),
+      P: Object.assign({ crisp: .4, limit: .7, smooth: .5, fbZoom: 1.012, fbRot: .004, mediaDisp: 0, vign: .35, grain: .1, tint: .25, warp: .5, mSat: 1, mContrast: 1, mBright: 0, hue: 0, poster: 0 }, v.P),
     });
-    if (vb.pals) st.palName = pick(vb.pals);
-    if (S.hold || (DS.on && DS.chat)) delete st.scene;
-    else if (DS.on) st.scene = pick(stagePool().filter(i => i !== S.scene));
+    if (!keepMatch) {   // you picked a vibe: start clean (but the order you chose is yours)
+      const ord = HAND.has('order') && !(v.V && v.V.order);
+      HAND.clear(); if (ord) { HAND.add('order'); delete st.V.order; }
+      for (const k in P) P[k].mine = false;
+    }
+    for (const k in st.P) if (P[k] && (P[k].locked || P[k].mine)) delete st.P[k];
+    HAND.forEach(k => { if (!(v.V && k === 'order' && v.V.order)) delete st.V[k]; });
+    if (vb.pals && !HAND.has('palMode')) st.palName = pick(vb.pals);
+    if (keepMatch || S.hold || (DS.on && DS.chat)) delete st.scene;       // the look changes now, the scene at its usual moment
+    else if (DS.on) st.scene = nextScene();
     else if (vb.scenes && typeof v.scene !== 'number') st.scene = pick(vb.scenes.filter(i => i !== S.scene));
     applyState(st);
     qa('#vibes .vibe').forEach(b => b.classList.toggle('on', b.dataset.vibe === name));
     if (!quiet) toast('Vibe: ' + name);
     saveSoon();
   }
-  const VIBE_SHOT = { 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 36, 'Party': 45, 'Kaleido rave': 8, 'Glitchy': 6, 'Anime OP': 31, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 3, 'Scene tour': 10 };
-  q('#vibes').innerHTML = Object.keys(VIBES).map(n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}">${shotHtml(VIBE_SHOT[n] || 0)}${VIBES[n].pals ? `<em style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"></em>` : ''}<b>${esc(n)}</b></button>`).join('');
+  const VIBE_SHOT = { 'Neon city': 12, 'Disco': 29, 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 36, 'Party': 45, 'Kaleido rave': 8, 'Glitchy': 6, 'Anime OP': 31, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 3, 'Scene tour': 10 };
+const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}">${shotHtml(VIBE_SHOT[n] || 0)}${VIBES[n].pals ? `<em style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"></em>` : ''}<b>${esc(n)}</b></button>`;
+  q('#vibes').innerHTML = ['Calm', 'Groovy', 'Wild', 'Special'].map(g => `<h4>${g}</h4><div class="vibes">${Object.keys(VIBES).filter(n => VIBES[n].grp === g).map(vibeHtml).join('')}</div>`).join('');
   q('#vibes').addEventListener('click', e => { const b = e.target.closest('[data-vibe]'); if (b) applyVibe(b.dataset.vibe); });
 
   // ================= SIMPLE / ALL SETTINGS =================
@@ -947,8 +1019,9 @@
     const b = document.createElement('button');
     b.className = 'link reset'; b.textContent = 'Reset'; b.title = 'Put these settings back to their defaults';
     b.addEventListener('click', () => {
-      card.querySelectorAll('input[type=range][id^="p-"]').forEach(inp => { const p = P[inp.id.slice(2)]; if (p) p.v = p.t = p.d; });
-      card.querySelectorAll('[data-sel]').forEach(el => { const k = el.dataset.sel; if (SEL[k] && k !== 'stage') setSel(k, SEL[k].v0); });
+      card.querySelectorAll('input[type=range][id^="p-"]').forEach(inp => { const p = P[inp.id.slice(2)]; if (p) { p.v = p.t = p.d; p.mine = false; } });
+      card.querySelectorAll('[data-sel]').forEach(el => { const k = el.dataset.sel; if (SEL[k] && k !== 'stage') { HAND.delete(k); setSel(k, SEL[k].v0); } });
+      if (card.querySelector('#paceNums')) paceUI();
       syncSliders(true);
       toast('Reset: ' + card.querySelector('h3').textContent.trim());
       saveSoon();
@@ -978,7 +1051,8 @@
   canvas.addEventListener('webglcontextrestored', () => {
     save();
     let last = 0; try { last = +sessionStorage.getItem('muvis.reloadAt') || 0; } catch (e) {}
-    if (Date.now() - last > 30000) { try { sessionStorage.setItem('muvis.reloadAt', Date.now()); } catch (e) {} location.reload(); }
+    const again = () => { try { sessionStorage.setItem('muvis.reloadAt', Date.now()); sessionStorage.setItem('muvis.live', JSON.stringify(MV.Media.live ? { kind: DESK && RL.name && MV.Media.live === 'Screen share' ? 'screen' : RL.camId ? 'camera' : '', name: RL.name, cam: RL.camId } : {})); } catch (e) {} location.reload(); };
+    setTimeout(again, Math.max(0, 30000 - (Date.now() - last)));   // never in a loop
   });
 
   // ================= AUDIO SOURCES =================
@@ -1190,41 +1264,45 @@
   const MT = { hit: .5, e: .5, dens: .5, flux: .3, b: .5, prev: new Float32Array(6), beats: 0, cand: null, candT: 0, since: 1e9, listen: 0, at: 0 };
 
   function musicProfile(dt) {
-    const o = MV.Audio.out, r = o.raw, k = Math.min(1, dt / 10);
+    const o = MV.Audio.out, r = o.raw, sn = MV.Audio.sense;
+    if (sn.sil > 0) return;
+    MT.fresh = Math.max(0, (MT.fresh || 0) - dt);
+    const k = Math.min(1, dt / (MT.fresh > 0 ? 3 : 10));              // learns a new song quickly, then settles
     let f = 0, lo = r[0] + r[1] + 1e-4, hi = r[4] + r[5], tot = 1e-4;
     for (let i = 0; i < 6; i++) { f += Math.abs(r[i] - MT.prev[i]); MT.prev[i] = r[i]; tot += r[i]; }
-    MT.flux += (clamp(f / tot * 18, 0, 1) - MT.flux) * k;
-    MT.b += (clamp((hi / lo - .35) / .9, 0, 1) - MT.b) * k;
-    const bpm = o.bpm || 0;
-    MT.dens = (MV.Audio.out.hitRate ?? .5) * (bpm ? 1 : .5);         // how often a real hit lands on the beat
-    const tempo = bpm ? clamp((bpm - 70) / 100, 0, 1) : 0;
-    MT.e = clamp(MT.dens * .35 + tempo * .35 + MT.flux * .3, 0, 1);
+    if (sn.section === 'breakdown' || sn.section === 'build') return; // a breakdown doesn't make it a calm song
+    MT.flux += (clamp(f / tot / Math.max(dt, .008) * .3, 0, 1) - MT.flux) * k;
+    MT.b += (clamp((hi / lo - .3) / .6, 0, 1) - MT.b) * k;
+    MT.dens = (o.hitRate ?? .5) * (o.steady ? 1 : .3);                   // how often a real hit lands on the beat
+    const tempo = o.steady ? clamp((o.bpm - 70) / 100, 0, 1) : 0;
+    MT.e = clamp(Math.min(1, sn.pulse / .16) * .42 + MT.dens * .2 + tempo * .2 + MT.flux * .18, 0, 1);
   }
-  const ENERGY_WORDS = ['very calm', 'calm', 'laid back', 'groovy', 'energetic', 'intense', 'all out'];
+  // how well a vibe suits what's playing (0 = perfect). 87 and 174 BPM can be the same groove, so half and double count too.
+  function vibeDist(f) {
+    const bpm = MV.Audio.out.steady ? MV.Audio.out.bpm : 76;
+    const t = Math.min(...[1, 2, .5].map(m => ((bpm * m - f.bpm) / 45) ** 2 + (m === 1 ? 0 : .3)));
+    return (MT.e - f.e) ** 2 * 4 + t + (MT.b - f.b) ** 2 * .6;
+  }
+  const ENERGY_WORDS = ['Very calm', 'Calm', 'Laid back', 'Groovy', 'Energetic', 'Intense', 'All out'];
+  const SECTION_WORDS = { breakdown: 'breakdown', build: 'building up', drop: 'drop' };
   function matchMusic(now, dt) {
     const real = Math.min(1, (now - (MT.last || now)) / 1000); MT.last = now;
     if (!V.match) return;
+    if (MV.Audio.sense.sil > 0) { const el = q('#matchInfo'); if (MV.Audio.sense.sil > 2 && el.textContent !== 'Waiting for music.') el.textContent = 'Waiting for music.'; return; }
     MT.listen += real; MT.since += real;
-    if (now - MT.at < 2000) return;
-    MT.at = now;
-    const bpm = MV.Audio.out.bpm || 80;
+    if (now - MT.at < 1000) return;
+    const step = Math.min(2, (now - MT.at) / 1000); MT.at = now;
     let best = null, bd = 1e9;
-    for (const n in VIBES) {
-      const f = VIBES[n].fit;
-      if (!f || VIBES[n].match === false) continue;
-      const d = (MT.e - f.e) ** 2 * 3 + ((bpm - f.bpm) / 55) ** 2 + (MT.b - f.b) ** 2 * .5;
-      if (d < bd) { bd = d; best = n; }
-    }
-    const word = ENERGY_WORDS[Math.min(6, Math.floor(MT.e * 7))];
-    const info = MT.listen < 10 ? 'Listening...' : `Hearing ${word} music${MV.Audio.out.bpm ? ` around ${MV.Audio.out.bpm} BPM` : ''}, ${MT.b > .6 ? 'bright' : MT.b < .35 ? 'deep' : 'balanced'} sound. Best fit: ${best}.`;
+    for (const n in VIBES) { const f = VIBES[n].fit; if (!f || VIBES[n].match === false) continue; const d = vibeDist(f); if (d < bd) { bd = d; best = n; } }
+    const o = MV.Audio.out, sec = SECTION_WORDS[MV.Audio.sense.section];
+    const info = MT.listen < 8 ? 'Listening to this song…' : [ENERGY_WORDS[Math.min(6, Math.floor(MT.e * 7))], o.steady ? o.bpm + ' BPM' : 'no clear beat', MT.b > .6 ? 'bright' : MT.b < .3 ? 'bass-heavy' : 'balanced'].join(', ') + (sec ? ` (${sec})` : '') + `. Best fit: ${best}.`;
     const el = q('#matchInfo'); if (el && el.textContent !== info) el.textContent = info;
-    if (MT.listen < 10 || !best || best === VB.name) { MT.cand = null; MT.candT = 0; return; }
-    if (best === MT.cand) MT.candT += 2; else { MT.cand = best; MT.candT = 0; }
+    if (MT.listen < 8 || !best || best === VB.name) { MT.cand = null; MT.candT = 0; return; }
+    if (best === MT.cand) MT.candT += step; else { MT.cand = best; MT.candT = 0; }
     const first = MT.since > 1e8;
-    // only switch for a clearly better fit, after it has held for a while, and not too often
+    // within a song: only for a clearly better fit that has held for a while, and not too often
     const cf = VB.name && VIBES[VB.name] && VIBES[VB.name].fit;
-    const curD = cf ? (MT.e - cf.e) ** 2 * 3 + ((bpm - cf.bpm) / 55) ** 2 + (MT.b - cf.b) ** 2 * .5 : 1e9;
-    if (!first && bd > curD * .7) { MT.cand = null; MT.candT = 0; return; }
+    if (!first && bd > (cf ? vibeDist(cf) : 1e9) * .7) { MT.cand = null; MT.candT = 0; return; }
     if ((first && MT.candT >= 2) || (MT.candT >= 16 && MT.since >= 75)) {
       MT.since = 0; MT.cand = null; MT.candT = 0;
       MT.pending = best;                                          // switches on the next bar
@@ -1247,7 +1325,7 @@
   }
   function stagePool(phase) {
     const vb = vibeDef(), own = (vb && vb.scenes) || [];
-    if ((phase || DS.phase) === 'dance' && hasFootage()) return [...new Set([...DANCE_ONLY, ...(own.length ? own.filter(i => DANCE.includes(i)) : DANCE)])];
+    if ((phase || DS.phase) === 'dance' && hasFootage()) return vb && vb.dance ? vb.dance :  [...new Set([...DANCE_ONLY, ...(own.length ? own.filter(i => DANCE.includes(i)) : DANCE)])];
     // breaks: the vibe's own abstract scenes, topped up with the heavy ones
     const h = own.filter(i => !DANCE.includes(i) && i !== 10 && i !== 12 && i !== 23);
     const pool = [...new Set([...h, ...MV.HEAVY])];
@@ -1317,6 +1395,7 @@
 
   // ---------- the Now / Next deck ----------
   const PL = { key: '', total: 1, shown: '' };
+  const inBeats = pl => (performance.now() - (S.lastBeatAt || 0) > 3000 ? 'waiting for a beat' : pl.beats < 1 ? 'on the next beat' : pl.beats === 1 ? 'in 1 beat' : `in ${pl.beats} beats`);
   const about = s => (s < 3 ? 'any moment now' : s < 60 ? 'in about ' + (s < 10 ? Math.ceil(s) : Math.round(s / 5) * 5) + ' s' : 'in about ' + (Math.round(s / 30) / 2) + ' min');
   function shot(el, i) { const v = shotPos(i); if (el.dataset.i !== String(i)) { el.dataset.i = i; el.style.backgroundPosition = v; } }
   function deckUI(force) {
@@ -1328,9 +1407,10 @@
     if (pkey !== PL.key || pl.s > PL.total) { PL.key = pkey; PL.total = Math.max(1, pl.s < Infinity ? pl.s : 1); }
     const frac = pl.s < Infinity ? clamp(1 - pl.s / PL.total, 0, 1) : 0;
     q('#nextBar').style.transform = `scaleX(${frac.toFixed(3)})`;
-    const sub = [VB.name, m === 'chat' ? 'staying on you' : m === 'break' ? 'break' : m === 'dance' ? 'you\'re on' : ''].filter(Boolean).join(', ') || 'Your own mix';
+    const loading = S.want >= 0 ? MV.SCENES[S.want].name : '';
+    const sub = loading ? 'Loading ' + loading + '…' : [VB.name, m === 'chat' ? 'staying on you' : m === 'break' ? 'break' : m === 'dance' && cur.dance ? 'you\'re on' : ''].filter(Boolean).join(', ') || 'Your own mix';
     const head = pl.kind === 'hold' ? 'Held' : pl.kind === 'chat' ? 'Chatting' : pl.kind === 'break' ? 'Break next' : pl.kind === 'back' ? 'Back to you' : 'Next';
-    const when = pl.kind === 'hold' ? 'Stays here until you press play' : pl.kind === 'chat' ? 'Stays on you until you pick Dancing or Break' : pl.kind === 'none' ? 'whenever you press skip' : about(pl.s);
+    const when = pl.kind === 'hold' ? 'Stays here until you press play' : pl.kind === 'chat' ? 'Stays on you until you pick Dancing or Break' : pl.kind === 'none' ? 'whenever you press skip' : pl.beats != null ? inBeats(pl) : about(pl.s);
     const key = [cur.name, sub, head, nx && nx.name, when, S.hold].join('|');
     if (key === PL.shown && !force) return;
     PL.shown = key;
@@ -1354,10 +1434,13 @@
   q('#bHold').addEventListener('click', toggleHold);
   q('#bSkip').addEventListener('click', skipNow);
   q('#bOther').addEventListener('click', swapNext);
+  q('#nextWhen').addEventListener('click', () => {                                               // straight to where you set it
+    openTab('show'); const c = q('#paceCard'); c.scrollIntoView({ block: 'start' }); c.classList.add('look'); setTimeout(() => c.classList.remove('look'), 1200);
+  });
 
   // live picture settings
   function tuneLive() {
-    MV.Media.opts.liveH = V.eco ? Math.min(720, V.liveRes || 720) : V.liveRes;
+    MV.Media.opts.liveH = V.liveRes;
     MV.Media.opts.liveFps = V.eco ? 30 : 60;
     MV.Media.retuneLive();
   }
@@ -1373,6 +1456,10 @@
 
   // ---------- getting a lost live source back (VRChat restarted, virtual camera stopped) ----------
   const RL = { kind: null, name: '', camId: null, at: 0, tries: 0, busy: false };
+  try {   // back after a graphics reset: pick the footage up again too
+    const l = JSON.parse(sessionStorage.getItem('muvis.live') || '{}'); sessionStorage.removeItem('muvis.live');
+    if (l.kind && Date.now() - (+sessionStorage.getItem('muvis.reloadAt') || 0) < 60000 && (l.kind === 'camera' || (DESK && DESK.reconnect))) Object.assign(RL, { kind: l.kind, name: l.name || '', camId: l.cam || null, at: performance.now() + 2500 });
+  } catch (e) {}
   MV.on('liveLost', kind => {
     DS.lost = DS.on; DS.wasChat = DS.chat;
     if (kind === 'camera' && RL.camId) RL.kind = 'camera';
@@ -1484,27 +1571,31 @@
 
   // ================= STATE: save / presets / OBS link =================
   function snapshot(kind) {
-    const o = { app: 'muvis', v: 2, P: {}, V: {}, scene: S.scene, palName: PAL.name, palStops: PAL.tgt, locked: [], vibe: VB.name };
+    const o = { app: 'muvis', v: 2, P: {}, V: {}, scene: S.want >= 0 ? S.want : S.scene, palName: PAL.name, palStops: PAL.tgt, locked: [], mine: [], vibe: VB.name };
     for (const k in P) {
       if (kind === 'look' && (P[k].g === 'audio' || P[k].g === 'bands' || P[k].g === 'ov')) continue;
       if (kind === 'look' && k === 'scale') continue;
       o.P[k] = +(+P[k].t).toFixed(4);
       if (P[k].locked) o.locked.push(k);
+      if (P[k].mine && kind === 'full') o.mine.push(k);
     }
     for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
-    if (kind === 'full') { o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
     return o;
   }
   function applyState(o) {
     if (!o || o.app !== 'muvis') return false;
     if ('vibe' in o) { VB.name = VIBES[o.vibe] ? o.vibe : null; qa('#vibes .vibe').forEach(b => b.classList.toggle('on', b.dataset.vibe === VB.name)); }
     for (const k in o.P || {}) if (P[k]) { const v = clamp(+o.P[k], P[k].min, P[k].max); P[k].t = v; if (o.instant !== false || P[k].step >= 1) P[k].v = v; }
-    if (o.locked) for (const k in P) P[k].locked = o.locked.includes(k);
+    if (o.locked) for (const k in P) { P[k].locked = o.locked.includes(k); P[k].mine = (o.mine || []).includes(k); }
+    if (o.hand) { HAND.clear(); o.hand.forEach(k => HAND.add(k)); }
     if (o.palName && MV.Palette.NAMED[o.palName]) PAL.name = o.palName;
     PAL.loading = true;
     for (const k in o.V || {}) if (SEL[k] && k !== 'followAudio') setSel(k, o.V[k]);
     PAL.loading = false;
-    if (o.V && o.V.auto === 'off' && !('pace' in o.V)) setSel('pace', 'off');   // saved before 2.1
+    if (o.V && 'pace' in o.V && !SEL.pace.opts.some(x => x[0] === V.pace)) setSel('pace', 'auto');           // saved by 2.1
+    if (o.V && V.auto === 'off') { V.auto = 'beats'; if (!('pace' in o.V)) setSel('pace', 'off'); }             // saved before 2.1
+    paceUI();
     if (o.palName && !(o.V && o.V.palMode)) setSel('palMode', 'preset');
     const goodStops = Array.isArray(o.palStops) && o.palStops.length === 5 && o.palStops.every(c => Array.isArray(c) && c.length === 3);
     if (PAL.mode === 'random') setPalTarget(goodStops ? o.palStops : MV.Palette.random());
@@ -1561,7 +1652,9 @@
     catch (e) { toast('That text couldn\'t be read as a preset'); }
   });
   q('#bReset').addEventListener('click', () => {
-    for (const k in P) { P[k].v = P[k].t = P[k].d; P[k].locked = false; }
+    HAND.clear(); VB.name = null; NX.pin = -1; NX.c = {}; S.hold = false;
+    qa('#vibes .vibe').forEach(b => b.classList.remove('on'));
+    for (const k in P) { P[k].v = P[k].t = P[k].d; P[k].locked = P[k].mine = false; }
     for (const k in SEL) if (!SEL[k].dev) setSel(k, SEL[k].v);
     PAL.name = 'Synthwave';
     setScene(0, true); syncSliders(true); R.clearTrails(); toast('Reset to defaults');
@@ -1634,11 +1727,12 @@
     if (t && t.matches && t.matches('input:not([type=range]):not([type=checkbox]), select, textarea')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === ' ') { e.preventDefault(); e.shiftKey ? S.prevScene !== undefined && setScene(S.prevScene) : skipNow(); }
-    else if (k >= '1' && k <= '9') setScene(+k - 1);
-    else if (k === '0') setScene(9);
+    if ((k === ' ' || k === 'enter') && t && t.matches && t.matches(':focus-visible') && t.closest('button, summary, input')) return;
+    if (k === ' ') { e.preventDefault(); e.shiftKey ? S.prevScene !== undefined && setScene(S.prevScene, false, true) : skipNow(); }
+    else if (k >= '1' && k <= '9') setScene(+k - 1, false, true);
+    else if (k === '0') setScene(9, false, true);
     else if (k === 'r') randomize();
-    else if (k === 'p') newPalette();
+    else if (k === 'p') { HAND.add('palMode'); newPalette(); }
     else if (k === 'a') toggleHold();
     else if (k === 'f') fullscreen();
     else if (k === 'h') toggleUI();
@@ -1647,9 +1741,9 @@
     else if (k === '.') MV.Media.next();
     else if (k === ',') MV.Media.prev();
     else if (k === 'k') { sceneTransition(.5); const o = [1, 2, 3, 4, 6, 8, 12]; const i = o.indexOf(Math.round(P.kal.v)); P.kal.v = P.kal.t = o[(i + 1) % o.length]; toast('Kaleidoscope ×' + P.kal.v); }
-    else if (k === 'm') setSel('mirror', (V.mirror + 1) % 4);
-    else if (k === 'i') setSel('invert', !V.invert);
-    else if (k === 'w') setSel('mono', !V.mono);
+    else if (k === 'm') handSel('mirror', (V.mirror + 1) % 4);
+    else if (k === 'i') handSel('invert', !V.invert);
+    else if (k === 'w') handSel('mono', !V.mono);
     else if (k === 'x') toggleMode('break');
     else if (k === 'c') toggleMode('chat');
     else if (k === 'b') toggleBlackout();
@@ -1678,19 +1772,34 @@
   // ================= AUTO QUALITY =================
   // Watches the frame time and draws at a lower resolution when the GPU falls behind, so it never
   // gets pushed into a driver reset; creeps back up when there's headroom again.
-  const AQ = { scale: 1, slow: 0, fast: 0, avg: 16.7 };
-  function autoQuality(dt) {
-    const ms = dt * 1000;
+  // Footage scenes and effect scenes are tracked apart: footage is cheap to draw and has to stay sharp.
+  const AQ = { fx: 1, sharp: 1, slow: 0, fast: 0, avg: 16.7, kind: '', settle: 0, test: null, quietUntil: 0 };
+  function autoQuality(dt, now) {
+    const ms = dt * 1000, target = 1000 / (+V.fps || 60), kind = sharpNow() ? 'sharp' : 'fx';
+    if (kind !== AQ.kind) { AQ.kind = kind; AQ.settle = now + 1500; AQ.test = null; AQ.slow = AQ.fast = 0; }
+    if (!V.autoQ || now < AQ.settle || SX.t < 1) return;
     AQ.avg += (ms - AQ.avg) * .05;
-    const target = 1000 / (+V.fps || 60);
-    if (AQ.avg > target * 1.35) { AQ.slow += dt; AQ.fast = 0; } else if (AQ.avg < target * 1.08) { AQ.fast += dt; AQ.slow = 0; }
-    if (AQ.slow > 1.5) { AQ.scale = Math.max(.35, Math.min(AQ.scale, P.scale.v) - .1); AQ.slow = 0; AQ.avg = target; }
-    if (AQ.fast > 6 && AQ.scale < 1) { AQ.scale = Math.min(1, AQ.scale + .05); AQ.fast = 0; }
+    const min = kind === 'sharp' ? .75 : .5;
+    // did drawing less actually help? If not, something else is holding the graphics card (a game), so take the sharpness back
+    if (AQ.test && now > AQ.test.at) {
+      if (AQ.avg > AQ.test.avg * .93) { AQ[kind] = AQ.test.was; AQ.quietUntil = now + 60000; }
+      AQ.test = null; AQ.slow = 0;
+    }
+    if (AQ.avg > target * 1.35) { AQ.slow += dt; AQ.fast = 0; } else if (AQ.avg < target * 1.2) { AQ.fast += dt; AQ.slow = 0; }
+    if (AQ.slow > 1.5 && !AQ.test && now > AQ.quietUntil && AQ[kind] > min) {
+      AQ.test = { was: AQ[kind], avg: AQ.avg, at: now + 3000 };
+      AQ[kind] = Math.max(min, AQ[kind] - .15); AQ.slow = 0;
+    }
+    if (AQ.fast > 6 && AQ[kind] < 1) { AQ[kind] = Math.min(1, AQ[kind] + .05); AQ.fast = 0; }
   }
-
   const SPINS = new Set([8, 9, 11, 16, 26, 30]);   // picture scenes that look right turning; the rest keep people upright
   const powerK = () => .3 + P.power.v * 1.4;   // 0.3 .. 1.7, 1 in the middle
-  const drawScale = () => Math.min(V.eco ? .6 : 1, P.scale.v, V.autoQ ? AQ.scale : 1);
+  // is your own footage or photo the main thing on screen right now?
+  const sharpNow = () => MV.Media.hasAny && !(DS.on && DS.phase === 'break' && V.stageHide) && (MV.SCENES[S.scene].m && !SPINS.has(S.scene));
+  function drawScale() {
+    const base = sharpNow() ? Math.min(V.eco ? .85 : 1, P.scale.v + .25) : Math.min(V.eco ? .6 : 1, P.scale.v);
+    return Math.max(.35, base * (V.autoQ ? (sharpNow() ? AQ.sharp : AQ.fx) : 1));
+  }
 
   // ================= RENDER LOOP =================
   let last = performance.now(), lastDraw = 0, frames = 0, fpsT = 0, uiT = 0, lastRate = 1;
@@ -1716,6 +1825,7 @@
     const k = Math.min(1, dt / glide);
     for (const n in P) { const p = P[n]; if (p.step < 1) p.v += (p.t - p.v) * k; }
     trackImagePalette(now);
+    wantTick();
     if (V.beatSrc === 'tap' && TAP.bpm) { S.beatPh += dt * TAP.bpm / 60; if (S.beatPh >= 1) { S.beatPh -= 1; MV.Audio.forceBeat(TAP.bpm); } }
     strobeTick(now);
     S.black += ((S.blackT ? 1 : 0) - S.black) * Math.min(1, dt * 4);
@@ -1726,7 +1836,7 @@
 
     const A = MV.Audio.update(dt, now / 1000, P.sens.v, P.gain.v);
     const sp = P.speed.v;
-    S.T += dt * sp * (.6 + A.level * .9);
+    S.T += dt * sp * (.6 + A.level * .9) * (.72 + energy() * .45);   // slows in breakdowns, picks up on drops
     for (let i = 0; i < 6; i++) MV.Audio.bandGain[i] = P['b' + i].v;
     S.colorT += dt * P.colorSpeed.v * (.4 + A.upMid * 1.3);     // upper mids push color
     S.juliaPh += dt * sp * (.05 + A.lowMid * .35);              // lower mids drift fractals
@@ -1736,7 +1846,11 @@
       S.zoomLn += dt * sp * (.14 + A.sub * .2 + A.bass * .15);
       if (S.zoomLn > 9.5) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
     }
-    if (autoOn() && V.auto === 'timer') { S.autoTimer += dt; if (S.autoTimer >= autoEvery()) { S.autoTimer = 0; S.pending = 'timer'; S.pendingAt = now; } }
+    const rdt = Math.min(2, (now - (S.lastTick || now)) / 1000); S.lastTick = now;   // real time, even when frames are slow
+    if (autoOn() && pace().secs) {
+      S.autoTimer += rdt;
+      if (S.autoTimer >= pace().secs) { S.autoTimer = 0; S.pendingAt = now; if (pace().mine) autoScene('timer'); else S.pending = 'timer'; }   // your seconds: right on time; Auto: on the next beat
+    }
     // a waiting scene change happens on the next beat; with no beat for 2 s it just happens
     if (S.pending && now - (S.lastBeatAt || 0) > 2000 && now - (S.pendingAt || now) > 2000) autoScene(S.pending);
     if (S.pending && !S.pendingAt) S.pendingAt = now;
@@ -1761,10 +1875,11 @@
     matchMusic(now, dt);
     stageTick(now);
     reconnectTick(now);
-    autoQuality(dt);
+    autoQuality(dt, now);
     const footage = M.hasA || M.hasB, pw = powerK(), chatty = DS.on && DS.chat;
-    const onYou = DS.on && DS.phase === 'dance' && footage;       // keep the dancer upright, unwarped and readable
-    const resting = DS.on && DS.phase === 'break';
+    const scNow = MV.SCENES[S.scene];
+    const onYou = DS.on && footage && (DS.chat || scNow.chat || (scNow.dance && (DS.phase === 'dance' || S.want >= 0)));       // keep the dancer upright, unwarped and readable
+    const resting = DS.on && !onYou;
     if (DS.on && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
     R.resize(drawScale(), V.res === 'auto' ? null : V.res.split('x').map(Number));
 
@@ -1775,33 +1890,34 @@
     const pulseV = (soft ? Math.min(P.pulse.v, 1.2) : P.pulse.v) * (chatty ? .2 : Math.min(1.3, pw));
     const subV = A.sub;
     // effects breathe with the song: quieter parts calm down, drops hit harder
-    S.eF = (S.eF ?? .5) + (energy() - (S.eF ?? .5)) * Math.min(1, dt * .8);
+    S.eF = energy();
+    S.hit = (S.hit || 0) * Math.exp(-dt * .9);                    // a drop lands with a couple of seconds of extra glow
     const eF = S.eF;
     R.draw(S.scene, MV.Audio.spec, {
       T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
-      uHasMedia: footage && !(resting && V.stageHide) ? 1 : 0, uClear: onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? P.clear.v : 0, uHasB: M.hasB ? 1 : 0,
+      uHasMedia: footage && !(DS.on && DS.phase === 'break' && V.stageHide) ? 1 : 0, uClear: scNow.chat ? 1 : onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? P.clear.v : 0, uHasB: M.hasB ? 1 : 0,
       uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
       uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
       uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: onYou ? 0 : S.mRot,
       uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: onYou ? 0 : V.cmode, uEdge: P.mEdge.v,
       uMPix: onYou ? 0 : P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
-      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: chatty ? .15 : onYou ? Math.min(P.fb.v, .72 - P.clear.v * .4) : P.fb.v, uFbZoom: P.fbZoom.v + subV * .008 * pulseV, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
-      uWarp: chatty ? 0 : (onYou ? P.warp.v * .12 : P.warp.v) * pw, uMediaMix: P.mediaMix.v, uMediaLayer: onYou || resting ? 0 : P.mediaLayer.v, uMediaDisp: onYou ? 0 : P.mediaDisp.v,
+      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: chatty || scNow.chat ? 0 : onYou ? Math.min(P.fb.v, Math.max(0, .5 - P.clear.v * .8)) : P.fb.v, uFbZoom: P.fbZoom.v + subV * .008 * pulseV, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
+      uWarp: chatty ? 0 : (onYou ? P.warp.v * .1 * (1 - P.clear.v) : P.warp.v) * pw, uMediaMix: P.mediaMix.v, uMediaLayer: onYou || resting ? 0 : P.mediaLayer.v, uMediaDisp: onYou ? 0 : P.mediaDisp.v,
       uBlend: V.blend, uPulse: pulseV, uKal: onYou ? 1 : Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
-      uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: onYou ? Math.sin(S.T * .07) * .03 : MV.SCENES[S.scene].m && footage && !SPINS.has(S.scene) ? Math.sin(S.T * .07) * .1 : Math.sin(S.T * .07) * .6 + S.rotAcc,
+      uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: onYou ? 0 : MV.SCENES[S.scene].m && footage && !SPINS.has(S.scene) ? Math.sin(S.T * .07) * .1 : Math.sin(S.T * .07) * .6 + S.rotAcc,
       uC: [jr * Math.cos(S.juliaPh), jr * Math.sin(S.juliaPh)],
       uCenter: MANDEL_SPOTS[S.spot],
       uK: [.8 + .15 * Math.sin(S.T * .13) + A.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
       uTint: P.tint.v,
       uRip: rip,
     }, {
-      uChroma: (chatty ? .1 : pw) * (onYou ? Math.min(P.chroma.v, .8) : P.chroma.v) * (.7 + .5 * eF), uHue: P.hue.v, uVign: P.vign.v, uMirror: onYou ? 0 : V.mirror, uInvert: V.invert ? 1 : 0,
+      uChroma: (chatty ? .1 : pw) * (onYou ? Math.min(P.chroma.v, .8) * (1 - P.clear.v) * .6 : P.chroma.v) * (.7 + .5 * eF), uHue: P.hue.v, uVign: P.vign.v, uMirror: onYou ? 0 : V.mirror, uInvert: V.invert ? 1 : 0,
       uBeat: beatV, uFlash: (chatty ? 0 : pw) * (soft ? Math.min(P.flash.v, .35) : P.flash.v) * (.45 + .8 * eF), uGuard: soft ? 1 : 0, emaK: Math.min(1, dt * 1.4), uPoster: Math.round(P.poster.v), uHigh: A.high,
       uLimit: P.limit.v, uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: chatty ? (V.strobeKind === 2 ? 1 : 0) : ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
       uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: beatV * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
-      uVib: P.vib.v, uPunch: P.punch.v, uGlow: (chatty ? .4 : .6 + pw * .4) * P.glow.v * (1 + A.upMid * .6) * (.85 + .3 * eF), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
+      uVib: P.vib.v, uPunch: P.punch.v, uGlow: (chatty ? .4 : .6 + pw * .4) * P.glow.v * (1 + A.upMid * .6) * (.85 + .3 * eF + (S.hit || 0) * .5), uGrain: P.grain.v, uAlpha: V.transparent ? 1 : 0, uTime: tnow, uBright: P.oBright.v,
     }, M.A.i, M.B.i);
 
     if (snapReq) { snapReq = false; canvas.toBlob(b => b && download(b, `muvis_${stamp()}.png`), 'image/png'); }
@@ -1838,7 +1954,7 @@
     }
     if (fpsT > 1) {
       const sc = drawScale();
-      q('#fps').textContent = `${Math.round(frames / fpsT)} fps · ${canvas.width}×${canvas.height} · drawing at ${Math.round(sc * 100)}%${V.autoQ && AQ.scale < P.scale.v - .01 ? ' (auto)' : ''}`;
+      q('#fps').textContent = `${Math.round(frames / fpsT)} fps · ${canvas.width}×${canvas.height} · drawing at ${Math.round(sc * 100)}%${V.autoQ && (sharpNow() ? AQ.sharp : AQ.fx) < .99 ? ' (auto)' : ''}`;
       frames = 0; fpsT = 0;
     }
   }
@@ -1878,9 +1994,10 @@
     refreshDevices(false);
   })();
 
+  paceUI();
   if (OBS || saved) $('#intro').classList.add('gone');
   stageUI(); deckUI(true);
   requestAnimationFrame(frame);
 
-  MV.app = { randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL };   // handy from the console
+  MV.app = { randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL, AQ, NX, HAND, plan, setMode };   // handy from the console
 })();
