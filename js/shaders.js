@@ -548,7 +548,7 @@ vec3 sHalftone(vec2 p){
   float d = smoothstep(rad + px, rad - px, length(f));
   float band = floor(p.y*1.5 - p.x*.5 + T*.12);                            // the paper: slow diagonal bands of flat color
   vec3 pa = rich(pal(uColorT + mod(band, 2.)*.18 + .45));
-  vec3 paper = noBrown(pa*.5, 1.);
+  vec3 paper = mix(noBrown(pa*.5, 1.), vec3(.2, .07, .42), .5);                  // leans to violet: a dark red or orange would read as brown
   vec2 q2 = rot(1.2)*p*n*.8;                                               // fine second screen
   paper = mix(paper, pa*.85, step(length(fract(q2) - .5), .32*(.5 + .5*sin(p.x*1.4 - p.y + T*.5))));
   vec3 ink = mix(rich(pal(l*.7 + uColorT))*(.35 + mx*.6), mix(m, rich(m), .35)*1.1/max(mx, .4), smoothstep(.12, .5, mx)*.92);
@@ -1234,6 +1234,14 @@ float you(vec2 suv, vec3 now){
   m = max(m, smoothstep(.3, .55, mov.b)*(1. - cal.g));                            // standing still: everywhere you were in the last while
   return max(m*(1. - smoothstep(.2, .8, cal.x)), win);
 }
+// only the pixels that are surely you, without the safety margin: for effects that live right next to the body
+float body(vec2 suv, vec3 now){
+  if(uWhoOn < .5) return 0.;
+  vec2 u = whoUV(suv);
+  vec3 d = abs(now - textureLod(uWho, u, 0.).rgb);
+  float m = smoothstep(.07, .17, max(d.r, max(d.g, d.b)))*smoothstep(.08, .24, textureLod(uWho, u, 4.).a);
+  return max(m, smoothstep(.55, .8, textureLod(uWho, u, 3.).a))*(1. - textureLod(uCalm, vec2(.5), 0.).a);
+}
 // the inside edge of you, for light wrapping around
 float rim(vec2 suv, float me){ return me*smoothstep(.3, .8, whoAt(suv, 0.).a)*(1. - smoothstep(.4, .8, whoAt(suv, 3.).a))*(1. - smoothstep(.3, .46, whoAt(suv, 5.).a))*uWhoOn*(1. - busy()); }
 #endif
@@ -1245,7 +1253,7 @@ vec3 sEcho(vec2 p){
   // where you are right now differs from every earlier picture: the echoes stay behind you there
   vec3 s0 = past(0, suv);
   float you = min(moved(past(1, suv), s0), min(moved(past(2, suv), s0), moved(past(3, suv), s0)));
-  float keep = 1. - you*.85;
+  float keep = 1. - max(you*.85, body(suv, now)*.92);
   for(int i=0; i<3; i++){
     float fi = float(i);
     vec2 q = (suv - .5)*(1. - (fi + 1.)*(.006 + uBass*.012)) + .5;    // older echoes sit slightly larger
@@ -1273,9 +1281,10 @@ vec3 sAura(vec2 p){
   }
   halo /= 8.;
   vec3 c = grade(now)*mix(.45, .95, uClear);
+  float off_ = 1. - max(body(suv, now), smoothstep(.36, .5, whoAt(suv, 5.).a)*uWhoOn*(1. - busy()))*(.6 + .4*uClear);                     // the glow burns around you, not over your face
   vec3 nc = pal(uColorT + suv.y*.35 + halo*.2);
-  c += nc*ed*(.35 + halo*1.6 + uBeat*.45);
-  c += pal(uColorT + .3 + suv.x*.2)*halo*(.4 + uBass*.7);
+  c += nc*ed*(.35 + halo*1.6 + uBeat*.45)*(.12 + .88*off_);
+  c += noBrown(rich(pal(uColorT + .3 + suv.x*.2))*halo*(.95 + uBass*.9), 1.)*off_;
   return c*1.4;
 }
 #endif
@@ -1297,7 +1306,8 @@ vec3 sClub(vec2 p){
     li += pal(uColorT + fi*.19)*b*(.35 + spec(.03 + fi*.13)*1.1);
   }
   float haze = .65 + .35*noise(p*2.3 + vec2(T*.15, -T*.05));
-  vec3 c = m*(mix(.5, .95, uClear) + li*1.1) + li*haze*(.42 - uClear*.14);
+  float me = body(suv, mediaRaw(suv))*uClear;                              // the beams pass behind you and only warm your colors
+  vec3 c = m*(mix(mix(.5, .95, uClear), 1.02, me) + li*mix(1.1, .3, me)) + li*haze*mix(.5 - uClear*.1, .06, me);
   float bi = floor(suv.x*64.);
   float bh = spec(abs(bi/64. - .5)*1.5 + .01)*.1;
   c += pal(bi/64.*.5 + uColorT)*step(suv.y, bh)*step(.2, fract(suv.x*64.))*.55;
@@ -1428,7 +1438,7 @@ vec3 sHolo(vec2 p){
 // flat poster shapes; n = which arrangement
 vec3 poster(vec2 p, float n, float l){
   float h = hash(vec2(n, 3.7)), k = mod(n, 4.), t0 = uColorT + n*.31;
-  vec3 a = rich(pal(t0)), b = rich(pal(t0 + .27)), d = mix(deep(t0 + .55, .3), vec3(.07, .05, .2), .6), c;
+  vec3 a = rich(pal(t0)), b = rich(pal(t0 + .27)), d = mix(deep(t0 + .55, .3), vec3(.07, .05, .26), .85), c;
   float s = h < .5 ? -1. : 1.;
   if(k < .5){                                                            // leaning slabs
     float x = (rot(.38*s)*p).x*1.35 + .5 + T*.05; float i = mod(floor(x), 3.);
@@ -1586,8 +1596,8 @@ vec3 sPower(vec2 p){
   vec3 bg = evening(m, mix(.34, .58, uClear)) + deep(uColorT + .5, .1);
   // speed streaks rising at the edges
   float col = floor(p.x*34.), hc = hash(vec2(col, 2.));
-  float st = step(.72, hc)*smoothstep(.5, .1, abs(fract(p.x*34.) - .5))*smoothstep(.75, 0., abs(fract(p.y*.35 - T*(.5 + hc*.7) + hc*9.) - .5)*2.6);
-  bg += B*st*smoothstep(.5, 1.5, abs(p.x))*(.3 + uHigh*.9);
+  float st = step(.76, hc)*smoothstep(.34, .06, abs(fract(p.x*34.) - .5))*smoothstep(.75, 0., abs(fract(p.y*.35 - T*(.5 + hc*.7) + hc*9.) - .5)*2.6);
+  bg += mix(B, hot, .4)*st*smoothstep(.6, 1.6, abs(p.x))*(.16 + uHigh*.8);
   bg += A*smoothstep(0., .5, f)*.22;
   bg = mix(bg, A*.95, smoothstep(.2, .2 + w, f));
   bg = mix(bg, B*1.05, smoothstep(.36, .36 + w, f));
@@ -1645,7 +1655,7 @@ vec3 sLake(vec2 p){
 vec3 sFrame(vec2 p){
   vec2 suv = toSuv(p);
   vec3 now = mediaRaw(suv), m = grade(now);
-  float me = you(suv, now), px = 2./R.y;
+  float me = you(suv, now)*(1. - busy()), px = 2./R.y;                      // the window itself is the safe place
   vec2 b = abs(p);
   float oc = max(max(b.x*1.18, b.y*.8), (b.x + b.y)*.72);                 // an eight-sided window
   float win = .74 + uBass*.035;
