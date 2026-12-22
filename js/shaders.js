@@ -221,6 +221,10 @@ vec3 noBrown(vec3 c, float k){
 vec3 rich(vec3 c){ float mn = min(c.r, min(c.g, c.b)), mx = max(c.r, max(c.g, c.b)); return (c - mn*.75)*mx/max(mx - mn*.75, 1e-3); }
 // a dark version of a palette color that never turns brown
 vec3 deep(float t, float k){ return noBrown(rich(pal(t))*k, 1.); }
+vec3 evening(vec3 m, float k){
+  vec3 n = mix(m, rich(m), .45);
+  return n*k*mix(vec3(1.), mix(rich(pal(uColorT + .5)), vec3(.3, .36, 1.), .6)*.8, smoothstep(.2, .7, lum(m))*.8);
+}
 vec3 grade(vec3 c){
   c = ((c - .5)*uContrast + .5 + uBright)*(1. + uBeat*uMFlash);
   c = mix(vec3(lum(c)), c, uSat);
@@ -540,14 +544,14 @@ vec3 sHalftone(vec2 p){
   vec3 m = mediaP(cp);
   float l = lum(m), mx = max(m.r, max(m.g, m.b)), sat = (mx - min(m.r, min(m.g, m.b)))/max(mx, .05);
   float px = n/R.y;
-  float rad = .2 + sqrt(max(l, mx*.75))*.52*(1. + uBeat*.12);
+  float rad = .1 + sqrt(max(l, mx*.75))*.62*(1. + uBeat*.12);
   float d = smoothstep(rad + px, rad - px, length(f));
   float band = floor(p.y*1.5 - p.x*.5 + T*.12);                            // the paper: slow diagonal bands of flat color
   vec3 pa = rich(pal(uColorT + mod(band, 2.)*.18 + .45));
-  vec3 paper = noBrown(pa*.34, 1.);
+  vec3 paper = noBrown(pa*.5, 1.);
   vec2 q2 = rot(1.2)*p*n*.8;                                               // fine second screen
-  paper = mix(paper, pa*.62, step(length(fract(q2) - .5), .3*(.5 + .5*sin(p.x*1.4 - p.y + T*.5))));
-  vec3 ink = mix(rich(pal(l*.7 + uColorT)), rich(m)*1.25/max(mx, .45), .35 + .5*smoothstep(.15, .5, sat));
+  paper = mix(paper, pa*.85, step(length(fract(q2) - .5), .32*(.5 + .5*sin(p.x*1.4 - p.y + T*.5))));
+  vec3 ink = mix(rich(pal(l*.7 + uColorT))*(.35 + mx*.6), mix(m, rich(m), .35)*1.1/max(mx, .4), smoothstep(.12, .5, mx)*.92);
   return mix(paper, ink*(.75 + mx*.5), d);
 }
 #endif
@@ -851,7 +855,7 @@ vec3 sBokeh(vec2 p){
 vec3 sRing(vec2 p){
   float r = length(p), a = atan(p.y, p.x);
   float R0 = .6 + uSub*.04;
-  vec3 c = mediaP(p*1.25)*smoothstep(R0, R0 - .02, r)*(.6 + uMediaMix*.45);
+  vec3 c = mediaP(rot(-uRot)*p*1.25)*smoothstep(R0, R0 - .02, r)*(.6 + uMediaMix*.45);
   vec3 glow = rich(pal(uColorT + a/TAU));
   c += glow*.05/(max(r - R0, 0.) + .16)*step(R0, r)*(.35 + uBass*.7);          // the light the ring throws around it
   float rays = pow(.5 + .5*cos(a*12. + T*.35), 6.);
@@ -932,7 +936,7 @@ vec3 sCorridor(vec2 p){
   vec2 e = vec2(.5 - abs(fz - .5), (1. - abs(across))*.5);
   float in_ = smoothstep(.05, .07, e.x)*smoothstep(.05, .07, e.y);
   float fog = smoothstep(.05, .42, d);
-  vec3 c = wall > .5 ? mix(tex, rich(tex), .5)*(.75 + lvl*.6) : (rich(tex)*.22 + A*.12)*(1. + lvl);
+  vec3 c = wall > .5 ? mix(tex, rich(tex), .5)*(.75 + lvl*.6) : noBrown((rich(tex)*.24 + A*.13)*(1. + lvl), 1.);
   c = mix(A*.1, c, in_);
   float fr = exp(-min(e.x, e.y)*(wall > .5 ? 34. : 60.));                             // neon tubes along every frame
   c += mix(A, vec3(1.), smoothstep(.75, 1., fr)*.6)*fr*(.55 + lvl*1.1 + uBeat*.3);
@@ -1225,8 +1229,9 @@ float you(vec2 suv, vec3 now){
   float core = textureLod(uWho, u, 5.).a;
   float m = smoothstep(.07, .17, max(d.r, max(d.g, d.b)))*smoothstep(.08, .24, textureLod(uWho, u, 4.).a);
   m = max(m, max(smoothstep(.4, .62, textureLod(uWho, u, 3.).a), smoothstep(.28, .42, core)));   // fills the holes a plain outfit leaves
-  vec2 cal = textureLod(uCalm, vec2(.5), 0.).rb;
-  m = max(m, smoothstep(.3, .5, textureLod(uMove, u, 3.).r)*(1. - cal.y));        // still learning the world: wherever there was movement counts
+  vec3 cal = textureLod(uCalm, vec2(.5), 0.).rgb, mov = textureLod(uMove, u, 3.).rgb;
+  m = max(m, smoothstep(.3, .5, mov.r)*(1. - cal.b));                             // still learning the world: wherever there was movement counts
+  m = max(m, smoothstep(.3, .55, mov.b)*(1. - cal.g));                            // standing still: everywhere you were in the last while
   return max(m*(1. - smoothstep(.2, .8, cal.x)), win);
 }
 // the inside edge of you, for light wrapping around
@@ -1364,7 +1369,7 @@ vec3 sLaser(vec2 p){
   L += laserFan(p, vec2(ar*.86, 1.06), -2.45 + sw, open, 6., uColorT + .22)*(.55 + spec(.08)*.8);
   L += laserFan(p, vec2(0., -.36), sin(T*.27)*.2, 1.05 + uMid*.25, 9., uColorT + .5)*(.35 + spec(.3)*.9);
   L += rich(pal(uColorT + .5))*exp(-length((p - vec2(0., -.36))*vec2(1., 2.6))*3.)*(.25 + uBass*.5);   // glow where the back fan starts
-  vec3 bg = grade(now)*mix(.34, .62, uClear) + deep(uColorT + .3, .09);
+  vec3 bg = evening(grade(now), mix(.38, .66, uClear)) + deep(uColorT + .3, .09);
   bg += L*hz*1.25;
   // on you: clean footage, with a rim of laser light
   vec3 me3 = grade(now)*1.02 + L*hz*(.3 - uClear*.22) + rich(pal(uColorT + p.x*.2))*rim(suv, me)*(.25 + uBeat*.3);
@@ -1566,19 +1571,19 @@ vec3 sPower(vec2 p){
   vec2 suv = toSuv(p);
   vec3 now = mediaRaw(suv), m = grade(now);
   float me = you(suv, now), ar = R.x/R.y, go = .55 + uBass*.55 + uLift*.35;
-  float n1 = noise(vec2(p.x*3.2, p.y*1.7 - T*2.1)), n2 = noise(vec2(p.x*7.5 + 4., p.y*3.6 - T*3.4));
-  float wob = (n1 - .5)*.09 + (n2 - .5)*.045;
+  float n1 = noise(vec2(p.x*3.4 + p.y*.4, p.y*1.25 - T*2.1)), n2 = noise(vec2(p.x*8.5 + 4., p.y*2.6 - T*3.4));
+  float wob = (n1 - .5)*.07 + (n2 - .5)*.035, tongue = pow(1. - abs(2.*n1 - 1.), 1.5);
   float f = 0.;
   for(int i=0; i<5; i++){
     float k = float(i);
     vec2 q = suv + vec2(wob*(1. + k*.35), -k*.062*go);
-    f = max(f, (i < 1 ? whoAt(q, 4.5).a : whoAt(q, 5.).a)*(1. - k*.13));
+    f = max(f, (i < 1 ? whoAt(q, 4.5).a : whoAt(q, 5.).a)*(1. - k*(.19 - tongue*.13)));
   }
   f = mix(f, exp(-pow(length(p*vec2(1.5, .75) + vec2(wob*2., .15)), 2.)*2.2)*.85, max(busy(), 1. - uWhoOn));
-  f += (n1*.6 + n2*.4 - .5)*.38*smoothstep(.02, .3, f);
+  f += (tongue*.55 + n2*.45 - .5)*.42*smoothstep(.02, .3, f);
   vec3 A = rich(pal(uColorT)), B = rich(pal(uColorT + .16)), hot = mix(rich(pal(uColorT + .3)), vec3(1.), .55);
   float w = .02;
-  vec3 bg = m*mix(.3, .52, uClear) + deep(uColorT + .5, .1);
+  vec3 bg = evening(m, mix(.34, .58, uClear)) + deep(uColorT + .5, .1);
   // speed streaks rising at the edges
   float col = floor(p.x*34.), hc = hash(vec2(col, 2.));
   float st = step(.72, hc)*smoothstep(.5, .1, abs(fract(p.x*34.) - .5))*smoothstep(.75, 0., abs(fract(p.y*.35 - T*(.5 + hc*.7) + hc*9.) - .5)*2.6);
@@ -1619,7 +1624,7 @@ vec3 sLake(vec2 p){
   vec3 sky = rich(pal(uColorT + suv.x*.25)), low = rich(pal(uColorT + .4));
   vec3 bg = c*.88 + sky*smoothstep(.35, 1., s.y)*.2 + low*exp(-max(s.y, 0.)*9.)*(.18 + uBass*.25);
   float wrap = smoothstep(.44, .56, abs(s.x - .5));                       // past the edge of the footage it melts into the evening
-  bg = mix(bg, mix(deep(uColorT + .4, .35), sky*.55, clamp(s.y, 0., 1.)), wrap*.85);
+  bg = mix(bg, evening(bg, .55) + mix(low, sky, clamp(s.y, 0., 1.))*.1, wrap);
   // lanterns drifting over the water, each lit by its own band
   vec2 lp = vec2(p.x, (q.y - .5)*2.);
   for(int i=0; i<8; i++){
@@ -2095,7 +2100,7 @@ void main(){
   o = vec4(max(g, w.r*.965 - .004), g, max(g, w.b - step(.5, going)/255.), 1.);
 }`;
 // 2. one pixel: r = the camera is moving or the whole world is flashing (both sides of the frame change at once),
-//    g = someone is moving, b = how well the world is known by now
+//    g = someone is moving, b = how well the world is known by now, a = like r, but only for the camera
 MV.CALM_FRAG = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -2103,7 +2108,7 @@ out vec4 o;
 uniform sampler2D uMove, uCalm;
 uniform float uReset;
 void main(){
-  if(uReset > .5){ o = vec4(0., 0., 0., 1.); return; }
+  if(uReset > .5){ o = vec4(1., 0., 0., 0.); return; }                                      // a fresh start: the safe window, until it has seen you move
   float L = 0., H = 0.;
   for(int i=0; i<8; i++){
     vec2 q = vec2(.05 + .11*float(i & 1), .14 + .24*float(i >> 1));
@@ -2112,8 +2117,10 @@ void main(){
   vec2 all_ = textureLod(uMove, vec2(.5), 9.).rg;
   float want = max(smoothstep(.03, .09, min(L, H)/8.), smoothstep(.35, .5, all_.g));
   vec4 w = textureLod(uCalm, vec2(.5), 0.);
+  float cam = want;
+  if(w.b < .5) want = 1.;
   float r = w.r + clamp((want > w.r - .1 && want > .25 ? 1. : want) - w.r, -.02, .11);      // takes over in under a second, lets go in about four
-  o = vec4(r, mix(w.g, smoothstep(.03, .06, all_.r), .3), clamp(w.b + (r > .5 ? -.1 : .012), 0., 1.), 1.);
+  o = vec4(r, w.g + clamp(smoothstep(.03, .06, all_.r) - w.g, -.08, .3), clamp(w.b + (cam > .25 ? -.06 : .012*step(.5, w.g)), 0., 1.), w.a + clamp(step(.25, cam) - w.a, -.04, .15));
 }`;
 // 3. the world without the dancer. rgb follows the footage quickly where nobody is; near the dancer it only learns
 //    what was just uncovered, and it stops learning when they stand still. a = what differs from it: the dancer.
@@ -2137,7 +2144,7 @@ void main(){
   zone = smoothstep(.04, .16, zone);
   float near = smoothstep(.04, .14, textureLod(uWho, v_uv, 5.).a);
   float st = calm.g*(mix(4., here*smoothstep(.15, .4, own)*2.5, zone) + step(mod(uTick, 12.), .5))/255.;
-  vec3 c = w.rgb + mix(d*.25, clamp(d, -st, st), near*(1. - smoothstep(.4, .8, calm.r)));
+  vec3 c = w.rgb + mix(d*.25, clamp(d, -st, st), near*(1. - smoothstep(.4, .8, calm.a)));
   float a = max(smoothstep(.06, .17, mx(abs(d))), w.a*.35 - .01);
   // dark legs on a dark floor: fill what has you both above and below it
   float up = 0., dn = 0.;

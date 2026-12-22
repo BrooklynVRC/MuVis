@@ -222,7 +222,7 @@ MV.Renderer = (canvas, onError) => {
   });
   function recordHistory(now, slot) {
     if (now - histAt < 90) return;
-    const fresh = !hist || now - histAt > 1000;
+    const fresh = !hist || now - histAt > 1000, restart = !hist || now - histAt > 8000;   // a short hiccup doesn't forget the world
     histAt = now;
     if (!hist) hist = Array.from({ length: HN }, () => {
       const t = tex();
@@ -244,7 +244,7 @@ MV.Renderer = (canvas, onError) => {
     const o = whoI, n = whoI ^= 1;
     const bind = (u, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); };
     const pass = (p, w, h, to, mips) => {
-      gl.useProgram(p); p.set('uReset', fresh ? 1 : 0); p.set('uTick', whoN);
+      gl.useProgram(p); p.set('uReset', restart ? 1 : 0); p.set('uTick', whoN);
       gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (mips) { bind(4, to.t); gl.generateMipmap(gl.TEXTURE_2D); }
     };
