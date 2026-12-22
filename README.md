@@ -10,7 +10,8 @@ It's plain HTML and JavaScript with WebGL2: no build step, no install, no server
 
 MuVis also comes as a **standalone program** for Windows, macOS and Linux. It's the same visualizer, plus:
 
-- **Audio inputs just work.** There are no browser permission prompts, and it reconnects to the input you used last time.
+- **Audio inputs just work.** There are no browser permission prompts, and it reconnects to the input you used last time. If the input drops out mid-show, it comes back by itself.
+- **Picks up where you left off.** It finds the VRChat window or camera you used last, even if you start VRChat later, and remembers where you put its windows.
 - **System audio on Windows.** Click **System audio** to visualize everything your PC plays, with no virtual cable needed.
 - **Never pauses.** It keeps rendering at full speed when covered or in the background, so OBS Window Capture never freezes.
 - **Built-in screen/window picker**, and everything works offline (fonts included).
@@ -96,11 +97,13 @@ MuVis finds the beat the way DJ software does, not by watching for loud bass:
 
 - It measures how much new sound arrives in the lows (kick, bass) and highs (snare, hats) 100 times a second, inside the audio engine, so it keeps perfect time even when the visuals are busy.
 - It works out the tempo from the last 6 seconds of hits and holds it steady. Small drifts are followed smoothly; half-time, double-time and other readings of the same groove are ignored; a real tempo change has to hold for a couple of seconds before it's accepted.
-- Beats come from a steady grid at that tempo, pulled into line with the actual drum hits. The grid keeps going softly through breakdowns, so scene changes, auto edit, strobes and transitions stay in time, and the hits themselves still punch.
+- Beats come from a steady grid at that tempo, anchored to the kick and bass, so loud off-beat hats and stabs don't pull it over.
+- It works out which beat is the **first of the bar** from where the chords, bass notes and crashes change. Scene changes, breaks and vibe changes land on that beat. When it isn't sure, they land on any beat.
+- The grid keeps going softly through breakdowns, so scene changes, auto edit, strobes and transitions stay in time, and the hits themselves still punch.
 - With no clear beat (ambient, spoken word) the BPM tag disappears and the visuals follow the hits as they come. **Tap tempo** overrides it any time.
 - It also follows the shape of the song: groove, breakdown, build and drop. Motion and glow ease off in a breakdown, climb through the build and land on the drop. A short silence or a real tempo change counts as a new song.
 
-Everything automatic waits for the music: scene changes, drops and chaos land on a beat, and on **Auto** they never cut into another transition and stay at least 8 beats apart (longer in a dance stream). If you set your own number of beats or seconds, that number is followed exactly. Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
+Everything automatic waits for the music: scene changes, drops and chaos land on a beat, and on **Auto** they never cut into another transition and stay at least 8 beats apart (longer in a dance stream). If you set your own number of beats or seconds, that number is followed exactly (multiples of 4 shift once, by a beat or two, to sit on the first beat of a bar). Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
 
 ## Frequency bands
 
@@ -141,7 +144,7 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 - **Chatting (C):** a clean, calm picture that stays on you until you pick something else. No scene changes, flashes or strobe.
 - **Break (X):** heavier, abstract effects while you rest.
 
-**Breaks** can be *Only when I press*, *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (30 fps, with effects drawn at a lower resolution).
+**Breaks** can be *Only when I press*, *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. They also work with the drop: a break never starts while the song builds up or right after it drops, and if you're resting when the drop comes, the show can come back to you right on it. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (30 fps, with effects drawn at a lower resolution).
 
 **Sharp footage:** footage comes in at up to 1440p (Media → Live footage → More options → *Live picture size*), and scenes that show you directly are drawn close to full size even when the computer is busy. Auto quality lowers the abstract scenes first.
 
@@ -149,7 +152,11 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 - **From inside any app** (desktop app): Ctrl+Alt+X break, Ctrl+Alt+C chat, Ctrl+Alt+N next scene.
 - **If the footage drops out,** or the graphics driver resets, effects keep running or come right back. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
 - Pop out the controls and pin that window in a VR desktop overlay to see what's on and what's next while you dance.
-- **Dance scenes:** *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you), *Clean View* (used for Chatting).
+- **Dance scenes:** MuVis learns what the world behind you looks like, so effects can go behind and around you while you stay clear. With a fast-moving camera it can't tell, and keeps a clean window around the middle instead.
+  - *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you)
+  - *Laser Show* (beams fanning out through haze), *Hologram Stage* (projector rings rising around you), *Color Cut* (bold anime color blocks cutting in behind you on the beat), *Confetti Storm* (swirls where you move)
+  - *Big Screen* (you on LED stage screens), *Power Up* (an anime energy aura), *Mirror Lake* (a rippling reflection at your feet), *Kaleido Frame* (mirrored edges, clean middle)
+  - *Clean View* (used for Chatting)
 
 ## Scenes
 
@@ -205,11 +212,14 @@ At the top is the **Now / Next deck**: what's on, what comes next, and roughly w
 
 - **Hold (A)** keeps the current scene until you press it again. **Skip (Space)** switches to the next one right away; Shift+Space goes back.
 - **Swap** picks a different next scene. Click the countdown to jump to where the timing is set.
-- **Clicking a scene** (top of the Scenes tab) either *Shows it now* or *Plays it next*. A scene that's still loading says so and appears as soon as it's ready. In a dance stream, a break never cuts in right after you pick a scene.
+- When you scroll a tab down, the deck shrinks to one row, so there's more room for settings.
+- **Clicking a scene** (top of the Scenes tab) either *shows it now* or *plays it next*. A scene that's still loading says so and appears as soon as it's ready. In a dance stream, a break never cuts in right after you pick a scene.
 
-The tabs: **Show** (dance stream, vibes, intensity, pace) · **Scenes** (every scene with a picture, filters and favorites) · **Look** (colors, glow, motion, trails, strobe) · **Sound** · **Media** (live footage, photos, videos) · **Text** (your name or logo) · **Output** (OBS, quality, recording, saved looks, shortcuts).
+- **Turn scenes off** (Scenes tab) marks scenes MuVis should never pick by itself. You can still open them by hand, and *Turn all on* brings them back.
 
-Each card shows its main settings. **More options** opens the rest, **Reset** puts that card back, and the magnifier (**/**) finds any setting by name. To see everything all the time, turn on *Always show every option* in Output.
+The tabs: **Show** (intensity, scene changes, your looks, vibes, dance stream) · **Scenes** (every scene with a picture, filters and favorites) · **Look** (colors, glow, motion, trails, strobe) · **Sound** · **Media** (live footage, photos, videos) · **Text** (your name or logo) · **Output** (OBS, quality, recording, shortcuts).
+
+Each card shows its main settings. **More options** opens the rest, **Reset** puts that card back, and the magnifier (**/**) finds any setting, scene or vibe by name. To see everything all the time, turn on *Always show every option* in Output.
 
 **Intensity** is one knob for flashes, warping, glow, color split and chaos together.
 
@@ -236,7 +246,7 @@ Plus Photo slideshow, B&W strobe rave and Scene tour. They're grouped as Calm, G
 
 **What you set stays set.** A slider you move or a palette you pick is left alone by Randomize, Chaos and automatic vibe changes, until you pick a vibe yourself. Lock a slider (click its name) and it survives that too.
 
-**Match the music** (the switch below the vibes) listens to what's playing (how hard and steady the beat is, the tempo, how busy and how bright the sound is), picks the vibe that fits, and changes vibe when the music changes. It shows what it's hearing under the buttons, waits a bit before switching so it doesn't flip-flop, and re-checks when a new song starts. Within any vibe, beat flashes, color split and glow also follow the song's energy: quieter parts calm down and drops hit harder.
+**Match the music** (the switch next to Vibe) listens to what's playing (how hard and steady the beat is, the tempo, how busy and how bright the sound is), picks the vibe that fits, and changes vibe when the music changes. It shows what it's hearing under the buttons, waits a bit before switching so it doesn't flip-flop, and re-checks when a new song starts. Within any vibe, beat flashes, color split and glow also follow the song's energy: quieter parts calm down and drops hit harder.
 
 ## Flash guard
 
@@ -264,13 +274,13 @@ Beats, motion, glitches and bitshifts keep their punch. The strobe is a separate
   - Every transition **lurches forward on each beat**, and a big **drop** moves the show to a new scene (when scenes are set to change).
 - **Transition length:** 0.2–4 seconds (Auto picks its own).
 - **Smoothness:** how gently settings glide when randomness or chaos changes them, from snappy (0.15 s) to slow and dreamy (5 s). Palette changes follow it too.
-- **Chaos style** (Show → How the show runs → More options): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
+- **Chaos style** (Show → Random changes): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
 
 Each vibe sets its own transition personality: Chill morphs and melts, Dreamy dissolves and chroma-warps, Glitchy glitch-cuts and pixel-sorts, Kaleido rave folds, Party sends shockwaves, Deep space zooms and irises.
 
 ## Pace and randomness
 
-On the Show tab, under **Scene changes** and **How the show runs**:
+On the Show tab, under **Scene changes** and **Random changes**:
 
 - **How often:** *Never*, *Auto* (each vibe has its own pace, and a big drop can switch early), *Beats* or *Seconds*. Beats has quick buttons for 4, 8, 16, 32 and 64 and a slider from 2 to 128. Seconds goes from 3 to 180. Your own number is counted exactly.
 - **Order:** random, no repeats, or in order. The **Scene tour** vibe plays every scene for 20 seconds each.
@@ -279,7 +289,7 @@ On the Show tab, under **Scene changes** and **How the show runs**:
 
 ## Saved looks
 
-In the Output tab: name your current look and save it, load or delete it, **copy it as text**, or paste one in. Looks hold the look only (not your audio device or output settings), so they're easy to share.
+On the Show tab, under **Your looks**: save what's on now and get it back with one click or **Shift+1 to 9**. **Edit** lets you rename, delete or **copy one as text**, and you can paste one in. Looks hold the look only (not your audio device or output settings), so they're easy to share.
 
 ## Output and capture
 
@@ -291,6 +301,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 | --- | --- |
 | Space / Shift+Space | switch to what's next / go back |
 | 1–9, 0 | jump to scene 1–10 |
+| Shift+1–9 | load your saved looks |
 | R / P | randomize / new palette |
 | A | hold this scene / let it run |
 | , / . | previous / next media |
