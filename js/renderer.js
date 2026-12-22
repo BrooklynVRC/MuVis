@@ -64,11 +64,17 @@ MV.Renderer = (canvas, onError) => {
   wrap(cpP);
   gl.useProgram(cpP); cpP.sampler('uTex', 1);
 
-  const whoFs = shader(gl.FRAGMENT_SHADER, MV.WHO_FRAG);
-  const whoP = link(vs, whoFs);
-  if (!checkLinked(whoP, whoFs, 'dancer mask')) throw new Error('mask shader');
-  wrap(whoP);
-  gl.useProgram(whoP); whoP.sampler('uNow', 0); whoP.sampler('uOld', 1); whoP.sampler('uWho', 3);
+  // dance stream: three tiny programs that work out where the dancer is
+  const small = (src, what, units) => {
+    const fs = shader(gl.FRAGMENT_SHADER, src), p = link(vs, fs);
+    if (!checkLinked(p, fs, what)) throw new Error(what + ' shader');
+    wrap(p); gl.useProgram(p);
+    for (const n in units) p.sampler(n, units[n]);
+    return p;
+  };
+  const movP = small(MV.MOVE_FRAG, 'movement', { uNow: 0, uOld: 1, uMove: 2, uCalm: 4 });
+  const calP = small(MV.CALM_FRAG, 'camera movement', { uMove: 2, uCalm: 4 });
+  const whoP = small(MV.WHO_FRAG, 'dancer mask', { uNow: 0, uOld: 1, uMove: 2, uWho: 3, uCalm: 4 });
 
   // ----- scene programs -----
   const progs = [];
@@ -86,7 +92,7 @@ MV.Renderer = (canvas, onError) => {
     wrap(e.p);
     gl.useProgram(e.p);
     e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
-    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12); e.p.sampler('uWho', 13);
+    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12); e.p.sampler('uWho', 13); e.p.sampler('uCalm', 14); e.p.sampler('uMove', 15);
     e.ready = true;
     return true;
   }
@@ -202,8 +208,18 @@ MV.Renderer = (canvas, onError) => {
   // ----- short footage history (dance stream): eight small copies, about 90 ms apart, all on the GPU -----
   const HW = 640, HH = 360, HN = 8;
   let hist = null, histI = 0, histAt = 0;
-  // the world without the dancer (color) and where the dancer is (alpha), learned from the same copies
-  let who = null, whoI = 0, whoN = 0;
+  // the world without the dancer (color) and where the dancer is (alpha), learned from the same copies;
+  // where things moved lately; and one pixel that says whether the camera itself is moving
+  let who = null, move = null, calm = null, whoI = 0, whoN = 0;
+  const pair = (w, h, mips) => [0, 1].map(() => {
+    const t = tex();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (mips) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    return { t, f };
+  });
   function recordHistory(now, slot) {
     if (now - histAt < 90) return;
     const fresh = !hist || now - histAt > 1000;
@@ -224,24 +240,21 @@ MV.Renderer = (canvas, onError) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, hist[histI].f);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    if (!who) who = [0, 1].map(() => {
-      const t = tex();
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, HW, HH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      const f = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-      return { t, f };
-    });
-    const from = who[whoI], to = who[whoI ^= 1];
-    gl.useProgram(whoP);
-    whoP.set('uReset', fresh ? 1 : 0); whoP.set('uTick', whoN = (whoN + 1) % 300);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hist[histI].t);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hist[(histI - 4 + HN) % HN].t);
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, from.t);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, to.f);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindTexture(gl.TEXTURE_2D, to.t); gl.generateMipmap(gl.TEXTURE_2D);
+    if (!who) { who = pair(HW, HH, true); move = pair(HW / 2, HH / 2, true); calm = pair(1, 1); }
+    const o = whoI, n = whoI ^= 1;
+    const bind = (u, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); };
+    const pass = (p, w, h, to, mips) => {
+      gl.useProgram(p); p.set('uReset', fresh ? 1 : 0); p.set('uTick', whoN);
+      gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, to.f); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (mips) { bind(4, to.t); gl.generateMipmap(gl.TEXTURE_2D); }
+    };
+    whoN = (whoN + 1) % 1200;
+    bind(0, hist[histI].t); bind(1, hist[(histI - 4 + HN) % HN].t); bind(2, move[o].t); bind(4, calm[o].t);
+    pass(movP, HW / 2, HH / 2, move[n], true);
+    bind(2, move[n].t); bind(4, calm[o].t);
+    pass(calP, 1, 1, calm[n]);
+    bind(3, who[o].t); bind(4, calm[n].t);
+    pass(whoP, HW, HH, who[n], true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -295,7 +308,7 @@ MV.Renderer = (canvas, onError) => {
           gl.activeTexture(gl.TEXTURE9 + i);
           gl.bindTexture(gl.TEXTURE_2D, live ? hist[(histI - i * 2 + HN) % HN].t : mediaTex[texA]);
         }
-        gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, live ? who[whoI].t : mediaTex[texA]);
+        [who, calm, move].forEach((x, i) => { gl.activeTexture(gl.TEXTURE13 + i); gl.bindTexture(gl.TEXTURE_2D, live ? x[whoI].t : mediaTex[texA]); });
         sp.set('uWhoOn', live ? 1 : 0);
       }
       sp.set('R', tw, th);
