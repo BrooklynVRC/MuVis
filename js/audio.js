@@ -242,8 +242,9 @@ MV.Audio = (() => {
   const differ = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) d += a[i] * b[i]; return (1 - d) * .5; };
   function barTick(planned) {
     const per = TP.bpm ? 60000 / TP.bpm : 0;
-    if (!per) { BAR.n = -1; BAR.conf = 0; out.bar = 0; out.barConf = 0; return; }
+    if (!per) { BAR.n = -1; BAR.conf = 0; out.bar = 0; out.barConf = 0; out.step = 1; return; }
     const step = BAR.at ? Math.max(1, Math.round((planned - BAR.at) / per)) : 1;   // counts beats missed in a stall too
+    out.step = Math.min(16, step);
     BAR.at = planned; BAR.n = (BAR.n + step) & 3;
     if (active && BAR.k > 1) {
       if (!BAR.pcs) { BAR.pcs = new Int8Array(freq.length); for (let i = 1; i < freq.length; i++) BAR.pcs[i] = ((Math.round(12 * Math.log2(i * ctx.sampleRate / analyser.fftSize / 440)) % 12) + 12) % 12; }
@@ -416,7 +417,8 @@ MV.Audio = (() => {
     else if (now - TP.lastEst > 500) { TP.lastEst = now; estimateTempo(); lockPhase(); }
     out.bpm = Math.round(TP.bpm);
     out.tempoConf = TP.conf;
-    out.steady = TP.bpm > 0 && (TP.conf > .34 || (TP.conf > .2 && SN.pulse > .08));   // a beat you could actually clap to
+    if (TP.bpm > 0 && (TP.conf > .34 || (TP.conf > .2 && SN.pulse > .08))) TP.sureAt = now;
+    out.steady = TP.bpm > 0 && now - (TP.sureAt || -1e9) < 3000;   // a beat you could actually clap to (and no flicker when it's borderline)
     if (!TP.bpm) return;
     const per = 60000 / TP.bpm;
     if (!TP.next) TP.next = now + per * .5;

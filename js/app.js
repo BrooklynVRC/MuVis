@@ -498,6 +498,20 @@
   const onOne = () => !knowsBar() || MV.Audio.out.bar === 0;
   const toOne = n => (knowsBar() ? n + (4 - (MV.Audio.out.bar + n) % 4) % 4 : n);                    // beats until the first "one" that's at least n beats away
   const sinceBeat = () => (beatLive() ? Math.min(beatSecs(), (performance.now() - S.lastBeatAt) / 1000) : 0);
+  // your own count (a multiple of 4) moves by at most two beats, once, to sit on the "one"; from then on it's exact
+  const ownCount = pc => pc.mine && pc.beats % 4 === 0 && knowsBar() && MV.Audio.out.barConf > .5;
+  function beatsLeft(pc) {
+    const n = Math.max(1, pc.beats - S.beatCount);
+    if (!ownCount(pc)) return n;
+    const d = (MV.Audio.out.bar + n) % 4;                                                                // where in the bar it would land
+    return d === 0 ? n : d === 1 && n > 1 ? n - 1 : n + 4 - d;
+  }
+  function countDone(pc) {
+    const c = S.beatCount, one = MV.Audio.out.bar === 0;
+    if (!pc.mine) return c >= pc.beats && onOne();
+    if (!ownCount(pc)) return c >= pc.beats;
+    return (one && c >= pc.beats - 1) || c >= pc.beats + 3;
+  }
   function landing(sec) {                                                                             // seconds until a change that's due in `sec` really happens
     if (!beatLive()) return Math.max(0, sec);
     const b = beatSecs(), since = sinceBeat();
@@ -514,7 +528,7 @@
     const b = V.pace === 'beats', sBox = V.pace === 'secs', k = b ? 'beatN' : 'secN';
     q('#paceNums').hidden = !b && !sBox; q('#paceB').hidden = !b; q('#paceS').hidden = !sBox;
     if (b || sBox) q('#paceNums').innerHTML = PACE_NUMS[V.pace].map(n => `<button data-n="${n}" class="${Math.round(P[k].v) === n ? 'on' : ''}">${n}</button>`).join('');
-    q('#paceHint').textContent = V.pace === 'off' ? 'Scenes only change when you do it.' : V.pace === 'auto' ? 'Each vibe has its own pace. Big drops can switch early.' : '';
+    q('#paceHint').textContent = V.pace === 'off' ? 'Scenes only change when you do it.' : V.pace === 'auto' ? 'Each vibe has its own pace. Big drops can switch early.' : V.pace === 'beats' ? '4, 8, 16 and so on land on the first beat of a bar.' : '';
     deckUI(true);
   }
   const NX = { pin: -1, c: {} };   // pin: a scene you queued yourself; c: the pick for each part of the show
@@ -569,7 +583,7 @@
     let beats = null;
     if (autoOn()) {
       const pc = pace();
-      if (pc.mine && pc.beats) { beats = Math.max(1, pc.beats - S.beatCount); if (pc.beats % 4 === 0) beats = toOne(beats); a = beats * beatSecs(); }
+      if (pc.mine && pc.beats) { beats = beatsLeft(pc); a = beats * beatSecs() - sinceBeat(); }
       else if (pc.mine) a = Math.max(0, pc.secs - S.autoTimer);
       else a = landing(Math.max(S.pending ? 0 : pc.beats ? (pc.beats - S.beatCount) * beatSecs() - sinceBeat() : pc.secs - S.autoTimer, (sceneGap() - (now - (S.lastSceneAt || 0))) / 1000));
     }
@@ -668,11 +682,12 @@
 
   MV.Audio.onBeat(() => {
     S.lastBeatAt = performance.now();
-    S.beatN++; if (knowsBar()) S.beatN += (MV.Audio.out.bar - S.beatN % 4 + 4) % 4;   // S.beatN % 4 === 0 is the "one"
+    const step = MV.Audio.out.step || 1;                             // more than 1 after a stall: count the beats it swallowed
+    S.beatN += step; if (knowsBar()) S.beatN += (MV.Audio.out.bar - S.beatN % 4 + 4) % 4;   // S.beatN % 4 === 0 is the "one"
     chaosNudge();
     const one = onOne(), pc = pace();
     if (DS.due && one) stageSwitch();
-    if (autoOn() && pc.beats && ++S.beatCount >= pc.beats && (one || (pc.mine && pc.beats % 4))) { S.beatCount = 0; autoScene('auto'); }
+    if (autoOn() && pc.beats && (S.beatCount += step, countDone(pc))) { S.beatCount = 0; autoScene('auto'); }
     else if (S.pending && one) autoScene(S.pending);
     if (MT.pending && !S.hold && !(DS.on && DS.chat) && S.beatN % 4 === 0 && SX.t >= 1) { const n = MT.pending; MT.pending = null; applyVibe(n, true, true); toast(`Vibe: ${n} (fits the music)`); }
     const lib = MV.Media.lib;
