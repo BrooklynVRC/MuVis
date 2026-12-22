@@ -316,7 +316,7 @@ h4 { margin: 10px 0 4px; font-size: 13px; font-weight: 500; color: var(--dim); }
 
 /* ---------- dance stream ---------- */
 .pitch { display: grid; grid-template-columns: 104px 1fr; gap: 2px 12px; align-items: center; }
-.pitch .shot { grid-row: 1 / 3; width: 104px; }
+#pitchShots { grid-row: 1 / 3; } .pitch .shot { width: 104px; }
 .pitch h3 { margin: 0; align-self: end; }
 .pitch .sub { align-self: start; line-height: 1.35; }
 .pitch .row { grid-column: 1 / -1; margin-top: 10px; }
@@ -650,7 +650,7 @@ body.desktop .webonly { display: none !important; }
         <button class="btn hot wide" id="bDevUse">Listen to this input</button>
         <div class="devstat"><i><b id="devLevel"></b></i><span id="devStatus">Not listening to an input yet</span></div>
         <div data-sel="channel" class="adv"></div>
-        <p class="hint adv">If your music plays on its own output, send that app to a virtual cable and pick the cable here, such as <i>CABLE Output</i>, <i>Voicemeeter Out B2</i> or <i>BlackHole</i>.</p>
+        <p class="hint adv">Music on its own output? Send it to a virtual cable and pick that here, like <i>CABLE Output</i>, <i>Voicemeeter</i> or <i>BlackHole</i>.</p>
       </div>
       <div class="card" data-nofoot>
         <h3>Other music sources</h3>

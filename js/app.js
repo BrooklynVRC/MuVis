@@ -65,8 +65,8 @@
     kal:        { g: 'motion', label: 'Kaleidoscope',   h: 'Number of mirrored slices. 1 = off.', min: 1, max: 16, v: 1, step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
     detail:     { g: 'motion', label: 'Fractal detail', h: 'Finer fractal edges. Costs performance.', min: 0, max: 1, v: .5, adv: 1 },
     pulse:      { g: 'motion', label: 'Bass pulse',     h: 'How much the picture breathes with the sub-bass.', min: 0, max: 2, v: 1, rand: [.3, 1.6], adv: 1 },
-    slideSecs:  { g: 'show',   label: 'Seconds per photo', h: 'Used by the Timer mode.', min: 1, max: 60, v: 8, step: .5 },
-    slideBeats: { g: 'show',   label: 'Beats per photo',   h: 'Used by the Beats mode.', min: 1, max: 64, v: 16, step: 1 },
+    slideSecs:  { g: 'show',   label: 'Seconds per photo', h: 'For Every few seconds.', min: 1, max: 60, v: 8, step: .5 },
+    slideBeats: { g: 'show',   label: 'Beats per photo',   h: 'For Every few beats.', min: 1, max: 64, v: 16, step: 1 },
     xTime:      { g: 'show',   label: 'Transition length', h: 'Auto edit sets this itself to match the music.', min: 0, max: 4, v: 1.2 },
     vRate:      { g: 'show',   label: 'Video speed',       h: 'Playback speed for video clips.', min: .25, max: 2, v: 1, adv: 1 },
     mZoom:      { g: 'place',  label: 'Zoom',              h: 'Zoom into photos and videos.', min: .5, max: 3, v: 1 },
@@ -74,15 +74,15 @@
     mSpin:      { g: 'place',  label: 'Spin',              h: 'Slowly rotates the media.', min: -1, max: 1, v: 0, rand: [-.1, .1], look: 1, adv: 1 },
     mBass:      { g: 'place',  label: 'Bass zoom',         h: 'Media pushes in on deep bass hits.', min: 0, max: 2, v: .6, adv: 1 },
     tiles:      { g: 'place',  label: 'Tiles',             h: 'How many tiles when Fit is set to Tile.', min: 1, max: 8, v: 2, step: 1, adv: 1 },
-    mediaMix:   { g: 'mblend', label: 'Inside the fractals', h: 'How much your media shows up inside the fractal scenes.', min: 0, max: 1, v: .6, rand: [.3, 1] },
+    mediaMix:   { g: 'mblend', label: 'Inside the fractals', h: 'How much of your media shows in the fractals.', min: 0, max: 1, v: .6, rand: [.3, 1] },
     mediaLayer: { g: 'mblend', label: 'Photo on top',      h: 'Draws your media over everything. 0 = off.', min: 0, max: 1, v: .4 },
-    mKey:       { g: 'mblend', label: 'Hide dark parts',   h: 'Lets the visuals show through the dark areas of the top photo.', min: 0, max: 1, v: 0, adv: 1 },
+    mKey:       { g: 'mblend', label: 'Hide dark parts',   h: 'Visuals show through the photo\'s dark areas.', min: 0, max: 1, v: 0, adv: 1 },
     mediaDisp:  { g: 'mblend', label: 'Melt into trails',  h: 'Your media bends the trails like heat haze.', min: 0, max: 1, v: 0, rand: [0, .4], adv: 1 },
     colorSpeed: { g: 'color',  label: 'Color speed',       h: 'How fast colors travel through the palette.', min: 0, max: 1, v: .12, rand: [.03, .3] },
     vib:        { g: 'color',  label: 'Vibrance',          h: 'Livens up dull colors without overdoing vivid ones.', min: 0, max: 1, v: .35 },
     punch:      { g: 'color',  label: 'Punch',             h: 'Deeper blacks and brighter brights.', min: 0, max: 1, v: .35 },
-    tint:       { g: 'color',  label: 'Tint photos',       h: 'How much the palette colors your photos. 0 keeps them natural.', min: 0, max: 1, v: .25, adv: 1 },
-    hue:        { g: 'color',  label: 'Hue shift',         h: 'Rotates every color. Leave at 0 to keep the palette as is.', min: 0, max: 6.283, v: 0, adv: 1 },
+    tint:       { g: 'color',  label: 'Tint photos',       h: 'Colors your photos with the palette. 0 = natural.', min: 0, max: 1, v: .25, adv: 1 },
+    hue:        { g: 'color',  label: 'Hue shift',         h: 'Rotates every color. 0 = the palette as it is.', min: 0, max: 6.283, v: 0, adv: 1 },
     mBright:    { g: 'mcolor', label: 'Brightness',        h: 'Photo and video brightness.', min: -.5, max: .5, v: 0 },
     mContrast:  { g: 'mcolor', label: 'Contrast',          min: 0, max: 2, v: 1 },
     mSat:       { g: 'mcolor', label: 'Saturation',        h: '0 = black and white, 1 = as shot.', min: 0, max: 2, v: 1, rand: [.85, 1.3], look: 1 },
@@ -92,7 +92,7 @@
     fb:         { g: 'trails', label: 'Trail length',      h: 'How long the glowing trails linger.', min: 0, max: .985, v: .85, rand: [.6, .95] },
     fbZoom:     { g: 'trails', label: 'Trail drift',       h: 'Trails flow outward (right) or inward (left).', min: .94, max: 1.06, v: 1.012, rand: [.988, 1.03], adv: 1 },
     fbRot:      { g: 'trails', label: 'Trail swirl',       h: 'Trails spin around the center.', min: -.05, max: .05, v: .004, rand: [-.02, .02], adv: 1 },
-    crisp:      { g: 'trails', label: 'Trail crispness',   h: 'Higher = trails fade from their dim edges first, so colors don\'t smear together.', min: 0, max: 1, v: .4 },
+    crisp:      { g: 'trails', label: 'Trail crispness',   h: 'Higher = cleaner trails, less smearing.', min: 0, max: 1, v: .4 },
     fbHue:      { g: 'trails', label: 'Trail color drift', h: 'Trails slowly shift color. 0 keeps them on-palette.', min: 0, max: .2, v: 0, rand: [0, .012], adv: 1 },
     limit:      { g: 'post',   label: 'Brightness limiter', h: 'Stops busy scenes from washing out to white.', min: 0, max: 1, v: .7 },
     glow:       { g: 'post',   label: 'Glow',              h: 'Soft bloom around bright areas.', min: 0, max: 1, v: .35, rand: [.1, .65] },
@@ -104,12 +104,12 @@
     oBright:    { g: 'post',   label: 'Output brightness', min: .4, max: 1.6, v: 1, adv: 1 },
     monoHard:   { g: 'mono',   label: 'Hard contrast',     h: 'Pushes greys toward pure black and white.', min: 0, max: 1, v: .6 },
     strobeAmt:  { g: 'mono',   label: 'Strobe strength',   min: 0, max: 1, v: .9 },
-    strobeHz:   { g: 'mono',   label: 'Free-run speed',    h: 'Flashes per second in Free-run (the safety limit still caps it at 3).', min: 1, max: 15, v: 6, step: .5, adv: 1 },
+    strobeHz:   { g: 'mono',   label: 'Free-run speed',    h: 'For Free-run. The safety limit still caps it at 3.', min: 1, max: 15, v: 6, step: .5, adv: 1 },
     ovSize:     { g: 'ov',     label: 'Size',              min: .3, max: 2.5, v: 1 },
     ovAlpha:    { g: 'ov',     label: 'Opacity',           min: 0, max: 1, v: 1 },
     ovGlow:     { g: 'ov',     label: 'Glow',              min: 0, max: 1.5, v: .5 },
     ovPulse:    { g: 'ov',     label: 'Beat pulse',        h: 'The overlay bumps on each beat.', min: 0, max: 1, v: .35 },
-    ovEvery:    { g: 'ov',     label: 'Show every',        h: 'For "Every so often": seconds between appearances (each one lasts 6 s).', min: 10, max: 180, v: 45, step: 5, adv: 1 },
+    ovEvery:    { g: 'ov',     label: 'Show every',        h: 'For Every so often. It stays up for 6 s.', min: 10, max: 180, v: 45, step: 5, adv: 1 },
     scale:      { g: 'perf',   label: 'Render quality',    h: 'The most detail it draws. Auto can go lower.', min: .35, max: 1, v: .75 },
   };
   for (const k in P) { const p = P[k]; p.t = p.v; p.d = p.v; if (!p.step) { const w = (p.max - p.min) / 200 * 1.05; p.step = [.05, .02, .01, .005, .002].find(s => s <= w) || .001; } }   // round steps, so every slider reaches its own end
@@ -124,9 +124,9 @@
     breaks:      { type: 'seg', label: 'Breaks', opts: [['off', 'Only when I press'], ['some', 'Now and then'], ['often', 'Often']], v: 'some', dev: 1, on: v => { const t = { some: [120, 35], often: [60, 30] }[v]; if (t && !PAL.loading) { P.danceSecs.v = P.danceSecs.t = t[0]; P.breakSecs.v = P.breakSecs.t = t[1]; DS.len = 0; syncSliders(true); } } },
     pace:        { type: 'seg', label: 'How often', opts: [['off', 'Never'], ['auto', 'Auto'], ['beats', 'Beats'], ['secs', 'Seconds']], v: 'auto', on: () => { S.pending = null; S.beatCount = 0; S.autoTimer = 0; paceUI(); } },
     stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: some of the effects still use it.', v: false, dev: 1 },
-    eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Softer picture: footage at 30 fps, effects in less detail.', v: false, dev: 1, on: () => tuneLive() },
+    eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Footage at 30 fps and softer effects.', v: false, dev: 1, on: () => tuneLive() },
     liveRes:     { type: 'seg', adv: 1, label: 'Live picture size', opts: [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [0, 'Full']], v: 1440, dev: 1, on: () => tuneLive() },
-    mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams, but not virtual cameras like OBS.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
+    mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams, but not the OBS camera.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
     match:       { type: 'tog', label: 'Match the music', h: 'Picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
     pickMode:    { type: 'seg', label: 'Click to', opts: [['now', 'Show now'], ['next', 'Play next']], v: 'now', dev: 1 },
     pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
@@ -316,8 +316,8 @@
   function bandHint() {
     const h = q('#bandHint');
     if (h) h.textContent = V.bandMode === 'auto'
-      ? 'Each band is evened out on its own, so quiet highs and deep subs still get to do their thing. The sliders set how strongly each band acts.'
-      : 'Raw levels. Each slider is the gain for that band: turn up one that barely moves, turn down one that maxes out.';
+      ? 'Each band is evened out by itself. The sliders set how strongly it acts.'
+      : 'Turn up a band that barely moves, turn down one that maxes out.';
   }
   bandHint();
 
@@ -729,7 +729,7 @@
     const h = q('#showHint');
     if (!h) return;
     h.textContent = {
-      auto: 'Auto edit cuts with the music: long dreamy fades when it\'s calm, quick cuts when it gets intense, and a flash cut on drops.',
+      auto: 'Long fades when it\'s calm, quick cuts when it\'s intense.',
       timer: 'Moves on after the number of seconds below.',
       beats: 'Moves on after the number of beats below.',
       videoEnd: 'Clips play to the end. Photos use the seconds below.',
@@ -1184,7 +1184,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   // ---------- "What MuVis hears" ----------
   // Six bars and one line of words, about 12 times a second, only while the Sound tab is open.
   q('#hear').innerHTML = ['Sub', 'Bass', 'Low mid', 'Mid', 'High mid', 'Treble'].map(n => `<div><i><b></b></i>${n}</div>`).join('');
-  const HEAR = { bars: [...qa('#hear b')], at: 0, txt: '' };
+  const HEAR = { bars: [...qa('#hear b')], at: 0, txt: '', clear: false, since: 0 };
   function hearTick(A, now) {
     if ((TAB.name !== 'sound' && !TAB.all) || now - HEAR.at < 80) return;
     HEAR.at = now;
@@ -1193,7 +1193,9 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       HEAR.bars[i].style.transform = `scaleY(${Math.max(.03, v).toFixed(3)})`;
       const m = sliderUI['b' + i].meter; if (m) m.style.transform = `scaleX(${v.toFixed(3)})`;
     }
-    const sn = MV.Audio.sense, beat = A.bpm && A.steady !== false ? A.bpm + ' BPM' : 'no clear beat';
+    const sn = MV.Audio.sense, clear = !!A.bpm && A.steady !== false;
+    if (clear === HEAR.clear) HEAR.since = now; else if (now - HEAR.since > 1500) HEAR.clear = clear;   // doesn't flip back and forth
+    const beat = HEAR.clear && A.bpm ? A.bpm + ' BPM' : 'no clear beat';
     const t = !MV.Audio.active ? 'A demo beat. Pick your music input below.'
       : sn.sil > 1 ? 'Nothing coming in. Is the music playing?'
       : ({ breakdown: 'Breakdown', build: 'Building up', drop: 'Drop!' }[sn.phase || sn.section] || 'In the groove') + ', ' + beat;
@@ -1506,7 +1508,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     q('#nowName').textContent = cur.name; q('#nowSub').textContent = sub; shot(q('#nowShot'), S.scene);
     const quiet = pl.kind === 'hold' || pl.kind === 'chat';
     q('#deck').classList.toggle('quiet', quiet);
-    q('#nextHead').textContent = head; q('#nextName').textContent = nx ? nx.name : 'no other scene is on'; q('#nextWhen').textContent = when;
+    q('#nextHead').textContent = head; q('#nextName').textContent = nx ? nx.name : pl.kind === 'hold' || pl.kind === 'chat' ? '' : 'no other scene is on'; q('#nextWhen').textContent = when;
     q('#bNextPic').style.visibility = nx ? '' : 'hidden';
     if (nx) shot(q('#nextShot'), pl.scene);
     qa('.bHold').forEach(b => { b.classList.toggle('on', !!S.hold); b.setAttribute('aria-pressed', !!S.hold); b.title = b.ariaLabel = S.hold ? 'Let scenes change again (A)' : 'Hold this scene (A)'; });
