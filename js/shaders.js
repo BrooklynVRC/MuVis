@@ -54,6 +54,7 @@ MV.SCENES = [
   { name: 'Neon Aura', m: true, dance: 2 },
   { name: 'Club Lights', m: true, dance: 2 },
   { name: 'Dance Crew', m: true, dance: 2 },
+  { name: 'Clean View', m: true, chat: true },
 ];
 // extra tags on older scenes (used by the scene pools)
 MV.SCENES[1].tags = ['space']; MV.SCENES[4].tags = ['space']; MV.SCENES[7].tags = ['space'];
@@ -1166,6 +1167,21 @@ vec3 sCrew(vec2 p){
 }
 #endif
 
+#if SCENE == 47
+// for talking to chat: the footage as it is, with a soft glow breathing around the frame
+vec3 sChat(vec2 p){
+  vec2 suv = toSuv(p);
+  vec3 c = grade(mediaRaw(suv))*1.06;
+  vec2 d = min(suv, 1. - suv)*vec2(R.x/R.y, 1.);
+  float e = min(d.x, d.y);
+  float a = atan(p.y, p.x)/TAU;
+  c += pal(a + uColorT)*exp(-e*(15. - uBass*4.))*(.2 + uLevel*.3);
+  float w = suv.y - .035 - wave(suv.x)*.02*(.3 + uLevel);
+  c += pal(suv.x*.6 + uColorT)*smoothstep(.0035, 0., abs(w))*.45*smoothstep(0., .12, suv.x)*smoothstep(1., .88, suv.x);
+  return c*1.5;
+}
+#endif
+
 // ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
 vec3 sceneMix(vec3 nw){
   if(uSx >= 1.) return nw;
@@ -1372,6 +1388,8 @@ void main(){
   c = sClub(p);
 #elif SCENE == 46
   c = sCrew(p);
+#elif SCENE == 47
+  c = sChat(p0);
 #endif
 
   // tonemap on the brightest channel so colors keep their hue and saturation

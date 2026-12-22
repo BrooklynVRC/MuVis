@@ -112,12 +112,14 @@ app.whenReady().then(async () => {
     { label: 'Help', submenu: [{ label: 'MuVis on GitHub', click: () => shell.openExternal('https://github.com/BrooklynVRC/MuVis') }] },
   ]));
 
-  // dance stream: display stays on, and Ctrl+Alt+X takes a break / comes back from inside any app
+  // dance stream: display stays on, and Ctrl+Alt+X / C / N (break, chat, next) work from inside any app
   ipcMain.on('awake', (_e, on) => {
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
-    globalShortcut.unregister('Control+Alt+X');
-    if (on) globalShortcut.register('Control+Alt+X', () => { if (win && !win.isDestroyed()) win.webContents.send('hotkey'); });
+    for (const [key, what] of [['X', 'break'], ['C', 'chat'], ['N', 'next']]) {
+      globalShortcut.unregister('Control+Alt+' + key);
+      if (on) globalShortcut.register('Control+Alt+' + key, () => { if (win && !win.isDestroyed()) win.webContents.send('hotkey', what); });
+    }
   });
   // a lost window capture: Chromium only allows capture after a user gesture, so start it from here
   ipcMain.on('reconnect', () => {

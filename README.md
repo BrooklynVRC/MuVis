@@ -36,7 +36,7 @@ The apps aren't code-signed yet, so Windows SmartScreen may say "Windows protect
    - download the release zip and double-click `index.html`.
 
    Chrome or Edge is recommended. Firefox and Safari work, but they can't capture tab audio.
-2. **Pick what it listens to** (Audio tab): any input device, a song file, or a tab with audio.
+2. **Pick what it listens to** (Sound tab): any input device, a song file, or a tab with audio.
 3. **Add visuals** (Media tab): photos, videos, a folder, the camera or a screen share. Or just let the fractals run.
 4. Press **H** to hide the panel. Press **O** for a completely clean output.
 
@@ -50,7 +50,7 @@ Everything you change is saved automatically in the browser and comes back next 
 
 1. Open MuVis in Chrome. For a window with no tabs or address bar, use Chrome's app mode:
    `chrome.exe --app=https://brooklynvrc.github.io/MuVis/` (or the `file:///…/index.html` path).
-2. Pick your music input on the Audio tab.
+2. Pick your music input on the Sound tab.
 3. Output tab → **Pop out controls**. The controls move to their own window, and the main window becomes a clean full-screen output. Close the controls window to dock them back.
 4. In OBS add a **Window Capture** of the MuVis output window. On Windows, set Capture Method to *Windows 10 (1903 and up)*.
 5. Optional: Output tab → **Resolution: 1920 × 1080** to lock the render size to your canvas.
@@ -96,10 +96,10 @@ MuVis finds the beat the way DJ software does, not by watching for loud bass:
 
 - It measures how much new sound arrives in the lows (kick, bass) and highs (snare, hats) 100 times a second, inside the audio engine, so it keeps perfect time even when the visuals are busy.
 - It works out the tempo from the last 6 seconds of hits and holds it steady. Small drifts are followed smoothly; half-time, double-time and other readings of the same groove are ignored; a real tempo change has to hold for a couple of seconds before it's accepted.
-- Beats come from a steady grid at that tempo, pulled into line with the actual drum hits. The grid keeps going softly through breakdowns, so autopilot, auto edit, strobes and transitions stay in time, and the hits themselves still punch.
+- Beats come from a steady grid at that tempo, pulled into line with the actual drum hits. The grid keeps going softly through breakdowns, so scene changes, auto edit, strobes and transitions stay in time, and the hits themselves still punch.
 - With no clear beat (ambient, spoken word) the BPM tag disappears and the visuals follow the hits as they come. **Tap tempo** overrides it any time.
 
-Everything automatic waits for the music: scene changes from autopilot, drops and chaos land on a beat, never in the middle of another transition, and at least 8 beats apart. Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
+Everything automatic waits for the music: timed scene changes, drops and chaos land on a beat, never in the middle of another transition, and at least 8 beats apart (longer in a dance stream). Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
 
 ## Frequency bands
 
@@ -108,7 +108,7 @@ The audio is split into six bands, and each one drives something different:
 | Band | Range | Drives |
 | --- | --- | --- |
 | Sub-bass | 15–50 Hz | Zoom pulse, trails pushing outward, media "bass zoom" |
-| Bass | 50–200 Hz | Beat detection (autopilot, flashes, ripples, video jumps), fractal shapes |
+| Bass | 50–200 Hz | Beat detection (scene changes, flashes, ripples, video jumps), fractal shapes |
 | Mid-bass | 200–400 Hz | Warping of space and of the trails |
 | Lower mids | 400–900 Hz | Spin, fractal drift, Julia set movement |
 | Upper mids | 900 Hz–4 kHz | Color speed and glow |
@@ -132,20 +132,21 @@ The audio is split into six bands, and each one drives something different:
 
 ## Dance streams (VRChat and other live footage)
 
-**Visuals → Dance stream** runs a live show by itself while you dance: you stay clearly in view for a while, then heavier abstract effects take over so you can rest, then back to you.
+A dance stream runs around you while you dance. Pick your music input in the Sound tab, then on the Show tab press **Share VRChat** (or **OBS camera**, after starting the Virtual Camera in OBS). Any vibe works with it, and so does Match the music.
 
-1. Pick your music input in the Sound tab.
-2. Bring in your footage: **Share VRChat window**, or start the OBS Virtual Camera and click **OBS virtual camera** (handy with VRChat's stream camera).
-3. Turn **Dance stream** on. Pick any vibe, or Match the music.
+Three buttons under the Now / Next deck say what the show is doing, and you can press any of them at any time:
 
-- **Time on you / Break length:** 1:15 and 30 seconds to start with. **How clear you are** trades effects for cleaner footage.
-- **Break now / Back to me:** the button, **X**, or **Ctrl+Alt+X** from inside any app (desktop app). **Stay** stops the clock.
-- **Let the music pick the moment:** breaks can start early when the song goes quiet, and a drop can bring you back. Everything switches on the beat.
-- **Hide my footage during breaks:** nobody sees you resting. Off, your footage is still folded into some of the effects.
-- **Leave more GPU for the game:** footage at 720p and 30 fps, effects drawn at a lower resolution.
-- **Dance scenes:** *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you). While you're on, other scenes stay upright, with no kaleidoscope, mirror or heavy warping.
+- **Dancing:** you in view, with effects around your movement.
+- **Chatting (C):** a clean, calm picture that stays on you until you pick something else. No scene changes, flashes or strobe.
+- **Break (X):** heavier, abstract effects while you rest.
+
+**Breaks** can be *Only when I press*, *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (footage at 720p and 30 fps, effects drawn at a lower resolution).
+
+- **How clear you are** trades effects for cleaner footage. **Hide my footage during breaks** keeps you off screen while you rest.
+- **From inside any app** (desktop app): Ctrl+Alt+X break, Ctrl+Alt+C chat, Ctrl+Alt+N next scene.
 - **If the footage drops out,** effects keep running. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
-- The pop-out controls show **You're on** or **Break** with a countdown in large text, so you can pin that window in a VR desktop overlay.
+- Pop out the controls and pin that window in a VR desktop overlay to see what's on and what's next while you dance.
+- **Dance scenes:** *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you), *Clean View* (used for Chatting).
 
 ## Scenes
 
@@ -168,7 +169,7 @@ Media scenes still run without media, using a generated pattern in its place.
 - **A palette:** 13 hand-picked palettes (Synthwave, Neon, Sunset, Ocean, Aurora, Tropical, Candy, Fire, Ice, Forest, Berry, Lime pop, Moonlight). Click one, or press **P** to step through them.
 - **Random:** new palettes built from color-harmony rules (analogous, complementary, triadic, split, tetradic).
 
-**Brightness limiter** (Effects → Post effects) measures how bright the whole frame is and pulls it back before busy scenes wash out to white. **Trail crispness** (Effects → Trails) makes trails fade from their dim edges first, so colors don't smear together.
+**Brightness limiter** (Look → Glow and flash) measures how bright the whole frame is and pulls it back before busy scenes wash out to white. **Trail crispness** (Look → Trails) makes trails fade from their dim edges first, so colors don't smear together.
 
 Palettes blend in a perceptual color space, so gradients never pass through grey or brown, and palette changes glide instead of jumping. The Look tab adds **Vibrance**, **Punch** (deeper blacks), color speed, trails, glow, RGB split, vignette, film grain, posterize, mirror and invert.
 
@@ -192,12 +193,25 @@ The overlay is drawn into the picture itself, so OBS, recordings and transparent
 
 ## Live tools
 
-- **Tap tempo** (Audio tab or **T**): tap 4+ times and the beat locks to your taps. Strobes, autopilot, auto edit and beat effects all follow it. Switch "Beat comes from" back to *The music* to undo.
+- **Tap tempo** (Sound tab or **T**): tap 4+ times and the beat locks to your taps. Strobes, scene changes, auto edit and beat effects all follow it. Switch "Beat comes from" back to *The music* to undo.
 - **Blackout** (**B**): fades to black, optionally keeping the overlay.
 
-## Quick vibes and simple view
+## The panel
 
-The Visuals tab starts with **one-click vibes**. Each one is a full identity, not just a starting point: its own set of scenes, its own palettes (the colored stripe on each button), its own scene and photo transitions, and its own pace and look. Autopilot, Randomize and Chaos stay inside the vibe, so Chill stays slow and oceanic and Glitchy stays glitchy.
+At the top is the **Now / Next deck**: what's on, what comes next, and roughly when. The next scene really is the next one; only the moment can come early, on a big drop.
+
+- **Hold (A)** keeps the current scene until you press it again. **Skip (Space)** switches to the next one right away; Shift+Space goes back.
+- **Swap** picks a different next scene. In the Scenes tab, press **Next** on any scene to queue it.
+
+The tabs: **Show** (dance stream, vibes, intensity, pace) · **Scenes** (every scene with a picture, filters and favorites) · **Look** (colors, glow, motion, trails, strobe) · **Sound** · **Media** (live footage, photos, videos) · **Text** (your name or logo) · **Output** (OBS, quality, recording, saved looks, shortcuts).
+
+Each card shows its main settings. **More options** opens the rest, **Reset** puts that card back, and the magnifier (**/**) finds any setting by name. To see everything all the time, turn on *Always show every option* in Output.
+
+**Intensity** is one knob for flashes, warping, glow, color split and chaos together.
+
+## Vibes
+
+The Show tab has **one-click vibes**. Each one is a full identity, not just a starting point: its own set of scenes, its own palettes (the colored stripe on each button), its own scene and photo transitions, and its own pace and look. Scene changes, Randomize and Chaos stay inside the vibe, so Chill stays slow and oceanic and Glitchy stays glitchy.
 
 | Vibe | Feels like | Fits |
 |---|---|---|
@@ -216,15 +230,6 @@ Plus Photo slideshow, B&W strobe rave and Scene tour.
 
 **Match the music** (the switch above the vibes) listens to what's playing (how hard and steady the beat is, the tempo, how busy and how bright the sound is), picks the vibe that fits, and changes vibe when the music changes. It shows what it's hearing under the buttons, waits a bit before switching so it doesn't flip-flop, and re-checks when a new song starts. Within any vibe, beat flashes, color split and glow also follow the song's energy: quieter parts calm down and drops hit harder.
 
-The panel opens in **Simple view**, which shows the main settings with a one-line explanation under each. Click **All settings** at the top for everything else.
-
-The tabs are organized by job: **Sound** (what it listens to) · **Visuals** (vibes, scenes, randomness) · **Media** (photos, video, camera, slideshow, photo look) · **Effects** (colors, black & white, strobe, trails, glow) · **Overlay** (your name and logo) · **Output** (OBS, presets, recording).
-
-- **Find a setting:** type in the search box at the top (or press **/**), e.g. "strobe", "logo" or "trails", to see just those controls.
-- **Reset:** every card has a Reset link, and double-clicking a slider resets just that slider.
-- Values are shown in plain units (%, °, seconds).
-- The Sound tab shows whether your input is actually connected, with a live level meter.
-
 ## Flash guard
 
 MuVis always runs a **flash guard**. It isn't a dimmer:
@@ -236,7 +241,7 @@ Beats, motion, glitches and bitshifts keep their punch. The strobe is a separate
 
 ## Transitions and smoothness
 
-**Visuals → Transitions & smoothness**
+**Show → How the show runs**
 
 - **Scene transition:** how one scene turns into the next.
   - **Morph:** the old frame flows along the new effect's own motion while the new scene's brightest shapes surface first.
@@ -250,25 +255,25 @@ Beats, motion, glitches and bitshifts keep their punch. The strobe is a separate
   - **Burn:** the old frame burns away along glowing edges.
   - Also melt, zoom through, spin out, glitch blocks, flash, iris, wipe, dissolve, crossfade, *Mix it up* and *Cut*.
   - **Auto** matches the music: morphs and melts when it's calm, bitshift, pixel sort and shatter as it builds, glitch slices on the hits. Lengths lock to the tempo (4 beats when calm, 2 when building, 1 on the hits), and each vibe uses its own favorite transitions.
-  - Every transition **lurches forward on each beat**, and a big **drop** moves the show to a new scene (when autopilot is on).
+  - Every transition **lurches forward on each beat**, and a big **drop** moves the show to a new scene (when scenes are set to change).
 - **Transition length:** 0.2–4 seconds (Auto picks its own).
 - **Smoothness:** how gently settings glide when randomness or chaos changes them, from snappy (0.15 s) to slow and dreamy (5 s). Palette changes follow it too.
-- **Chaos style** (in Randomness): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
+- **Chaos style** (Show → How the show runs → More options): *Gentle drift* (small nudges every bar), *On the beat* (every beat) or *Wild* (bigger nudges and the occasional scene jump). Sudden changes like the kaleidoscope count get a short crossfade instead of snapping.
 
 Each vibe sets its own transition personality: Chill morphs and melts, Dreamy dissolves and chroma-warps, Glitchy glitch-cuts and pixel-sorts, Kaleido rave folds, Party sends shockwaves, Deep space zooms and irises.
 
-## Randomness
+## Pace and randomness
 
-- **Randomize (R):** new scene, palette and settings. Everything glides to its new values instead of jumping.
-- **Autopilot:** randomize every N seconds or every N beats.
-- **Next scene:** *Random*, *Every scene* (plays each scene in turn, then starts over) or *Shuffled* (every scene once in a random order before any repeats). The **Scene tour** vibe plays every scene for 20 seconds each.
-- **Chaos:** small nudges on every beat, with the occasional palette or kaleidoscope change.
-- **Scene pool:** auto, all, fractals only, media scenes only, or your ★ favorites.
-- Click any slider's name to **lock** it so randomizing leaves it alone. Double-click a slider to reset it.
+All on the Show tab, under **How the show runs**:
 
-## Presets
+- **Change scenes:** never, slowly, normal or fast. Each vibe has its own base pace, which More options shows as *Change every*, in seconds or beats.
+- **Order:** random, no repeats, or in order. The **Scene tour** vibe plays every scene for 20 seconds each.
+- **Chaos** makes small random changes on every beat. Click a slider's name to lock it, so nothing changes it.
+- **Randomize (R)** at the bottom of the panel moves on with new settings, and **New colors (P)** changes the palette.
 
-Five built-in looks, plus your own: save, load, delete, **copy as text** and **import**. Presets hold the look only (not your audio device or output settings), so they're easy to share.
+## Saved looks
+
+In the Output tab: name your current look and save it, load or delete it, **copy it as text**, or paste one in. Looks hold the look only (not your audio device or output settings), so they're easy to share.
 
 ## Output and capture
 
@@ -278,16 +283,17 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 
 | Key | Action |
 | --- | --- |
-| Space / Shift+Space | next / previous scene |
+| Space / Shift+Space | switch to what's next / go back |
 | 1–9, 0 | jump to scene 1–10 |
 | R / P | randomize / new palette |
-| A | autopilot: off → timer → beats |
+| A | hold this scene / let it run |
 | , / . | previous / next media |
 | K / M / I | kaleidoscope / mirror / invert |
 | W | black & white |
 | S (hold) | strobe |
 | T | tap tempo |
-| X | dance stream: take a break / come back (Ctrl+Alt+X from any app on desktop) |
+| X | dance stream: break / back (Ctrl+Alt+X from any app on desktop) |
+| C | dance stream: chat / back (Ctrl+Alt+C) |
 | B | blackout |
 | L | overlay on/off |
 | H | hide the panel |
@@ -325,6 +331,7 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 
 ```
 index.html        UI markup and styles
+img/scenes.webp   one small picture of every scene, 8 across, in scene order
 fonts/            bundled fonts (SIL Open Font License), so it works offline
 desktop/          the desktop app (Electron): main.js and preload.js
 build/icon.png    app icon
@@ -337,4 +344,4 @@ js/renderer.js    WebGL2 setup, ping-pong feedback buffers, uniforms
 js/app.js         parameters, randomness, UI, presets, OBS link, pop-out, render loop
 ```
 
-To add a scene, write a `vec3 sYourScene(vec2 p)` in `js/shaders.js` (`mediaP(p)` samples the media, `spec(x)` the spectrum), add a branch for it in `main()`, and add an entry to `MV.SCENES`.
+To add a scene, write a `vec3 sYourScene(vec2 p)` in `js/shaders.js` (`mediaP(p)` samples the media, `spec(x)` the spectrum), add a branch for it in `main()`, add an entry to `MV.SCENES`, and add its picture to `img/scenes.webp`.

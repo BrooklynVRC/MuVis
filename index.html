@@ -17,503 +17,441 @@
 @font-face { font-family: 'Orbitron'; font-weight: 700; font-display: swap; src: url(fonts/orbitron-latin-700-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Monoton'; font-weight: 400; font-display: swap; src: url(fonts/monoton-latin-400-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Permanent Marker'; font-weight: 400; font-display: swap; src: url(fonts/permanent-marker-latin-400-normal.woff2) format('woff2'); }
-/* MuVis UI */
+/* MuVis UI. --acc follows the visuals (logo, meters, slider fills); everything you click stays neutral so it always reads the same. */
 :root {
-  --acc: #8be0ff;
-  --panel: rgba(12, 12, 18, .94);
-  --surf: rgba(255, 255, 255, .04);
-  --surf2: rgba(255, 255, 255, .08);
-  --line: rgba(255, 255, 255, .08);
-  --ink: #ededf5;
-  --dim: #8f8fa8;
-  --r: 12px;
-  font: 13px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --acc: #b9a4ff;
+  --sel: #f2f0f8; --selink: #15141b;
+  --panel: rgba(17, 17, 22, .97); --solid: #111116;
+  --surf: #1b1b22; --surf2: #282831; --surf3: #35353f; --line: rgba(255, 255, 255, .09);
+  --ink: #f3f2f7; --dim: #a9a8b6;
+  --dance: #5fe39a; --chat: #74bdff; --break: #ffb95c; --bad: #ff8d82;
+  --r: 14px;
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
 body.transparent, body.transparent html { background: transparent; }
 canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+button { font: inherit; color: inherit; cursor: pointer; }
+svg.ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+:is(button, summary, select, input, textarea):focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
 
 /* ---------- panel ---------- */
 #panel {
-  position: fixed; top: 12px; left: 12px; bottom: 12px; width: 360px; z-index: 5;
+  position: fixed; top: 12px; left: 12px; bottom: 12px; width: 400px; z-index: 5;
   display: flex; flex-direction: column;
-  background: var(--panel);
-  border: 1px solid var(--line); border-radius: 16px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, .45);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
   transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .3s;
   overflow: clip;
 }
-body.hideui #panel, body.clean #panel { transform: translateX(-390px); opacity: 0; pointer-events: none; }
-body.popped #panel { position: static; width: 100%; height: 100vh; border: 0; border-radius: 0; box-shadow: none; transform: none; opacity: 1; pointer-events: auto; background: #0c0c12; }
-body.popped { overflow: hidden; background: #0c0c12; }
+body.hideui #panel, body.clean #panel { transform: translateX(-430px); opacity: 0; pointer-events: none; }
+body.popped #panel { position: static; width: 100%; height: 100vh; border: 0; border-radius: 0; box-shadow: none; transform: none; opacity: 1; pointer-events: auto; background: var(--solid); }
+body.popped { overflow: hidden; background: var(--solid); }
 
-.top { padding: 14px 14px 0; border-bottom: 1px solid var(--line); }
-.brand { display: flex; align-items: center; gap: 8px; }
-.logo { font: 800 24px/1 Syne, Inter, sans-serif; letter-spacing: -.5px; color: var(--acc); transition: color .6s; margin-right: auto; }
-.logo.big { font-size: 56px; display: block; margin: 0 0 6px; }
-.chips { display: flex; gap: 6px; margin-top: 8px; }
-.chip { flex: none; max-width: 240px; padding: 3px 9px; border-radius: 99px; background: var(--surf2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chip.ghost { background: none; border: 1px solid var(--line); color: var(--dim); }
-#beatDot { width: 9px; height: 9px; border-radius: 50%; background: var(--acc); opacity: .15; flex: none; box-shadow: 0 0 10px var(--acc); }
-#miniSpec { display: block; width: 100%; height: 34px; margin: 8px 0 6px; }
+.top { flex: none; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+.logo { font: 800 22px/1 Syne, Inter, sans-serif; letter-spacing: -.5px; color: var(--acc); transition: color .6s; }
+.logo.big { font-size: 46px; display: block; }
+.listen { flex: 1; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; margin-left: 4px; background: var(--surf); border: 0; border-radius: 99px; font-size: 12.5px; text-align: left; }
+.listen:hover { background: var(--surf2); }
+#chipAudio { flex: 0 10 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#miniSpec { flex: 1 1 26px; width: 26px; max-width: 90px; height: 16px; }
+#chipBpm { flex: none; color: var(--dim); font-variant-numeric: tabular-nums; }
+#beatDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); opacity: .15; }
+.ib { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; background: var(--surf2); border: 0; border-radius: 50%; }
+.ib:hover { background: var(--surf3); }
+.ib.on { background: var(--sel); color: var(--selink); }
+.ib.sm { width: 32px; height: 32px; background: none; color: var(--dim); }
+.ib.sm:hover { color: var(--ink); background: var(--surf2); }
+.ib .play { display: none; } .ib.on .play { display: block; } .ib.on .pause { display: none; }
 
-.tabs { display: flex; gap: 2px; }
-.tabs button {
-  flex: 1; font: 500 12px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 0;
-  padding: 10px 2px 11px; cursor: pointer; border-bottom: 2px solid transparent; transition: color .15s, border-color .15s;
-}
+/* scene pictures: one image, 8 across */
+.shot { display: block; aspect-ratio: 16/9; border-radius: 8px; background: #26262f var(--shots) 0 0 / 800% calc(var(--shotrows) * 100%) no-repeat; flex: none; }
+
+/* ---------- now / next ---------- */
+.deck { padding: 0 16px 12px; }
+.dnow { display: flex; align-items: center; gap: 12px; }
+.dnow .shot { width: 116px; border-radius: 10px; }
+.dtx { flex: 1; display: flex; flex-direction: column; }
+.dtx b { font-size: 17px; line-height: 1.2; font-weight: 700; letter-spacing: -.2px; }
+.dtx span { color: var(--dim); font-size: 13px; }
+.dbar { height: 4px; margin: 12px 0; border-radius: 4px; background: var(--surf3); overflow: hidden; }
+.dbar i { display: block; height: 100%; background: var(--acc); transform-origin: left; transform: scaleX(0); transition: transform .3s linear; }
+.dnext { display: flex; align-items: center; gap: 12px; }
+.dnext .shot { width: 72px; }
+.dnext .dtx b { font-size: 14px; font-weight: 600; letter-spacing: 0; }
+.dnext .dtx span { font-variant-numeric: tabular-nums; }
+#nextHead { color: var(--dim); font-weight: 500; }
+.deck.quiet .dnext .shot, .deck.quiet #bOther, .deck.quiet #nextName { display: none; }
+.deck.quiet .dbar { opacity: .4; }
+[data-mode=chat] #nextHead { color: var(--chat); }
+
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 16px 14px; }
+.modes button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 46px; padding: 0 6px; font-weight: 600; background: var(--surf2); border: 0; border-radius: 12px; color: var(--dim); }
+.modes button:hover { color: var(--ink); background: var(--surf3); }
+.modes button.on { color: #101015; }
+.modes [data-mode=dance].on { background: var(--dance); } .modes [data-mode=chat].on { background: var(--chat); } .modes [data-mode=break].on { background: var(--break); }
+
+.tabs { display: flex; padding: 0 8px; }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 8px; font-size: 12px; font-weight: 500; color: var(--dim); background: none; border: 0; border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--ink); }
-.tabs button.on { color: var(--ink); border-color: var(--acc); }
+.tabs button.on { color: var(--ink); border-color: var(--ink); }
 
-.body { flex: 1; overflow-y: auto; padding: 12px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+.search { display: flex; align-items: center; gap: 8px; margin: 0 16px 12px; padding: 0 12px; border-radius: 12px; background: var(--surf2); color: var(--dim); }
+.search input { flex: 1; background: none !important; border: 0; padding: 10px 0 !important; outline: none !important; }
+.search .x { background: none; border: 0; color: var(--dim); font-size: 18px; padding: 2px 6px; }
+
+.body { flex: 1; overflow-y: auto; padding: 12px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
 .pane { display: none; }
-.pane.on { display: block; animation: fade .2s ease; }
-@keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+.pane.on { display: block; }
+.body > .empty { margin: 28px 12px; color: var(--dim); text-align: center; }
 
-.card { background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; }
-h3 { margin: 0 0 10px; font-size: 12.5px; font-weight: 600; color: var(--ink); display: flex; align-items: baseline; gap: 6px; }
-h3 small { font-weight: 400; color: var(--dim); font-size: 11.5px; }
-h3.mt { margin-top: 14px; }
-.hint { margin: 8px 0 0; color: var(--dim); font-size: 11.5px; line-height: 1.45; }
+/* ---------- cards ---------- */
+.card { background: var(--surf); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+h3 { margin: 0 0 12px; font-size: 15px; line-height: 1.3; font-weight: 600; }
+h3 small, summary small { display: block; font-weight: 400; color: var(--dim); font-size: 12.5px; }
+details.card { padding: 0; }
+summary { display: flex; align-items: center; gap: 10px; padding: 13px 14px; list-style: none; cursor: pointer; border-radius: var(--r); }
+summary::-webkit-details-marker { display: none; }
+summary h3 { margin: 0; flex: 1; }
+summary::after { content: ""; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+details[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+summary:hover::after { border-color: var(--ink); }
+.in { padding: 0 14px 14px; }
+details.card > .cfoot { margin: 0 14px; padding-bottom: 12px; }
+.cfoot { display: flex; gap: 14px; margin-top: 12px; }
+.cfoot:not(:has(.more)) { justify-content: flex-end; }
+.cfoot .reset { margin-left: auto; }
+.link { background: none; border: 0; padding: 4px 0; font-size: 13px; color: var(--dim); }
+.link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.link.more { color: var(--ink); font-weight: 500; }
+#panel.simple .card:not(.open) .adv { display: none; }
+#panel:not(.simple) .more { display: none; }
+#panel.searching .pane { display: block; }
+#panel.searching .nomatch { display: none !important; }
+#panel.searching .adv { display: block !important; }
+#panel.searching .cfoot, #panel.searching .modes, #panel.searching .deck { display: none; }
+#panel.searching .tabs button.on { border-color: transparent; color: var(--dim); }
+
+.hint { margin: 6px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.45; }
 .hint i { color: var(--ink); font-style: normal; }
-code { font-size: 11px; background: var(--surf2); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
-.status { margin: 6px 0 0; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-
-.row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.hint.warn { color: #ffc4bd; }
+code { font-size: 12px; background: var(--surf2); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.status { margin: 10px 0 0; color: var(--dim); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .row:last-child { margin-bottom: 0; }
 .grow { flex: 1; }
 
 /* ---------- controls ---------- */
-.btn {
-  font: 500 12.5px Inter, system-ui, sans-serif; color: var(--ink); background: var(--surf2);
-  border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; cursor: pointer; white-space: nowrap;
-  transition: background .15s, border-color .15s, transform .08s;
-}
-.btn:hover { background: rgba(255, 255, 255, .14); }
-.btn:active { transform: scale(.97); }
-.btn.hot { background: var(--acc); color: #0a0a10; border-color: transparent; font-weight: 600; }
-.btn.hot:hover { filter: brightness(1.1); }
-.btn.ghost { background: transparent; }
-.btn.icon { padding: 7px; display: grid; place-items: center; }
-.btn.on { border-color: var(--acc); }
-.btn.rec { background: #e5484d; border-color: #e5484d; color: #fff; }
-.btn.wide { width: 100%; margin-top: 8px; }
-kbd { font: 500 10.5px Inter, sans-serif; padding: 1px 5px; border-radius: 4px; background: rgba(0, 0, 0, .25); margin-left: 4px; opacity: .75; }
-.btn:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .tabs button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.btn { font-size: 13.5px; font-weight: 500; min-height: 38px; padding: 0 13px; background: var(--surf2); border: 0; border-radius: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s; }
+.btn:hover { background: var(--surf3); }
+.btn:active { transform: translateY(1px); }
+.btn.hot { background: var(--sel); color: var(--selink); font-weight: 600; }
+.btn.hot:hover { background: #fff; }
+.btn.sm { min-height: 32px; padding: 0 11px; font-size: 13px; }
+.btn.ghost { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.btn.ghost:hover { background: var(--surf2); }
+.btn.icon { flex: none; width: 38px; padding: 0; display: grid; place-items: center; }
+.btn.on { background: var(--sel); color: var(--selink); }
+.btn.rec { background: #e5484d; color: #fff; }
+.btn.wide, .wide0 { width: 100%; }
+.wide0 { margin-bottom: 8px; }
+.btn:disabled { opacity: .4; pointer-events: none; }
+kbd { font: 500 11.5px Inter, sans-serif; padding: 1px 6px; border-radius: 5px; background: rgba(127, 127, 140, .28); margin-left: 5px; }
 
-select, input:not([type]), textarea {
-  font: 12.5px Inter, system-ui, sans-serif; color: var(--ink); background: #16161f; border: 1px solid var(--line);
-  border-radius: 8px; padding: 7px 8px;
-}
-textarea { width: 100%; resize: vertical; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 11px; }
+select, input:not([type]), textarea { font: 13.5px Inter, system-ui, sans-serif; color: var(--ink); background: var(--surf2); border: 0; border-radius: 10px; padding: 9px 10px; min-height: 38px; }
+select option { background: #1b1b22; }
+::placeholder { color: #85848f; }
+textarea { width: 100%; resize: vertical; margin-top: 8px; font-family: ui-monospace, monospace; font-size: 12px; }
+input.wide { width: 100%; font-size: 15px; }
+.lbl { display: block; font-size: 13px; margin: 12px 0 5px; }
 
-.field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px; font-size: 12px; color: var(--dim); }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 2px; font-size: 13.5px; }
 .field > span { flex: none; }
-.field select { flex: 1; max-width: 200px; }
-
-.seg { display: flex; flex: 1; background: rgba(0, 0, 0, .25); border-radius: 9px; padding: 3px; gap: 2px; }
-.seg button { flex: 1; font: 500 11.5px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 0; padding: 6px 4px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.field select { flex: 1; max-width: 220px; }
+.field.stack { flex-direction: column; align-items: stretch; gap: 7px; }
+.seg { display: flex; background: var(--surf2); border-radius: 11px; padding: 3px; }
+.seg button { flex: 1 1 auto; font-size: 13px; font-weight: 500; color: var(--dim); background: none; border: 0; min-height: 34px; padding: 0 6px; border-radius: 9px; white-space: nowrap; }
 .seg button:hover { color: var(--ink); }
-.seg button.on { background: var(--acc); color: #0a0a10; font-weight: 600; }
-.field.stack { flex-direction: column; align-items: stretch; gap: 6px; }
+.seg button.on { background: var(--sel); color: var(--selink); font-weight: 600; }
 
-.tog { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 2px; font-size: 12px; color: var(--ink); cursor: pointer; }
+.tog { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; margin-top: 6px; font-size: 13.5px; cursor: pointer; }
 .tog input { position: absolute; right: 0; top: 50%; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
-.tog .sw { flex: none; width: 34px; height: 20px; border-radius: 99px; background: rgba(255, 255, 255, .14); position: relative; transition: background .2s; }
-.tog .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
-.tog input:checked + .sw { background: var(--acc); }
-.tog input:checked + .sw::after { transform: translateX(14px); background: #0a0a10; }
-.tog input:focus-visible + .sw { outline: 2px solid var(--acc); outline-offset: 2px; }
+.tog .sw { flex: none; width: 40px; height: 24px; border-radius: 99px; background: var(--surf3); position: relative; transition: background .2s; }
+.tog .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #c9c8d3; transition: transform .2s; }
+.tog input:checked + .sw { background: var(--sel); }
+.tog input:checked + .sw::after { transform: translateX(16px); background: var(--selink); }
+.tog input:focus-visible + .sw { outline: 2px solid var(--sel); outline-offset: 2px; }
+[data-sel] > .tog + .hint { margin-top: -2px; padding-right: 56px; }
 
-.sl { margin: 8px 0 4px; }
-.sl .top2 { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 1px; }
-.sl .name { cursor: pointer; user-select: none; color: var(--ink); }
-.sl .name:hover { color: var(--acc); }
-.sl.locked .name { color: var(--acc); }
-.sl.locked .name::after { content: " · locked"; color: var(--dim); font-size: 11px; }
+.sl { margin: 12px 0 2px; }
+.sl .top2 { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.sl .name { cursor: pointer; user-select: none; }
+.sl .name:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--dim); }
+.sl.locked .name::after { content: " (locked)"; color: var(--dim); }
 .sl .val { color: var(--dim); font-variant-numeric: tabular-nums; }
-input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; background: transparent; margin: 0; cursor: pointer; }
-input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--acc) var(--f, 50%), rgba(255, 255, 255, .13) var(--f, 50%)); }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); transition: transform .1s; }
-input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); }
-input[type=range]::-moz-range-track { height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .13); }
-input[type=range]::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--acc); }
-input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
-
-/* ---------- meters ---------- */
-.sl.band { padding: 8px 0 2px; border-top: 1px solid var(--line); }
-.sl.band:first-child { border-top: 0; }
-.subl { font-size: 11px; color: var(--dim); margin: 0 0 4px; }
-.bm { display: block; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .07); overflow: hidden; margin: 2px 0 2px; }
+.subl { font-size: 12.5px; line-height: 1.4; color: var(--dim); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--acc) var(--f, 50%), var(--surf3) var(--f, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: var(--sel); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 6px; background: var(--surf3); }
+input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--acc); }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--sel); }
+.power { display: flex; justify-content: space-between; margin-top: -4px; font-size: 12.5px; color: var(--dim); }
+.bm { display: block; height: 5px; border-radius: 5px; background: var(--surf2); overflow: hidden; margin: 5px 0 0; }
 .bm b { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 5px; }
-.bigmeters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
-.bigmeters div { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--dim); }
-.bigmeters i { display: block; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .08); overflow: hidden; }
-.bigmeters b { display: block; height: 100%; width: 0; background: var(--acc); border-radius: 6px; }
 
-/* ---------- scenes ---------- */
-.scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.scene {
-  position: relative; text-align: left; font: 500 12px Inter, system-ui, sans-serif; color: var(--ink);
-  background: var(--surf2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 26px 9px 9px; cursor: pointer;
-  transition: background .15s, border-color .15s;
-}
-.scene:hover { background: rgba(255, 255, 255, .13); }
-.scene .n { color: var(--dim); font-size: 10.5px; margin-right: 5px; font-variant-numeric: tabular-nums; }
-.scene.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 18%, transparent); }
-.scene .star { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 13px; padding: 4px; line-height: 1; }
-.scene .star.on { color: #ffd257; }
+/* ---------- vibes, scenes, palettes ---------- */
+.vibes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vibe { display: flex; flex-direction: column; text-align: left; padding: 0 0 8px; background: var(--surf2); border: 0; border-radius: 12px; overflow: hidden; }
+.vibe .shot { width: 100%; aspect-ratio: 16/9; border-radius: 0; }
+.vibe em { height: 4px; }
+.vibe b { padding: 6px 8px 0; font-weight: 600; font-size: 13px; line-height: 1.25; }
+.vibe:hover { background: var(--surf3); }
+.vibe.on { background: var(--sel); color: var(--selink); }
+.vibe[data-vibe^="B&W"] .shot { filter: grayscale(1) contrast(1.3); }
 
-/* ---------- library ---------- */
-.nowplaying { font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-.lib { max-height: 260px; overflow-y: auto; margin: 0 0 8px; border-radius: 9px; background: rgba(0, 0, 0, .2); scrollbar-width: thin; }
-.lib .empty { margin: 0; padding: 18px 12px; text-align: center; color: var(--dim); font-size: 12px; }
-.item { display: flex; align-items: center; gap: 8px; padding: 5px 6px; cursor: pointer; border-left: 2px solid transparent; }
-.item:hover { background: rgba(255, 255, 255, .05); }
-.item.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, transparent); }
-.item .th { flex: none; width: 56px; height: 34px; border-radius: 5px; background: #1c1c26 center/cover no-repeat; position: relative; }
-.item .th.vid::after { content: "▶"; position: absolute; right: 3px; bottom: 1px; font-size: 9px; color: #fff; text-shadow: 0 0 3px #000; }
-.item .nm { flex: 1; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item .x { flex: none; background: none; border: 0; color: var(--dim); cursor: pointer; font-size: 15px; padding: 2px 6px; border-radius: 5px; }
-.item .x:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chips button { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; background: var(--surf2); border: 0; border-radius: 99px; color: var(--dim); }
+.chips button:hover { color: var(--ink); }
+.chips button.on { background: var(--sel); color: var(--selink); }
+.scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.scene { position: relative; }
+.scene .go { display: block; width: 100%; padding: 0; background: none; border: 0; text-align: left; border-radius: 9px; }
+.scene .go span { display: block; padding: 4px 2px 0; font-size: 12.5px; line-height: 1.25; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene .go:hover span { color: var(--ink); }
+.scene .go:hover .shot { filter: brightness(1.15); }
+.scene.on .shot { box-shadow: 0 0 0 2px var(--surf), 0 0 0 4px var(--sel); }
+.scene.on .go span { color: var(--ink); font-weight: 600; }
+.scene.next::after { content: "Next"; position: absolute; left: 5px; top: 5px; padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: var(--sel); color: var(--selink); pointer-events: none; }
+.scene .star, .scene .q { position: absolute; top: 4px; border: 0; opacity: 0; background: rgba(10, 10, 14, .8); }
+.scene .star { right: 4px; width: 26px; height: 24px; padding: 0; border-radius: 7px; color: #fff; }
+.scene .q { left: 4px; height: 24px; padding: 0 8px; border-radius: 7px; font-size: 12px; font-weight: 600; }
+.scene:hover .star, .scene:hover .q, .scene:focus-within .star, .scene:focus-within .q, .scene.fav .star { opacity: 1; }
+.scene.fav .star { color: #ffd257; }
+.scene.next .q { display: none; }
+.empty { color: var(--dim); }
+
+.palnow { height: 18px; border-radius: 9px; margin: 0 0 4px; }
+.palgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.swatch { display: flex; flex-direction: column; gap: 5px; padding: 6px; background: var(--surf2); border: 0; border-radius: 10px; color: var(--dim); font-size: 12.5px; text-align: left; }
+.swatch i { display: block; height: 24px; border-radius: 6px; }
+.swatch:hover { color: var(--ink); }
+.swatch.on { background: var(--sel); color: var(--selink); font-weight: 600; }
+
+/* ---------- dance stream ---------- */
+.pitch { padding: 0; overflow: hidden; }
+.pitch .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.pitch .shots .shot { width: 100%; border-radius: 0; }
+.pitch .tx { padding: 14px; }
+.pitch p { margin: 0 0 12px; color: var(--dim); font-size: 13.5px; }
+
+/* ---------- sound, media ---------- */
+.devstat { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 13px; color: var(--dim); }
+.devstat i { flex: none; width: 60px; height: 6px; border-radius: 6px; background: var(--surf3); overflow: hidden; }
+.devstat b { display: block; height: 100%; width: 0; background: var(--acc); }
+.devstat span.err { color: var(--bad); } .devstat span.ok { color: var(--ink); }
+.btn.tap { min-width: 104px; min-height: 48px; font-size: 15px; font-weight: 600; }
+.tapbpm { font-size: 14px; font-variant-numeric: tabular-nums; }
+#aud { width: 100%; height: 36px; margin-top: 4px; }
+.nowplaying { font-size: 13.5px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib { max-height: 280px; overflow-y: auto; margin: 0 0 8px; border-radius: 11px; background: var(--solid); scrollbar-width: thin; }
+.lib .empty { margin: 0; padding: 22px 16px; text-align: center; font-size: 13px; }
+.item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; cursor: pointer; }
+.item:hover { background: var(--surf2); }
+.item.on { background: var(--surf3); }
+.item .th { flex: none; width: 60px; height: 36px; border-radius: 6px; background: #26262f center/cover no-repeat; position: relative; }
+.item .th.vid::after { content: "▶"; position: absolute; right: 4px; bottom: 2px; font-size: 10px; color: #fff; text-shadow: 0 0 3px #000; }
+.item .nm { flex: 1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .x { flex: none; background: none; border: 0; color: var(--dim); font-size: 17px; padding: 2px 8px; border-radius: 6px; }
+.item .x:hover { color: #fff; background: var(--surf3); }
+.logoprev { display: block; max-height: 64px; max-width: 100%; margin: 8px 0 0; border-radius: 6px; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0/12px 12px; }
 
 .presets { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
-.preset { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 8px; background: rgba(0, 0, 0, .2); font-size: 12px; }
+.presets:empty::after { content: "Nothing saved yet. Name your current look above and press Save."; color: var(--dim); font-size: 13px; }
+.preset { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 10px; background: var(--surf2); }
 .preset span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.preset button { font: inherit; font-size: 11.5px; background: none; border: 0; color: var(--acc); cursor: pointer; padding: 2px 4px; }
+.preset button { background: none; border: 0; min-height: 32px; padding: 0 9px; border-radius: 8px; font-size: 13px; font-weight: 500; }
+.preset button:hover { background: var(--surf3); }
 .preset button.del { color: var(--dim); }
+.keys dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 13.5px; }
+.keys dt { font-weight: 600; } .keys dd { margin: 0; color: var(--dim); }
 
-.keys dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
-.keys dt { color: var(--acc); font-weight: 600; }
-.keys dd { margin: 0; color: var(--dim); }
-
-.quick { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
-.quick .btn { flex: 1; padding: 7px 4px; font-size: 12px; }
+.quick { flex: none; display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.quick .btn { flex: 1 1 auto; padding: 0 8px; font-size: 13px; }
 
 /* ---------- floating bits ---------- */
-.fab {
-  position: fixed; top: 14px; right: 14px; z-index: 6; width: 42px; height: 42px; display: grid; place-items: center;
-  border-radius: 12px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); cursor: pointer; -webkit- transition: opacity .3s;
-}
+.fab { position: fixed; top: 14px; right: 14px; z-index: 6; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); transition: opacity .3s; }
 body.idle .fab, body.clean .fab, body.popped .fab, body.obs .fab { opacity: 0; pointer-events: none; }
 body.hideui.idle, body.clean, body.clean * { cursor: none; }
 
-#intro { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .25), rgba(0, 0, 0, .7)); }
+#intro { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(0, 0, 0, .55); }
 #intro.gone { display: none; }
-.card.intro { width: min(500px, 100%); padding: 30px; background: var(--panel); -webkit- border-radius: 20px; }
-.lede { font-size: 16px; line-height: 1.5; margin: 0 0 20px; color: var(--ink); }
-.introgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.introgrid .btn { padding: 14px 10px; font-size: 13.5px; }
+.introbox { width: min(560px, 100%); background: var(--solid); border-radius: 24px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, .6); }
+.introbox .strip { display: grid; grid-template-columns: repeat(4, 1fr); }
+.introbox .strip .shot { width: 100%; border-radius: 0; }
+.introbox .tx { padding: 26px 28px 24px; }
+.lede { font-size: 16px; margin: 8px 0 20px; color: var(--dim); }
+.pickrow { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px; margin-bottom: 8px; text-align: left; background: var(--surf); border: 0; border-radius: 14px; }
+.pickrow:hover { background: var(--surf2); }
+.pickrow b { display: block; font-size: 15px; font-weight: 600; } .pickrow span { color: var(--dim); font-size: 13.5px; }
+.pickrow svg { flex: none; width: 24px; height: 24px; }
+.introbox .links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
 
 #drop { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(0, 0, 0, .55); pointer-events: none; }
-#drop div { padding: 30px 40px; border: 2px dashed var(--acc); border-radius: 20px; font: 600 20px Inter, sans-serif; background: var(--panel); }
+#drop div { padding: 30px 40px; border: 2px dashed var(--ink); border-radius: 20px; font: 600 20px Inter, sans-serif; background: var(--panel); }
 body.dragging #drop { display: grid; }
-
-#toast, #toastMain {
-  position: fixed; left: 50%; bottom: 24px; z-index: 30; max-width: min(520px, 90vw);
-  transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
-  padding: 10px 16px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); -webkit- font-size: 13px; white-space: pre-wrap;
-  transition: opacity .25s, transform .25s;
-}
+#toast, #toastMain { position: fixed; left: 50%; bottom: 76px; z-index: 30; max-width: min(520px, 90vw); transform: translate(-50%, 12px); opacity: 0; pointer-events: none; padding: 11px 18px; border-radius: 14px; background: var(--sel); color: var(--selink); font-size: 14px; font-weight: 500; white-space: pre-wrap; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); transition: opacity .25s, transform .25s; }
+#toastMain { bottom: 28px; }
 #toast.show, #toastMain.show { opacity: 1; transform: translate(-50%, 0); }
 body.clean #toastMain, body.obs #toastMain { display: none; }
-
-
-/* ---------- palettes, vibes, simple view ---------- */
-.mini { font: 500 11px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
-.mini:hover { color: var(--ink); border-color: var(--acc); }
-#panel.simple .adv { display: none; }
-.palnow { height: 14px; border-radius: 7px; margin: 0 0 4px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
-.palgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
-.swatch { display: flex; flex-direction: column; gap: 4px; padding: 5px; background: var(--surf2); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; color: var(--dim); font: 500 11px Inter, system-ui, sans-serif; text-align: left; }
-.swatch i { display: block; height: 18px; border-radius: 5px; }
-.swatch:hover { color: var(--ink); }
-.swatch.on { border-color: var(--acc); color: var(--ink); }
-.vibes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.vibe { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 10px; background: var(--surf2); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; color: var(--ink); font: 12px Inter, system-ui, sans-serif; transition: border-color .15s, background .15s; }
-.vibe b { font-weight: 600; font-size: 12.5px; }
-.vibe span { color: var(--dim); font-size: 11px; line-height: 1.35; }
-.vibe:hover { border-color: var(--acc); background: rgba(255,255,255,.12); }
-.vibe { position: relative; overflow: hidden; }
-.vibe i { position: absolute; left: 0; right: 0; top: 0; height: 3px; opacity: .85; }
-.vibe.on { border-color: var(--acc); background: rgba(139,224,255,.12); box-shadow: 0 0 0 1px var(--acc) inset; }
-.vibe.match { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; background: linear-gradient(100deg, rgba(139,224,255,.10), rgba(240,120,255,.10)); }
-.vibe.match div { display: flex; flex-direction: column; gap: 2px; }
-.vibe.match b { font-size: 13px; }
-.vibe.match .sw { position: relative; flex: none; width: 32px; height: 18px; border-radius: 9px; background: rgba(255,255,255,.18); box-shadow: inset 0 0 0 1px var(--line); transition: background .2s; }
-.vibe.match .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 6px; background: #fff; transition: transform .2s; }
-.vibe.match.on .sw { background: var(--acc); }
-.vibe.match.on .sw::after { transform: translateX(14px); background: #10131c; }
-.stagenow { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; background: rgba(255,255,255,.05); border-left: 4px solid rgba(255,255,255,.2); }
-.stagenow b { font-size: 26px; line-height: 1.1; font-weight: 700; }
-.stagenow span { font-size: 15px; color: var(--ink); opacity: .85; font-variant-numeric: tabular-nums; }
-.stagenow.dance { border-color: #58e08a; background: rgba(88,224,138,.13); }
-.stagenow.break { border-color: #ffb648; background: rgba(255,182,72,.13); }
-.btn:disabled { opacity: .4; pointer-events: none; }
-.matchinfo { margin: 8px 2px 0; min-height: 1.3em; }
-.sl .subl { line-height: 1.35; }
-
-.lbl { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
-input.wide { width: 100%; font-size: 14px; padding: 9px 10px; }
-.logoprev { display: block; max-height: 64px; max-width: 100%; margin: 4px 0 6px; border-radius: 6px; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0/12px 12px; }
-.btn.tap { min-width: 92px; padding: 12px 14px; font-size: 14px; font-weight: 600; }
-.btn.tap.on { background: var(--acc); color: #0a0a10; }
-.tapbpm { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink); }
-.hint.warn { color: #ffb4a8; }
-
-.wide0 { width: 100%; margin-bottom: 8px; }
-.devstat { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; font-size: 11.5px; color: var(--dim); }
-.devstat i { flex: none; width: 54px; height: 6px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
-.devstat b { display: block; height: 100%; width: 0; background: var(--acc); }
-.devstat span.err { color: #ffb4a8; }
-.devstat span.ok { color: var(--ink); }
 
 .deskonly { display: none; }
 body.desktop .deskonly { display: block; }
 body.desktop .webonly { display: none !important; }
 .picker { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.6); }
-.card.pick { width: min(760px, 100%); max-height: 90vh; overflow-y: auto; background: #12121a; }
-.pkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin: 10px 0; }
-.pk { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: var(--surf2); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; font: 12px Inter, system-ui, sans-serif; text-align: left; }
-.pk:hover { border-color: var(--acc); }
-.pk img, .pk i { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; border-radius: 6px; }
+.card.pick { width: min(760px, 100%); max-height: 90vh; overflow-y: auto; padding: 20px; background: var(--solid); }
+.pkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 14px 0; }
+.pk { display: flex; flex-direction: column; gap: 7px; padding: 7px; background: var(--surf2); border: 0; border-radius: 12px; font-size: 13px; text-align: left; }
+.pk:hover { background: var(--surf3); }
+.pk img, .pk i { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #000; border-radius: 8px; }
 .pk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.search { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 0 8px; border-radius: 9px; background: rgba(0,0,0,.28); border: 1px solid var(--line); color: var(--dim); }
-.search:focus-within { border-color: var(--acc); }
-.search input { flex: 1; background: none; border: 0; padding: 8px 0; color: var(--ink); font: 13px Inter, system-ui, sans-serif; outline: none; }
-.search .x { background: none; border: 0; color: var(--dim); font-size: 16px; cursor: pointer; padding: 2px 4px; }
-#panel.searching .pane { display: block; animation: none; }
-#panel.searching .nomatch { display: none !important; }
-#panel.searching .adv { display: block; }
-#panel.searching .tabs button.on { border-color: transparent; color: var(--dim); }
-.body > .empty { margin: 20px 4px; color: var(--dim); font-size: 12.5px; text-align: center; }
-h3 .reset { margin-left: auto; font: 500 11px Inter, system-ui, sans-serif; color: var(--dim); background: none; border: 0; cursor: pointer; padding: 0 2px; }
-h3 .reset:hover { color: var(--acc); }
-.chip { cursor: pointer; }
-
+@media (max-height: 760px) {
+  .dnow .shot { width: 84px; } .dbar { margin: 8px 0; } .dnext .shot { width: 52px; }
+  .tabs svg { display: none; } .modes button { height: 40px; } .brand { padding-top: 10px; }
+}
 @media (max-width: 640px) {
-  #panel { width: auto; right: 10px; left: 10px; top: auto; bottom: 10px; height: 62vh; }
-  body.hideui #panel, body.clean #panel { transform: translateY(70vh); }
+  body:not(.popped) #panel { width: auto; right: 10px; left: 10px; top: auto; bottom: 10px; height: 74vh; }
+  body.hideui #panel, body.clean #panel { transform: translateY(80vh); }
 }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 
-<button id="fab" class="fab" title="Show / hide controls (H)" aria-label="Show or hide controls">
-  <svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+<button id="fab" class="fab" title="Show or hide the controls (H)" aria-label="Show or hide the controls">
+  <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
 </button>
 
 <aside id="panel">
   <header class="top">
     <div class="brand">
       <span class="logo">MuVis</span>
-      <b id="beatDot" title="Beat"></b>
-      <button class="mini" id="bAdv">All settings</button>
+      <button class="listen" id="bListen" title="What MuVis is listening to. Click to change it.">
+        <b id="beatDot"></b><span id="chipAudio">Demo signal</span><canvas id="miniSpec" width="200" height="32"></canvas><span id="chipBpm" hidden></span>
+      </button>
+      <button class="ib sm" id="bFind" title="Find a setting (/)" aria-label="Find a setting"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg></button>
     </div>
-    <div class="chips">
-      <span class="chip" id="chipAudio" title="What the visuals are listening to">Demo signal</span>
-      <span class="chip ghost" id="chipBpm" hidden></span>
+    <div class="search" id="searchBox" hidden>
+      <input id="setSearch" placeholder="Find a setting, like strobe, logo or trails" aria-label="Find a setting" autocomplete="off">
+      <button id="setSearchX" class="x" aria-label="Close search">×</button>
     </div>
-    <canvas id="miniSpec" width="640" height="72"></canvas>
-    <div class="search">
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="setSearch" placeholder="Find a setting… (strobe, logo, trails)" aria-label="Find a setting" autocomplete="off">
-      <button id="setSearchX" class="x" hidden aria-label="Clear search">×</button>
+
+    <section class="deck" id="deck" aria-label="Now and next">
+      <div class="dnow">
+        <i class="shot" id="nowShot"></i>
+        <div class="dtx"><b id="nowName"></b><span id="nowSub"></span></div>
+        <button class="ib" id="bHold"><svg class="ic pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg><svg class="ic play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+        <button class="ib" id="bSkip" title="Switch now (Space)" aria-label="Switch now"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6v12l9-6zM18.5 6v12"/></svg></button>
+      </div>
+      <div class="dbar"><i id="nextBar"></i></div>
+      <div class="dnext">
+        <i class="shot" id="nextShot"></i>
+        <div class="dtx"><b><span id="nextHead">Next</span> <span id="nextName" style="color:var(--ink);font-size:14px"></span></b><span id="nextWhen"></span></div>
+        <button class="btn sm" id="bOther" title="Pick a different next scene">Swap</button>
+      </div>
+    </section>
+
+    <div class="modes" id="modes" role="group" aria-label="Dance stream" hidden>
+      <button data-mode="dance" title="You in view, with effects">Dancing</button>
+      <button data-mode="chat" title="Clean and calm, stays on you until you pick something else (C)">Chatting</button>
+      <button data-mode="break" title="Heavy effects while you rest (X)">Break</button>
     </div>
+
     <nav class="tabs" role="tablist">
-      <button data-tab="audio" class="on" title="What MuVis listens to">Sound</button>
-      <button data-tab="scenes" title="Vibes, scenes, randomness, motion">Visuals</button>
-      <button data-tab="media" title="Your photos, videos, camera and screen">Media</button>
-      <button data-tab="look" title="Colors, black & white, strobe, trails, glow">Effects</button>
-      <button data-tab="overlay">Overlay</button>
-      <button data-tab="output">Output</button>
+      <button data-tab="show" class="on" title="Vibes, intensity and how the show runs"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5L6.8 15M17.2 9l2.6-1.5"/><circle cx="12" cy="12" r="3.4"/></svg>Show</button>
+      <button data-tab="scenes" title="Every scene"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Scenes</button>
+      <button data-tab="look" title="Colors and effects"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.5s6 6.2 6 10.5a6 6 0 0 1-12 0c0-4.3 6-10.5 6-10.5z"/></svg>Look</button>
+      <button data-tab="sound" title="What MuVis listens to"><svg class="ic" viewBox="0 0 24 24"><path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 10v4"/></svg>Sound</button>
+      <button data-tab="media" title="Live footage, photos and videos"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="M15.5 11l5.5-3v8l-5.5-3"/></svg>Media</button>
+      <button data-tab="text" title="Your name, tagline or logo on screen"><svg class="ic" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9.5 19h5"/></svg>Text</button>
+      <button data-tab="output" title="OBS, quality, recording, saved looks"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2.5"/><path d="M8.5 20.5h7"/></svg>Output</button>
     </nav>
   </header>
 
   <div class="body">
-    <p id="noResults" class="empty" hidden>No setting matches that. Try words like color, beat, photo, strobe or logo.</p>
-    <!-- AUDIO -->
-    <section data-pane="audio" class="pane on">
-      <div class="card">
-        <h3>Input device</h3>
-        <button class="btn hot wide0" id="bDevAllow" hidden>Show my audio inputs</button>
-        <div class="row">
-          <select id="devSel" class="grow" aria-label="Audio input device"><option value="">Loading inputs…</option></select>
-          <button class="btn icon" id="bDevRefresh" title="Refresh device list" aria-label="Refresh device list">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+    <p id="noResults" class="empty" hidden>Nothing matches that. Try words like color, beat, photo, strobe or logo.</p>
+
+    <!-- SHOW -->
+    <section data-pane="show" class="pane on">
+      <div class="card pitch" id="stageOff" data-nofoot>
+        <div class="shots" id="pitchShots"></div>
+        <div class="tx">
+          <h3>Dance stream</h3>
+          <p>Bring in VRChat or a camera. You stay in view while you dance, and heavier effects cover your breaks.</p>
+          <div class="row">
+            <button class="btn hot grow" id="bStage">Share VRChat</button>
+            <button class="btn grow" data-act="obscam" data-start="1">OBS camera</button>
+          </div>
         </div>
-        <div class="row">
-          <button class="btn hot grow" id="bDevUse">Listen to this input</button>
+      </div>
+      <div class="card" id="stageOnBox" hidden>
+        <h3>Dance stream <small id="stageSrc"></small></h3>
+        <div data-sel="breaks"></div>
+        <div class="sliders" data-g="stage"></div>
+        <div data-sel="stageHide"></div>
+        <div class="sliders" data-g="stage2"></div>
+        <div data-sel="eco"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn grow" data-act="share">Share a window</button>
+          <button class="btn grow" data-act="obscam">OBS camera</button>
+          <button class="btn ghost" id="bStageEnd">End</button>
         </div>
-        <div class="devstat"><i><b id="devLevel"></b></i><span id="devStatus">Not listening to an input yet</span></div>
-        <div data-sel="channel"></div>
-        <p class="hint">Music on its own input? Pick it here, e.g. <i>CABLE Output</i>, <i>Voicemeeter Out B2</i>, <i>Stereo Mix</i> or <i>BlackHole</i>. To grab a playback device, route that app to a virtual cable first.</p>
+        <p class="hint deskonly">From inside any app: <i>Ctrl+Alt+X</i> break, <i>Ctrl+Alt+C</i> chat, <i>Ctrl+Alt+N</i> next scene.</p>
       </div>
-      <div class="card">
-        <h3>Tempo</h3>
-        <div class="row">
-          <button class="btn tap" id="bTap" title="Tap tempo (T)">Tap <kbd>T</kbd></button>
-          <span class="tapbpm grow" id="tapBpm">Tap along to the beat</span>
-        </div>
-        <div data-sel="beatSrc"></div>
-        <p class="hint">Tap 4 or more times to lock the beat to your taps. Great when the beat detection is unsure, or for a live DJ set.</p>
+
+      <div class="card" data-nofoot>
+        <h3>Vibe <small id="vibeNow">Each one sets the scenes, colors, pace and transitions</small></h3>
+        <div id="vibes" class="vibes"></div>
+        <div data-sel="match" style="margin-top:12px"></div>
+        <p class="hint" id="matchInfo"></p>
       </div>
+
       <div class="card">
-        <h3>Other sources</h3>
-        <div class="row">
-          <button class="btn grow" id="bSong">Song file</button>
-          <button class="btn grow" id="bTabAudio">Tab / system audio</button>
-          <button class="btn ghost" id="bAudioStop">Stop</button>
-        </div>
-        <audio id="aud" controls hidden></audio>
-      </div>
-      <div class="card">
-        <h3>Frequency bands</h3>
-        <div data-sel="bandMode"></div>
-        <p class="hint" id="bandHint"></p>
-        <div class="sliders" data-g="bands"></div>
-      </div>
-      <div class="card">
-        <h3>Overall</h3>
-        <div class="sliders" data-g="audio"></div>
+        <h3>How the show runs</h3>
+        <div class="sliders" data-g="power"></div>
+        <div class="power"><span>Calm</span><span>Full on</span></div>
+        <div data-sel="pace"></div>
+        <div data-sel="sceneX"></div>
+        <div data-sel="order"></div>
+        <div data-sel="auto"></div>
+        <div class="sliders" data-g="random"></div>
+        <div data-sel="chaosMode"></div>
+        <div class="sliders" data-g="trans"></div>
+        <div data-sel="randPal"></div>
+        <div data-sel="randLook"></div>
+        <div data-sel="randMedia"></div>
       </div>
     </section>
 
     <!-- SCENES -->
     <section data-pane="scenes" class="pane">
-      <div class="card stage">
-        <h3>Dance stream <kbd>X</kbd></h3>
-        <div class="stagenow" id="stageNow"><b>Off</b><span></span></div>
-        <div class="row">
-          <button class="btn hot grow" id="bStage">Start</button>
-          <button class="btn" id="bStageHold" title="Stop the clock and stay on whatever is showing">Stay</button>
+      <div class="card" data-nofoot>
+        <div class="chips" id="scFilter">
+          <button data-f="all" class="on">All</button><button data-f="dance">Dance</button><button data-f="media">Media</button><button data-f="fractal">Fractals</button><button data-f="lights">Lights</button><button data-f="anime">Anime</button><button data-f="fav">Favorites</button>
         </div>
-        <div class="row">
-          <button class="btn grow" id="bStageShare">Share VRChat window</button>
-          <button class="btn grow" id="bStageCam">OBS virtual camera</button>
-        </div>
-        <div data-sel="stage"></div>
-        <div class="sliders" data-g="stage"></div>
-        <div data-sel="stageMusic"></div>
-        <div data-sel="stageHide"></div>
-        <div data-sel="eco"></div>
-        <p class="hint">Runs itself while you dance: you stay in view for a while, then heavier effects take over so you can rest. Works with any vibe or Match the music.</p>
-        <p class="hint deskonly">Press <b>Ctrl+Alt+X</b> from any app, VRChat included, to take a break or come back.</p>
+        <div class="scenes" id="scGrid"></div>
+        <p class="empty" id="scEmpty" hidden>No favorites yet. Point at a scene and press ★.</p>
       </div>
-      <div class="card">
-        <h3>Quick vibes <small>one click sets everything</small></h3>
-        <div id="vibes" class="vibes"></div>
-        <p class="hint matchinfo" id="matchInfo"></p>
-      </div>
-      <div class="card">
-        <h3>Dance <small>made for live footage of someone moving</small></h3>
-        <div class="scenes" id="scD"></div>
-        <h3 class="mt">Fractals</h3>
-        <div class="scenes" id="scF"></div>
-        <h3 class="mt">Media scenes <small>look best with photos or video loaded</small></h3>
-        <div class="scenes" id="scM"></div>
-        <h3 class="mt">Anime <small>cel shading, speed lines, sakura</small></h3>
-        <div class="scenes" id="scA"></div>
-        <h3 class="mt">Lights &amp; lenses <small>light streaks, bokeh, mirrors, stars</small></h3>
-        <div class="scenes" id="scL"></div>
-        <p class="hint">Click ★ to add a scene to your favorites.</p>
-      </div>
-      <div class="card">
-        <h3>Randomness</h3>
-        <div class="row">
-          <button class="btn hot grow" id="bRand">Randomize <kbd>R</kbd></button>
-          <button class="btn grow" id="bPal">New palette <kbd>P</kbd></button>
-        </div>
-        <div data-sel="auto"></div>
-        <div data-sel="order"></div>
-        <div class="sliders" data-g="random"></div>
-        <div data-sel="chaosMode"></div>
+      <div class="card" data-nofoot>
         <div data-sel="pool"></div>
-        <div data-sel="randPal"></div>
-        <div data-sel="randLook"></div>
-        <div data-sel="randMedia"></div>
-        <p class="hint">Click a slider's name to lock it. Locked settings are never randomized. Double-click a slider to reset it.</p>
-      </div>
-      <div class="card">
-        <h3>Transitions &amp; smoothness</h3>
-        <div data-sel="sceneX"></div>
-        <div class="sliders" data-g="trans"></div>
-        <p class="hint">Auto matches the music: scenes morph and melt into each other when it's calm, bitshift, pixel-sort and shatter as it builds, and glitch-slice on the hits. Transitions lurch forward on every beat.</p>
-      </div>
-      <div class="card">
-        <h3>Motion</h3>
-        <div class="sliders" data-g="motion"></div>
-      </div>
-    </section>
-
-    <!-- MEDIA -->
-    <section data-pane="media" class="pane">
-      <div class="card">
-        <h3>Library <small id="libCount"></small></h3>
-        <div class="row">
-          <button class="btn grow" id="bAddFiles">Add photos / videos</button>
-          <button class="btn grow" id="bAddFolder">Add folder</button>
-        </div>
-        <div class="row">
-          <button class="btn icon" id="bPrev" title="Previous (,)" aria-label="Previous item">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </button>
-          <div class="nowplaying grow" id="nowPlaying">Nothing loaded</div>
-          <button class="btn icon" id="bNext" title="Next (.)" aria-label="Next item">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <div id="libList" class="lib"><p class="empty">Drop photos, videos or whole folders anywhere on the page.</p></div>
-        <div class="row">
-          <div data-sel="shuffle" class="grow"></div>
-          <button class="btn ghost" id="bLibClear">Clear library</button>
-        </div>
-      </div>
-      <div class="card">
-        <h3>Slideshow</h3>
-        <div data-sel="advance"></div>
-        <p class="hint" id="showHint"></p>
-        <div class="sliders" data-g="show"></div>
-        <div data-sel="xType"></div>
-        <div data-sel="beatAct"></div>
-        <div data-sel="randomStart"></div>
-        <div data-sel="followAudio"></div>
-      </div>
-      <div class="card">
-        <h3>Live sources</h3>
-        <div class="row">
-          <select id="camSel" class="grow" aria-label="Camera"><option value="">Default camera</option></select>
-          <button class="btn" id="bCam">Camera</button>
-        </div>
-        <div class="row">
-          <button class="btn grow" id="bScreen">Screen / window</button>
-          <button class="btn grow" id="bBackLib">Back to library</button>
-          <button class="btn ghost" id="bMediaOff">Off</button>
-        </div>
-        <div data-sel="liveRes"></div>
-        <div data-sel="mirrorCam"></div>
-      </div>
-      <div class="card">
-        <h3>Placement</h3>
-        <div data-sel="fit"></div>
-        <div class="sliders" data-g="place"></div>
-      </div>
-      <div class="card">
-        <h3>How media mixes in</h3>
-        <div class="sliders" data-g="mblend"></div>
-        <div data-sel="blend"></div>
-      </div>
-          <div class="card">
-        <h3>Photo look</h3>
-        <div data-sel="cmode"></div>
-        <div class="sliders" data-g="mcolor"></div>
+        <p class="hint">Click a scene to show it now, or press <i>Next</i> on it to queue it up. While a dance stream is on, it picks from its own scenes.</p>
       </div>
     </section>
 
@@ -521,50 +459,129 @@ h3 .reset:hover { color: var(--acc); }
     <section data-pane="look" class="pane">
       <div class="card">
         <h3>Colors</h3>
-        <div id="palNow" class="palnow" title="Current palette"></div>
+        <div id="palNow" class="palnow" title="Colors in use right now"></div>
         <div data-sel="palMode"></div>
         <p class="hint" id="palStatus"></p>
         <div id="palGrid" class="palgrid"></div>
         <div class="row">
-          <button class="btn grow" id="bPal2">Next / remix <kbd>P</kbd></button>
-          <button class="btn grow" id="bPalRand">Random palette</button>
+          <button class="btn grow" id="bPal2">Next or remix <kbd>P</kbd></button>
+          <button class="btn grow" id="bPalRand">Random colors</button>
         </div>
         <div class="sliders" data-g="color"></div>
       </div>
-      <div class="card">
-        <h3>Black &amp; white / strobe <kbd>W</kbd></h3>
-        <div data-sel="mono"></div>
-        <div data-sel="strobe"></div>
-        <div data-sel="strobeKind"></div>
-        <div class="sliders" data-g="mono"></div>
-        <div data-sel="strobeSafe"></div>
-        <div class="row"><button class="btn grow" id="bStrobeHold">Hold to strobe <kbd>S</kbd></button></div>
-        <p class="hint warn">Strobes can trigger seizures in people with photosensitive epilepsy. Warn your audience, and keep the safety limit on unless you know it's safe.</p>
-      </div>
-      <div class="card">
-        <h3>Trails</h3>
-        <div class="sliders" data-g="trails"></div>
-        <div class="row"><button class="btn ghost" id="bWipe">Wipe trails</button></div>
-      </div>
-      <div class="card">
-        <h3>Post effects</h3>
-        <div class="sliders" data-g="post"></div>
-        <div data-sel="mirror"></div>
-        <div data-sel="invert"></div>
-      </div>
+      <details class="card" id="f-post" open><summary><h3>Glow and flash <small>Bloom, color split, beat flashes, grain</small></h3></summary>
+        <div class="in"><div class="sliders" data-g="post"></div></div></details>
+      <details class="card" id="f-motion"><summary><h3>Motion <small>Speed, warping, kaleidoscope, mirror</small></h3></summary>
+        <div class="in"><div class="sliders" data-g="motion"></div><div data-sel="mirror"></div><div data-sel="invert"></div></div></details>
+      <details class="card" id="f-trails"><summary><h3>Trails <small>What moving things leave behind</small></h3></summary>
+        <div class="in"><div class="sliders" data-g="trails"></div><div class="row" style="margin-top:8px"><button class="btn" id="bWipe">Wipe trails</button></div></div></details>
+      <details class="card" id="f-mono"><summary><h3>Black and white, strobe <small>For rave moments</small></h3></summary>
+        <div class="in">
+          <div data-sel="mono"></div>
+          <div data-sel="strobe"></div>
+          <div data-sel="strobeKind"></div>
+          <div class="sliders" data-g="mono"></div>
+          <div data-sel="strobeSafe"></div>
+          <button class="btn wide" id="bStrobeHold" style="margin-top:8px">Hold to strobe <kbd>S</kbd></button>
+          <p class="hint warn">Strobes can trigger seizures in people with photosensitive epilepsy. Warn your audience, and leave the safety limit on.</p>
+        </div></details>
     </section>
 
-    <!-- OVERLAY -->
-    <section data-pane="overlay" class="pane">
+    <!-- SOUND -->
+    <section data-pane="sound" class="pane">
       <div class="card">
-        <h3>Event / DJ overlay <kbd>L</kbd></h3>
-        <label class="lbl" for="ovTitle">Event or DJ name</label>
-        <input id="ovTitle" class="wide" placeholder="e.g. NIGHT SHIFT or DJ NOVA" maxlength="60" autocomplete="off">
-        <label class="lbl" for="ovTag">Tagline</label>
-        <input id="ovTag" class="wide" placeholder="Date, venue, @handle or hashtag" maxlength="80" autocomplete="off">
-        <label class="lbl">Logo or DJ symbol</label>
+        <h3>Music input</h3>
+        <button class="btn hot wide0" id="bDevAllow" hidden>Show my audio inputs</button>
         <div class="row">
-          <button class="btn grow" id="bLogo">Add logo (PNG, JPG, SVG)</button>
+          <select id="devSel" class="grow" aria-label="Audio input"><option value="">Loading inputs…</option></select>
+          <button class="btn icon" id="bDevRefresh" title="Refresh the list" aria-label="Refresh the list"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+        </div>
+        <button class="btn hot wide" id="bDevUse">Listen to this input</button>
+        <div class="devstat"><i><b id="devLevel"></b></i><span id="devStatus">Not listening to an input yet</span></div>
+        <div data-sel="channel" class="adv"></div>
+        <p class="hint adv">If your music plays on its own output, send that app to a virtual cable and pick the cable here, such as <i>CABLE Output</i>, <i>Voicemeeter Out B2</i> or <i>BlackHole</i>.</p>
+      </div>
+      <div class="card" data-nofoot>
+        <h3>Other ways in</h3>
+        <div class="row">
+          <button class="btn grow" id="bTabAudio">Tab audio</button>
+          <button class="btn grow" id="bSong">Song file</button>
+          <button class="btn ghost" id="bAudioStop">Stop</button>
+        </div>
+        <audio id="aud" controls hidden></audio>
+      </div>
+      <div class="card">
+        <h3>How strongly it reacts</h3>
+        <div class="sliders" data-g="audio"></div>
+      </div>
+      <details class="card" id="f-tempo"><summary><h3>Tempo <small>Tap the beat yourself if MuVis gets it wrong</small></h3></summary>
+        <div class="in">
+          <div class="row"><button class="btn tap" id="bTap">Tap <kbd>T</kbd></button><span class="tapbpm grow" id="tapBpm">Tap along to the beat</span></div>
+          <div data-sel="beatSrc"></div>
+        </div></details>
+      <details class="card" id="f-bands"><summary><h3>Frequency bands <small>What bass, mids and treble each do</small></h3></summary>
+        <div class="in"><div data-sel="bandMode"></div><p class="hint" id="bandHint"></p><div class="sliders" data-g="bands"></div></div></details>
+    </section>
+
+    <!-- MEDIA -->
+    <section data-pane="media" class="pane">
+      <div class="card">
+        <h3>Live footage</h3>
+        <button class="btn hot wide0" id="bScreen">Share a screen or window</button>
+        <div class="row">
+          <select id="camSel" class="grow" aria-label="Camera"><option value="">Default camera</option></select>
+          <button class="btn" id="bCam">Use camera</button>
+        </div>
+        <div class="row">
+          <button class="btn grow" id="bBackLib">Back to my library</button>
+          <button class="btn ghost" id="bMediaOff">Turn off</button>
+        </div>
+        <div data-sel="liveRes"></div>
+        <div data-sel="mirrorCam"></div>
+      </div>
+      <div class="card" data-nofoot>
+        <h3>Photos and videos <small id="libCount"></small></h3>
+        <div class="row">
+          <button class="btn grow" id="bAddFiles">Add files</button>
+          <button class="btn grow" id="bAddFolder">Add a folder</button>
+        </div>
+        <div class="row">
+          <button class="btn icon" id="bPrev" title="Previous (,)" aria-label="Previous"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <div class="nowplaying grow" id="nowPlaying">Nothing loaded</div>
+          <button class="btn icon" id="bNext" title="Next (.)" aria-label="Next"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+        <div id="libList" class="lib"><p class="empty">Drop photos, videos or whole folders anywhere on the page.</p></div>
+        <div data-sel="shuffle"></div>
+        <button class="link" id="bLibClear">Remove everything</button>
+      </div>
+      <details class="card" id="f-slides"><summary><h3>Slideshow <small>When it moves on, and how</small></h3></summary>
+        <div class="in">
+          <div data-sel="advance"></div>
+          <p class="hint" id="showHint"></p>
+          <div class="sliders" data-g="show"></div>
+          <div data-sel="xType"></div>
+          <div data-sel="beatAct"></div>
+          <div data-sel="randomStart"></div>
+          <div data-sel="followAudio"></div>
+        </div></details>
+      <details class="card" id="f-mix"><summary><h3>Blending <small>How your media mixes with the visuals</small></h3></summary>
+        <div class="in"><div class="sliders" data-g="mblend"></div><div data-sel="blend"></div></div></details>
+      <details class="card" id="f-place"><summary><h3>Size and position <small>Fit, zoom, drift</small></h3></summary>
+        <div class="in"><div data-sel="fit"></div><div class="sliders" data-g="place"></div></div></details>
+      <details class="card" id="f-photo"><summary><h3>Picture style <small>Brightness, contrast, color styles</small></h3></summary>
+        <div class="in"><div data-sel="cmode"></div><div class="sliders" data-g="mcolor"></div></div></details>
+    </section>
+
+    <!-- TEXT -->
+    <section data-pane="text" class="pane">
+      <div class="card">
+        <h3>Name or logo on screen</h3>
+        <label class="lbl" for="ovTitle">Name</label>
+        <input id="ovTitle" class="wide" placeholder="Your name or the event" maxlength="60" autocomplete="off">
+        <label class="lbl" for="ovTag">Tagline</label>
+        <input id="ovTag" class="wide" placeholder="A handle, date or hashtag" maxlength="80" autocomplete="off">
+        <div class="row" style="margin-top:12px">
+          <button class="btn grow" id="bLogo">Add a logo</button>
           <button class="btn ghost" id="bLogoClear" hidden>Remove</button>
         </div>
         <img id="logoPrev" class="logoprev" alt="Logo preview" hidden>
@@ -573,91 +590,82 @@ h3 .reset:hover { color: var(--acc); }
         <div data-sel="ovFont"></div>
         <div data-sel="ovStyle"></div>
         <div class="sliders" data-g="ov"></div>
-        <div data-sel="ovCaps"></div>
-        <div data-sel="ovKeep"></div>
-        <p class="hint">The overlay is drawn into the picture, so OBS, recordings and transparent mode all include it. A PNG with a transparent background works best for logos.</p>
+        <div data-sel="ovCaps" class="adv"></div>
+        <div data-sel="ovKeep" class="adv"></div>
+        <p class="hint">It's drawn into the picture, so OBS and recordings get it too. Press <i>L</i> to show or hide it.</p>
       </div>
     </section>
 
     <!-- OUTPUT -->
     <section data-pane="output" class="pane">
-      <div class="card">
+      <div class="card" data-nofoot>
         <h3>For OBS</h3>
-        <div class="row">
-          <button class="btn hot grow" id="bPop">Pop out controls</button>
-          <button class="btn grow" id="bClean">Clean output <kbd>O</kbd></button>
-        </div>
-        <p class="hint">Window Capture: pop out the controls, then capture this window. It stays clean while you drive it from the other window.</p>
+        <button class="btn hot wide0" id="bPop">Pop out controls</button>
+        <p class="hint">Pop the controls out, then add a Window Capture of the MuVis window in OBS. The picture stays clean while you use the controls.</p>
+        <div class="row" style="margin-top:12px"><button class="btn grow" id="bClean">Clean output <kbd>O</kbd></button><button class="btn grow" id="bFull">Fullscreen <kbd>F</kbd></button></div>
         <div data-sel="transparent" class="webonly"></div>
-        <div data-sel="res"></div>
-        <div data-sel="fps"></div>
-        <div data-sel="autoQ"></div>
-        <div class="sliders" data-g="perf"></div>
         <div class="row webonly"><button class="btn grow" id="bObsLink">Copy Browser Source link</button></div>
         <textarea id="obsLink" readonly rows="3" hidden aria-label="OBS browser source link"></textarea>
-        <p class="hint deskonly">In OBS, add a <i>Window Capture</i> of the MuVis window. The app keeps running at full speed even when it's covered or in the background.</p>
-        <p class="hint webonly">Browser Source: the link carries the current look and audio input. OBS needs to be started with <code>--use-fake-ui-for-media-stream</code> to hear inputs. See the README.</p>
+        <p class="hint webonly">The link carries your look and audio input. Start OBS with <code>--use-fake-ui-for-media-stream</code> so it can hear the input.</p>
       </div>
       <div class="card">
-        <h3>Presets</h3>
+        <h3>Quality <small id="fps"></small></h3>
+        <div data-sel="autoQ"></div>
+        <div data-sel="fps"></div>
+        <div data-sel="res"></div>
+        <div class="sliders" data-g="perf"></div>
+      </div>
+      <div class="card" data-nofoot>
+        <h3>Record</h3>
+        <div class="row"><button class="btn grow" id="bRec">Record</button><button class="btn grow" id="bSnap">Snapshot</button></div>
+      </div>
+      <div class="card" data-nofoot>
+        <h3>Saved looks</h3>
         <div class="row">
-          <input id="presetName" class="grow" placeholder="Preset name" aria-label="Preset name">
+          <input id="presetName" class="grow" placeholder="Name this look" aria-label="Name this look">
           <button class="btn" id="bPresetSave">Save</button>
         </div>
         <div id="presetList" class="presets"></div>
         <div class="row">
           <button class="btn grow" id="bExport">Copy as text</button>
-          <button class="btn grow" id="bImport">Import</button>
-          <button class="btn ghost" id="bReset">Reset all</button>
+          <button class="btn grow" id="bImport">Paste one in</button>
         </div>
-        <textarea id="presetText" rows="3" hidden placeholder="Paste a MuVis preset here, then click Import again" aria-label="Preset text"></textarea>
+        <textarea id="presetText" rows="3" hidden placeholder="Paste a MuVis look here, then press the button again" aria-label="Look as text"></textarea>
       </div>
-      <div class="card">
-        <h3>Live controls</h3>
-        <div class="row">
-          <button class="btn grow" id="bBlack">Blackout (B)</button>
-        </div>
-        <p class="hint">Blackout fades to black (the overlay can stay on screen). Hold S to strobe, T to tap the tempo, L to show or hide the overlay.</p>
-      </div>
-      <div class="card">
-        <h3>Capture</h3>
-        <div class="row">
-          <button class="btn grow" id="bFull">Fullscreen <kbd>F</kbd></button>
-          <button class="btn grow" id="bRec">Record</button>
-          <button class="btn grow" id="bSnap">Snapshot</button>
-        </div>
-        <p class="status" id="fps"></p>
-        <div class="row"><button class="btn ghost grow" id="bErr">Copy error report</button></div>
-      </div>
-      <div class="card keys">
-        <h3>Keys</h3>
-        <dl>
-          <dt>Space</dt><dd>next scene (Shift: previous)</dd>
-          <dt>1–9, 0</dt><dd>jump to scene</dd>
-          <dt>R / P</dt><dd>randomize / new palette</dd>
-          <dt>A</dt><dd>autopilot mode</dd>
-          <dt>, / .</dt><dd>previous / next media</dd>
-          <dt>K M I</dt><dd>kaleidoscope, mirror, invert</dd>
-          <dt>W</dt><dd>black &amp; white</dd>
-          <dt>S (hold)</dt><dd>strobe</dd>
-          <dt>T</dt><dd>tap tempo</dd>
-          <dt>X</dt><dd>dance stream: break / back</dd>
+      <details class="card keys" id="f-keys" data-nofoot><summary><h3>Keyboard shortcuts</h3></summary>
+        <div class="in"><dl>
+          <dt>Space</dt><dd>switch to what's next (Shift: go back)</dd>
+          <dt>A</dt><dd>hold this scene, or let it run</dd>
+          <dt>X</dt><dd>break, or back to dancing</dd>
+          <dt>C</dt><dd>chat, or back to dancing</dd>
+          <dt>1 to 9, 0</dt><dd>jump to a scene</dd>
+          <dt>R</dt><dd>randomize</dd>
+          <dt>P</dt><dd>new colors</dd>
+          <dt>, and .</dt><dd>previous and next photo</dd>
+          <dt>K, M, I</dt><dd>kaleidoscope, mirror, invert</dd>
+          <dt>W</dt><dd>black and white</dd>
+          <dt>S</dt><dd>strobe while held</dd>
+          <dt>T</dt><dd>tap the tempo</dd>
           <dt>B</dt><dd>blackout</dd>
-          <dt>L</dt><dd>overlay on / off</dd>
-          <dt>H / O</dt><dd>hide panel / clean output</dd>
+          <dt>L</dt><dd>text on or off</dd>
+          <dt>H, O</dt><dd>hide the panel, clean output</dd>
           <dt>F</dt><dd>fullscreen</dd>
           <dt>/</dt><dd>find a setting</dd>
-        </dl>
+        </dl></div></details>
+      <div class="card" data-nofoot>
+        <h3>Panel and help</h3>
+        <label class="tog" style="margin-top:0"><span>Always show every option</span><input type="checkbox" id="s-all"><span class="sw"></span></label>
+        <p class="hint">Click a slider's name to lock it, so nothing changes it. Double-click a slider to reset it.</p>
+        <div class="row" style="margin-top:12px"><button class="btn grow" id="bErr">Copy error report</button><button class="btn ghost" id="bReset">Reset everything</button></div>
       </div>
     </section>
   </div>
 
   <footer class="quick">
-    <button class="btn" id="qRand" title="Randomize (R)">Randomize</button>
-    <button class="btn" id="qAuto" title="Autopilot (A)">Auto: timer</button>
-    <button class="btn hot" id="qBreak" title="Take a break / come back (X)" hidden>Break</button>
-    <button class="btn" id="qNext" title="Next media (.)">Next media</button>
-    <button class="btn ghost" id="qHide" title="Hide panel (H)">Hide</button>
+    <button class="btn" id="qRand" title="New scene and settings (R)">Randomize</button>
+    <button class="btn" id="qPal" title="New colors (P)">New colors</button>
+    <button class="btn" id="qBlack" title="Fade to black (B)">Blackout</button>
+    <button class="btn ghost" id="qHide" title="Hide the panel (H)">Hide</button>
   </footer>
 
   <input type="file" id="fAudio" accept="audio/*" hidden>
@@ -668,17 +676,16 @@ h3 .reset:hover { color: var(--acc); }
 </aside>
 
 <div id="intro">
-  <div class="card intro">
-    <span class="logo big">MuVis</span>
-    <p class="lede">Fractals, feedback and chaos that move with your music, ready for OBS.</p>
-    <div class="introgrid">
-      <button class="btn hot" data-go="device">Pick an audio input</button>
-      <button class="btn" data-go="song">Play a song file</button>
-      <button class="btn" data-go="tab">Share a tab with audio</button>
-      <button class="btn" data-go="media">Add photos / videos</button>
-      <button class="btn" data-go="stage" style="grid-column:1/-1">Start a dance stream (VRChat or camera)</button>
+  <div class="introbox">
+    <div class="strip" id="introShots"></div>
+    <div class="tx">
+      <span class="logo big">MuVis</span>
+      <p class="lede">What are we doing tonight?</p>
+      <button class="pickrow" data-go="stage"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><path d="M5 9.5l7 1.5 7-3.5M12 11v4.5L8.5 21M12 15.5l4 5.5"/></svg><div><b>Dance stream</b><span>Share VRChat or a camera and let the show run around you</span></div></button>
+      <button class="pickrow" data-go="device"><svg class="ic" viewBox="0 0 24 24"><path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 10v4"/></svg><div><b>Music visuals</b><span>Pick the input your music comes in on</span></div></button>
+      <button class="pickrow" data-go="media"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 2.5L16 11l5 5"/></svg><div><b>Photos and videos</b><span>Turn your own files into the show</span></div></button>
+      <div class="links"><button class="link" data-go="song">Play a song file</button><button class="link" data-go="tab">Share a tab with audio</button><button class="link" data-go="demo">Just look around</button></div>
     </div>
-    <button class="btn ghost wide" data-go="demo">Just watch the demo</button>
   </div>
 </div>
 

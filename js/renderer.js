@@ -103,6 +103,8 @@ MV.Renderer = (canvas, onError) => {
       if (!progs[i]) { poll(i); warmAt = now + 700; return; }
     }
   }
+  // get a scene's program ready ahead of time (the one shown as "next")
+  function prepare(n) { if (n >= 0 && n < MV.SCENES.length && !isReady(n)) poll(n); }
   function sceneProgram(n) {
     if (poll(n)) { lastReady = n; return progs[n].p; }
     return lastReady >= 0 ? progs[lastReady].p : null;
@@ -291,5 +293,5 @@ MV.Renderer = (canvas, onError) => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, recordHistory, clearTrails, isReady, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, prepare, recordHistory, clearTrails, isReady, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
 };
