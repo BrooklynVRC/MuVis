@@ -125,6 +125,7 @@
     pace:        { type: 'seg', label: 'How often', opts: [['off', 'Never'], ['auto', 'Auto'], ['beats', 'Beats'], ['secs', 'Seconds']], v: 'auto', on: () => { S.pending = null; S.beatCount = 0; S.autoTimer = 0; paceUI(); } },
     stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: some of the effects still use it.', v: false, dev: 1 },
     eco:         { type: 'tog', adv: 1, label: 'Leave more GPU for the game', h: 'Footage at 30 fps and softer effects.', v: false, dev: 1, on: () => tuneLive() },
+    relink:      { type: 'tog', adv: 1, label: 'Pick my footage back up when MuVis opens', h: 'Finds the window or camera you used last. Desktop app only.', v: true, dev: 1 },
     liveRes:     { type: 'seg', adv: 1, label: 'Live picture size', opts: [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [0, 'Full']], v: 1440, dev: 1, on: () => tuneLive() },
     mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams, but not the OBS camera.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
     match:       { type: 'tog', label: 'Match the music', h: 'Picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
@@ -491,6 +492,17 @@
     return V.auto === 'beats' ? { beats: Math.round(P.autoN.v) } : { secs: Math.round(P.autoN.v) };
   }
   const beatSecs = () => 60 / (MV.Audio.out.bpm || 120);
+  // Changes land on the "one", the first beat of a bar, whenever the music makes clear which beat that is.
+  const beatLive = () => MV.Audio.out.steady && performance.now() - (S.lastBeatAt || 0) < 1500;
+  const knowsBar = () => beatLive() && MV.Audio.out.barConf > .35;
+  const onOne = () => !knowsBar() || MV.Audio.out.bar === 0;
+  const toOne = n => (knowsBar() ? n + (4 - (MV.Audio.out.bar + n) % 4) % 4 : n);                    // beats until the first "one" that's at least n beats away
+  const sinceBeat = () => (beatLive() ? Math.min(beatSecs(), (performance.now() - S.lastBeatAt) / 1000) : 0);
+  function landing(sec) {                                                                             // seconds until a change that's due in `sec` really happens
+    if (!beatLive()) return Math.max(0, sec);
+    const b = beatSecs(), since = sinceBeat();
+    return Math.max(0, toOne(Math.max(1, Math.ceil((sec + since) / b - .05))) * b - since);
+  }
   const paceSecs = pc => (pc.beats ? pc.beats * beatSecs() : pc.secs);
   // Auto leaves room for each look to land. Your own number is followed exactly.
   const sceneGap = () => { if (pace().mine) return 0; const bpm = MV.Audio.out.bpm; return Math.max(S.pickedAt >= (S.lastSceneAt || 0) - 500 ? 25000 : 0, DS.on ? 15000 : 4500, bpm ? (DS.on ? 16 : 8) * 60000 / bpm : 6000); };
@@ -557,12 +569,12 @@
     let beats = null;
     if (autoOn()) {
       const pc = pace();
-      if (pc.beats) { beats = S.pending ? 0 : Math.max(0, pc.beats - S.beatCount); a = beats * beatSecs(); } else a = S.pending ? 0 : pc.secs - S.autoTimer;
-      a = Math.max(0, a, (sceneGap() - (now - (S.lastSceneAt || 0))) / 1000);
-      if (!pc.mine) beats = null;
+      if (pc.mine && pc.beats) { beats = Math.max(1, pc.beats - S.beatCount); if (pc.beats % 4 === 0) beats = toOne(beats); a = beats * beatSecs(); }
+      else if (pc.mine) a = Math.max(0, pc.secs - S.autoTimer);
+      else a = landing(Math.max(S.pending ? 0 : pc.beats ? (pc.beats - S.beatCount) * beatSecs() - sinceBeat() : pc.secs - S.autoTimer, (sceneGap() - (now - (S.lastSceneAt || 0))) / 1000));
     }
-    if (DS.on && V.breaks !== 'off' && hasFootage()) b = Math.max(0, stageLen() - DS.t);
-    if (b < a + guardSecs()) return { kind: DS.phase === 'dance' ? 'break' : 'back', s: b, scene: upNext(DS.phase === 'dance' ? 'break' : 'dance') };
+    if (DS.on && V.breaks !== 'off' && hasFootage()) b = landing(stageLen() - DS.t);
+    if (b < a + guardSecs()) return { kind: DS.phase === 'dance' ? 'break' : 'back', s: b, when: stageLen() - DS.t < 12 && waitsForDrop() ? (DS.phase === 'dance' ? 'after the drop' : 'on the drop') : '', scene: upNext(DS.phase === 'dance' ? 'break' : 'dance') };
     return { kind: a < Infinity ? 'scene' : 'none', s: a, beats, scene: upNext(DS.phase) };
   }
   function setHold(on) { S.hold = !!on; S.pending = null; deckUI(true); }
@@ -575,7 +587,7 @@
     if (S.want >= 0) { S.pending = null; return false; }                                          // one is already on its way
     if (reason === 'drop' || reason === 'chaos') { if (pc.mine || now - (S.pickedAt || -1e9) < 20000) return false; }   // your count and your pick come first
     if (DS.on && V.breaks !== 'off' && hasFootage() && (DS.due || stageLen() - DS.t < guardSecs())) { S.pending = null; S.pendingAt = 0; return false; }   // about to switch anyway
-    if ((SX.t < 1 && !pc.mine) || now - (S.lastSceneAt || 0) < sceneGap()) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
+    if ((SX.t < 1 && !pc.mine) || now - (S.lastSceneAt || 0) < sceneGap() - 40) { if (reason !== 'drop' && reason !== 'chaos') S.pending = reason; return false; }
     S.pending = null; S.pendingAt = 0;
     randomize(true);
     return true;
@@ -656,11 +668,13 @@
 
   MV.Audio.onBeat(() => {
     S.lastBeatAt = performance.now();
+    S.beatN++; if (knowsBar()) S.beatN += (MV.Audio.out.bar - S.beatN % 4 + 4) % 4;   // S.beatN % 4 === 0 is the "one"
     chaosNudge();
-    if (DS.due) stageSwitch();
-    if (autoOn() && pace().beats && ++S.beatCount >= pace().beats) { S.beatCount = 0; autoScene('auto'); }
-    else if (S.pending) autoScene(S.pending);
-    if (MT.pending && !S.hold && !(DS.on && DS.chat) && (S.beatN % 4 === 0) && SX.t >= 1) { const n = MT.pending; MT.pending = null; applyVibe(n, true, true); toast(`Vibe: ${n} (fits the music)`); }
+    const one = onOne(), pc = pace();
+    if (DS.due && one) stageSwitch();
+    if (autoOn() && pc.beats && ++S.beatCount >= pc.beats && (one || (pc.mine && pc.beats % 4))) { S.beatCount = 0; autoScene('auto'); }
+    else if (S.pending && one) autoScene(S.pending);
+    if (MT.pending && !S.hold && !(DS.on && DS.chat) && S.beatN % 4 === 0 && SX.t >= 1) { const n = MT.pending; MT.pending = null; applyVibe(n, true, true); toast(`Vibe: ${n} (fits the music)`); }
     const lib = MV.Media.lib;
     if (V.advance === 'beats' && !MV.Media.live && lib.items.length > 1 && ++S.slideBeat >= P.slideBeats.v) { S.slideBeat = 0; MV.Media.next(); }
     if (V.advance === 'auto') autoEditBeat();
@@ -691,7 +705,7 @@
   // 0..1: how hard the song is going right now (breakdowns low, builds rising, drops at the top)
   const energy = () => MV.Audio.sense.lift;
   MV.Audio.onSense(what => {
-    if (what === 'drop') { S.hit = 1; onDrop(); if (autoEditOn() && AE.since > 1.5) autoCut('drop'); }
+    if (what === 'drop') { S.hit = 1; if (DS.on && DS.phase === 'break' && !S.hold && V.breaks !== 'off' && hasFootage() && DS.t > 6 && stageLen() - DS.t < 12) setMode('dance', true); else onDrop(); if (autoEditOn() && AE.since > 1.5) autoCut('drop'); }
     else if (what === 'song') { MT.listen = 0; MT.fresh = 8; MT.cand = null; MT.candT = 0; if (V.match && MT.since > 20) MT.since = 1e9; }
   });
   function autoCut(kind) {
@@ -847,7 +861,6 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   }
   function strobeOnBeat() {
     const now = performance.now();
-    S.beatN++;
     const m = V.strobe;
     if (m === 'beat') strobeFire(now);
     else if (m === '2' && S.beatN % 2 === 0) strobeFire(now);
@@ -1138,6 +1151,17 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     toast(`${what} failed: ${err && err.message || err}`, 5000);
   }
 
+  // the music input went away (cable restarted, device unplugged): keep trying to get it back
+  const RA = { on: false, at: 0, busy: false };
+  MV.on('audioLost', () => { if (devPref) { RA.on = true; RA.at = performance.now() + 1500; devStatus('Music input lost. Trying to get it back…', 'err'); toast('Music input lost. Trying to get it back…', 5000); } });
+  async function audioTick(now) {
+    if (!RA.on || RA.busy || devBusy || now < RA.at) return;
+    if (MV.Audio.active) { RA.on = false; return; }
+    RA.busy = true;
+    try { const r = await MV.Audio.useDevice(devPref.id === 'default' ? null : devPref.id, devPref.label === 'default' ? null : devPref.label); RA.on = false; toast('Listening to ' + r.label + ' again'); refreshDevices(false); }
+    catch (e) { /* not back yet */ }
+    RA.at = performance.now() + 4000; RA.busy = false;
+  }
   let labelsKnown = false, devBusy = false;
   function devStatus(text, kind) {
     const el = q('#devStatus');
@@ -1273,7 +1297,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   });
   q('#bScreen').addEventListener('click', () => goScreen(false));
   q('#bBackLib').addEventListener('click', () => { if (MV.Media.lib.items.length) MV.Media.backToLibrary(); else toast('The library is empty'); });
-  q('#bMediaOff').addEventListener('click', () => { MV.Media.clear(); toast('Picture turned off'); });
+  q('#bMediaOff').addEventListener('click', () => { RL.kind = null; RL.opening = false; MV.Media.clear(); stageUI(); toast('Picture turned off'); });
   q('#bAddFiles').addEventListener('click', () => q('#fMedia').click());
   q('#bAddFolder').addEventListener('click', () => q('#fFolder').click());
   q('#bPrev').addEventListener('click', () => MV.Media.prev());
@@ -1449,9 +1473,14 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (DS.lost) { DS.lost = false; setMode(DS.wasChat ? 'chat' : 'dance', true); }
     if (S.hold || DS.chat || V.breaks === 'off') { DS.due = false; return; }
     DS.t += dt;
-    if (!DS.due && DS.t >= stageLen()) { DS.due = true; DS.dueAt = now; }
-    // switches on the next beat (see onBeat); with no beat, it just goes
-    if (DS.due && now - DS.dueAt > 1500) stageSwitch(now - DS.dueAt > 4000);
+    if (!DS.due && DS.t >= stageLen() - .04 && !(waitsForDrop() && DS.t < stageLen() + 20)) { DS.due = true; DS.dueAt = now; }
+    // switches on the next "one" (see onBeat); with no beat, it just goes
+    if (DS.due && now - DS.dueAt > (beatLive() ? 4 * beatSecs() * 1000 + 400 : 1500)) stageSwitch(now - DS.dueAt > 6000);
+  }
+  // The song is winding up to a drop, or it just hit: don't leave for a break now, and come back from one on the drop.
+  function waitsForDrop() {
+    const s = MV.Audio.sense;
+    return s.section === 'build' || (DS.phase === 'dance' && s.section === 'drop' && s.inSec < 10);
   }
   function stageSwitch(force) {
     if (!DS.on || (SX.t < 1 && !force)) return;
@@ -1464,12 +1493,12 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     qa('#modes [data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', b.dataset.mode === m); });
     q('#stageOff').hidden = DS.on; q('#stageOnBox').hidden = q('#lvClear').hidden = !DS.on;
     q('#stageAlert').hidden = !DS.on || hasFootage(); q('#poolHint').hidden = !DS.on;
-    const live = MV.Media.live, st = DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet';
+    const live = MV.Media.live, st = !live && RL.kind && RL.opening ? 'Looking for ' + (RL.kind === 'screen' ? RL.name : 'your camera') + '…' : DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet';
     if (q('#stageSrc').textContent !== st) q('#stageSrc').textContent = q('#stageMsg').textContent = st;
   }
   qa('#modes [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
   q('#bStage').addEventListener('click', () => { setSel('stage', true); if (!hasFootage()) goScreen(false); });
-  q('#bStageEnd').addEventListener('click', () => { setSel('stage', false); toast('Dance stream ended'); });
+  q('#bStageEnd').addEventListener('click', () => { if (RL.opening) { RL.kind = null; RL.opening = false; } setSel('stage', false); toast('Dance stream ended'); });
   qa('[data-act=share]').forEach(b => b.addEventListener('click', () => goScreen(false)));
   qa('[data-act=obscam]').forEach(b => b.addEventListener('click', async () => {
     // prefer a virtual camera (OBS) over a webcam
@@ -1484,23 +1513,21 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   }));
 
   // ---------- the Now / Next deck ----------
-  const PL = { key: '', total: 1, shown: '' };
-  const inBeats = pl => (performance.now() - (S.lastBeatAt || 0) > 3000 ? 'waiting for a beat' : pl.beats < 1 ? 'on the next beat' : pl.beats === 1 ? 'in 1 beat' : `in ${pl.beats} beats`);
-  const about = s => (s < 3 ? 'any moment now' : s < 60 ? 'in about ' + (s < 10 ? Math.ceil(s) : Math.round(s / 5) * 5) + ' s' : 'in about ' + (Math.round(s / 30) / 2) + ' min');
+  const PL = { shown: '' };
+  const inBeats = pl => (performance.now() - (S.lastBeatAt || 0) > 3000 ? 'waiting for a beat' : pl.beats <= 1 ? 'on the next beat' : `in ${pl.beats} beats`);
+  const about = s => (s < 1.2 ? 'any moment now' : s < 60 ? 'in about ' + (s < 10 ? Math.ceil(s) : Math.round(s / 5) * 5) + ' s' : 'in about ' + (Math.round(s / 30) / 2) + ' min');
   function shot(el, i) { const v = shotPos(i); if (el.dataset.i !== String(i)) { el.dataset.i = i; el.style.backgroundPosition = v; } }
   function deckUI(force) {
     if (!q('#deck')) return;
     const now = performance.now(), pl = plan(now), m = mode();
     const cur = MV.SCENES[S.scene], nx = pl.scene >= 0 ? MV.SCENES[pl.scene] : null;
     if (nx) R.prepare(pl.scene);
-    const pkey = S.scene + ':' + pl.kind + ':' + pl.scene;
-    if (pkey !== PL.key || pl.s > PL.total) { PL.key = pkey; PL.total = Math.max(1, pl.s < Infinity ? pl.s : 1); }
-    const frac = pl.s < Infinity ? clamp(1 - pl.s / PL.total, 0, 1) : 0;
+    const el = (now - (S.lastSceneAt || now)) / 1000, frac = pl.s < Infinity ? clamp(el / (el + pl.s + .01), 0, 1) : 0;   // how far through this scene
     q('#nextBar').style.transform = `scaleX(${frac.toFixed(3)})`;
     const loading = S.want >= 0 ? MV.SCENES[S.want].name : '';
     const sub = loading ? 'Loading ' + loading + '…' : [VB.name, m === 'chat' ? 'staying on you' : m === 'break' ? 'break' : m === 'dance' && cur.dance ? 'you\'re on' : ''].filter(Boolean).join(', ') || 'Your own mix';
     const head = pl.kind === 'hold' ? 'Held' : pl.kind === 'chat' ? 'Chatting' : pl.kind === 'break' ? 'Break next' : pl.kind === 'back' ? 'Back to you' : 'Next';
-    const when = pl.kind === 'hold' ? 'Stays until you press play' : pl.kind === 'chat' ? 'Stays on you until you switch' : pl.kind === 'none' ? 'whenever you press skip' : pl.beats != null ? inBeats(pl) : about(pl.s);
+    const when = pl.kind === 'hold' ? 'Stays until you press play' : pl.kind === 'chat' ? 'Stays on you until you switch' : pl.kind === 'none' ? 'whenever you press skip' : pl.when || (pl.beats != null ? inBeats(pl) : about(pl.s));
     const key = [cur.name, sub, head, nx && nx.name, when, S.hold].join('|');
     if (key === PL.shown && !force) return;
     PL.shown = key;
@@ -1560,6 +1587,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     RL.at = performance.now() + 2000; RL.tries = 0;
     toast(RL.kind ? 'Live footage lost. Trying to get it back…' : 'Live footage ended. Share it again when you\'re ready.', 5000);
   });
+  // what to pick up again next time: the live source that's on, or the one still being looked for
+  const lastLive = () => { const k = RL.kind || (MV.Media.live === 'Screen share' ? 'screen' : MV.Media.live ? 'camera' : ''); return k === 'screen' && RL.name ? { kind: k, name: RL.name } : k === 'camera' && RL.camId ? { kind: k, cam: RL.camId } : null; };
   function reconnectTick(now) {
     if (!RL.kind || RL.busy || now < RL.at) return;
     if (MV.Media.live) { RL.kind = null; return; }
@@ -1573,16 +1602,16 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   window.__muvisReconnect = async () => {
     if (!RL.kind || MV.Media.live) return;
     RL.auto = true;
-    try { const st = await MV.Media.screen(null, true); st.getAudioTracks().forEach(t => t.stop()); RL.kind = null; toast('Live footage is back'); }
+    try { const st = await MV.Media.screen(null, true); st.getAudioTracks().forEach(t => t.stop()); RL.kind = null; toast(RL.opening ? 'Using ' + (RL.name || 'your window') + ' again' : 'Live footage is back'); RL.opening = false; }
     catch (e) { /* not open yet: tries again */ }
     RL.auto = false; RL.busy = false;
   };
   async function startCamera(id, quiet) {
     const label = await MV.Media.camera(id || null, quiet ? null : md());
     const tr = MV.Media.current.stream && MV.Media.current.stream.getVideoTracks()[0];
-    RL.kind = null; RL.camId = (tr && tr.getSettings().deviceId) || id;
+    const again = RL.opening; RL.kind = null; RL.opening = false; RL.camId = (tr && tr.getSettings().deviceId) || id;
     listCams();
-    toast(quiet ? 'Live footage is back' : (label || 'Camera') + ' on');
+    toast(quiet ? (again ? 'Using ' + (label || 'your camera') + ' again' : 'Live footage is back') : (label || 'Camera') + ' on');
   }
   if (DESK && DESK.onHotkey) DESK.onHotkey(k => (k === 'next' ? skipNow() : toggleMode(k === 'chat' ? 'chat' : 'break')));
 
@@ -1675,7 +1704,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       if (P[k].mine && kind === 'full') o.mine.push(k);
     }
     for (const k in SEL) if (kind === 'full' || !SEL[k].dev) o.V[k] = V[k];
-    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.off = [...off]; o.dev = devPref; o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
+    if (kind === 'full') { o.hand = [...HAND]; o.fav = [...fav]; o.off = [...off]; o.dev = devPref; o.live = lastLive(); o.simple = panel.classList.contains('simple'); o.folds = Object.fromEntries([...qa('details.card[id]')].map(d => [d.id, d.dataset.was !== undefined ? d.dataset.was === '1' : d.open])); o.ov = { title: OV.title, tag: OV.tag, logo: OV.logo }; o.tab = (qa('.tabs .on')[0] || {}).dataset?.tab; }
     return o;
   }
   function applyState(o) {
@@ -1704,6 +1733,9 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (o.fav || o.off) buildScenes();
     if (typeof o.scene === 'number') setScene(o.scene, true);
     if (o.dev) devPref = o.dev;
+    if (o.live && DESK && V.relink && !MV.Media.live && !RL.kind) {   // same window or camera as last time
+      Object.assign(RL, { kind: o.live.kind, name: o.live.name || '', camId: o.live.cam || null, at: performance.now() + 1500, tries: 0, opening: true });
+    }
     syncSliders(true); autoUI();
     return true;
   }
@@ -1994,7 +2026,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const rdt = Math.min(2, (now - (S.lastTick || now)) / 1000); S.lastTick = now;   // real time, even when frames are slow
     if (autoOn() && pace().secs) {
       S.autoTimer += rdt;
-      if (S.autoTimer >= pace().secs) { S.autoTimer = 0; S.pendingAt = now; if (pace().mine) autoScene('timer'); else S.pending = 'timer'; }   // your seconds: right on time; Auto: on the next beat
+      if (S.autoTimer >= pace().secs - .02) { S.autoTimer = 0; S.pendingAt = now; if (pace().mine) autoScene('timer'); else S.pending = 'timer'; }   // your seconds: right on time; Auto: on the next beat
     }
     // a waiting scene change happens on the next beat; with no beat for 2 s it just happens
     if (S.pending && now - (S.lastBeatAt || 0) > 2000 && now - (S.pendingAt || now) > 2000) autoScene(S.pending);
@@ -2020,6 +2052,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     matchMusic(now, dt);
     stageTick(now);
     reconnectTick(now);
+    audioTick(now);
     autoQuality(dt, now);
     const footage = M.hasA || M.hasB, pw = powerK(), chatty = DS.on && DS.chat;
     const scNow = MV.SCENES[S.scene];
@@ -2031,7 +2064,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const d = V.eco ? Math.min(.25, P.detail.v) : P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
     // easy on the eyes: halve beat jolts, cap flashes and zoom pulses
     const soft = V.comfort;
-    const beatV = (soft ? A.beat * .85 : A.beat) * (chatty ? .35 : Math.min(1.15, .55 + pw * .45));
+    const beatV = (soft ? A.beat * .85 : A.beat) * (chatty ? .35 : Math.min(1.15, .55 + pw * .45)) * (knowsBar() ? (A.bar === 0 ? 1.1 : .92) : 1);   // the first beat of the bar hits a little harder
     const pulseV = (soft ? Math.min(P.pulse.v, 1.2) : P.pulse.v) * (chatty ? .2 : Math.min(1.3, pw));
     const subV = A.sub;
     // effects breathe with the song: quieter parts calm down, drops hit harder
@@ -2096,7 +2129,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       if (popped) panel.ownerDocument.documentElement.style.setProperty('--acc', accCss);
       stageUI(); deckUI();
       const bpm = q('#chipBpm');
-      bpm.hidden = !A.bpm; if (A.bpm) bpm.textContent = A.bpm + ' BPM';
+      bpm.hidden = !A.steady; if (A.steady) bpm.textContent = A.bpm + ' BPM';
       if (rec) { const s = Math.floor((now - recStart) / 1000); q('#bRec').textContent = `Stop ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     }
     if (fpsT > 1) {

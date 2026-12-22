@@ -3,8 +3,9 @@
 //   - audio inputs and cameras just work (no permission prompts, devices remembered)
 //   - Windows: capture system audio ("what you hear") without a virtual cable
 //   - never pauses when covered or in the background, so OBS Window Capture stays live
-const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, Menu, systemPreferences, webContents, powerSaveBlocker, globalShortcut } = require('electron');
+const { app, BrowserWindow, session, desktopCapturer, ipcMain, shell, Menu, systemPreferences, webContents, powerSaveBlocker, globalShortcut, screen } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 // keep rendering at full speed even when the window is covered, minimized or unfocused
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -35,9 +36,27 @@ function askForSource(list, audio) {
   });
 }
 
+// remember where the two windows were, as long as that spot is still on a screen
+const boundsFile = () => path.join(app.getPath('userData'), 'windows.json');
+let spots = {};
+function loadSpots() { try { spots = JSON.parse(fs.readFileSync(boundsFile(), 'utf8')) || {}; } catch (e) { spots = {}; } }
+function spot(name, fallback) {
+  const b = spots[name];
+  if (!b || !(b.width > 200) || !(b.height > 200)) return fallback;
+  const on = screen.getAllDisplays().some(({ workArea: a }) => b.x + b.width > a.x + 80 && b.x < a.x + a.width - 80 && b.y >= a.y - 20 && b.y < a.y + a.height - 60);
+  return on ? { x: b.x, y: b.y, width: b.width, height: b.height } : { ...fallback, width: Math.min(b.width, fallback.width * 2), height: Math.min(b.height, fallback.height * 2) };
+}
+function keepSpot(w, name) {
+  let t;
+  const put = () => { if (w.isDestroyed() || w.isMinimized() || w.isFullScreen()) return; spots[name] = { ...w.getNormalBounds(), max: w.isMaximized() }; try { fs.writeFileSync(boundsFile(), JSON.stringify(spots)); } catch (e) { /* read-only profile: fine */ } };
+  const soon = () => { clearTimeout(t); t = setTimeout(put, 500); };
+  w.on('resize', soon); w.on('move', soon); w.on('close', put);
+  if (spots[name] && spots[name].max) w.maximize();
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1600, height: 900, minWidth: 640, minHeight: 400,
+    ...spot('main', { width: 1600, height: 900 }), minWidth: 640, minHeight: 400,
     backgroundColor: '#000000',
     title: 'MuVis',
     icon: path.join(ROOT, 'build', 'icon.png'),
@@ -57,7 +76,7 @@ function createWindow() {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          width: 440, height: 960, minWidth: 360, title: 'MuVis controls', backgroundColor: '#0c0c12', autoHideMenuBar: true,
+          ...spot('controls', { width: 440, height: 960 }), minWidth: 360, title: 'MuVis controls', backgroundColor: '#0c0c12', autoHideMenuBar: true,
           icon: path.join(ROOT, 'build', 'icon.png'),
           webPreferences: { backgroundThrottling: false },
         },
@@ -66,6 +85,8 @@ function createWindow() {
     if (/^https?:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('did-create-window', (w, { frameName }) => { if (frameName === 'muvis-controls') keepSpot(w, 'controls'); });
+  keepSpot(win, 'main');
   win.webContents.on('will-navigate', (e, url) => {
     if (isOurs(url)) return;
     e.preventDefault();
@@ -75,6 +96,7 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  loadSpots();
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, perm, cb) => cb(ALLOWED.has(perm) && isOurs(wc.getURL())));
   ses.setPermissionCheckHandler((wc, perm) => ALLOWED.has(perm));
