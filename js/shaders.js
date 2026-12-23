@@ -1243,7 +1243,7 @@ float body(vec2 suv, vec3 now){
   return max(m, smoothstep(.55, .8, textureLod(uWho, u, 3.).a))*(1. - textureLod(uCalm, vec2(.5), 0.).a);
 }
 // the inside edge of you, for light wrapping around
-float rim(vec2 suv, float me){ return me*smoothstep(.3, .8, whoAt(suv, 0.).a)*(1. - smoothstep(.4, .8, whoAt(suv, 3.).a))*(1. - smoothstep(.3, .46, whoAt(suv, 5.).a))*uWhoOn*(1. - busy()); }
+float rim(vec2 suv, float me){ return me*smoothstep(.3, .8, whoAt(suv, 0.).a)*(1. - smoothstep(.4, .8, whoAt(suv, 3.).a))*(1. - smoothstep(.3, .46, whoAt(suv, 5.).a))*uWhoOn*(1. - busy())*textureLod(uCalm, vec2(.5), 0.).g; }
 #endif
 #if SCENE == 43
 // every move leaves colored echoes behind it
