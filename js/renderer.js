@@ -76,12 +76,14 @@ MV.Renderer = (canvas, onError) => {
   const calP = small(MV.CALM_FRAG, 'camera movement', { uMove: 2, uCalm: 4 });
   const whoP = small(MV.WHO_FRAG, 'dancer mask', { uNow: 0, uOld: 1, uMove: 2, uWho: 3, uCalm: 4 });
 
+  const silP = small(MV.SIL_FRAG, 'silhouette', { uNow: 0, uSil: 1, uMove: 2, uWho: 3, uCalm: 4 });
+
   // ----- scene programs -----
   const progs = [];
   let lastReady = -1;
   function start(n) {
     if (progs[n]) return progs[n];
-    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n + '\n#define PHOTO ' + (MV.SCENES[n].m ? 1 : 0)));
+    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n + '\n#define PHOTO ' + (MV.SCENES[n].m ? 1 : 0) + '\n#define SOFT ' + (MV.SCENES[n].soft ? 1 : 0)));
     return (progs[n] = { p: link(vs, fs), fs, ready: false, failed: false });
   }
   function poll(n) {
@@ -92,7 +94,7 @@ MV.Renderer = (canvas, onError) => {
     wrap(e.p);
     gl.useProgram(e.p);
     e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uCover', 3); e.p.sampler('uPal', 5);
-    e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12); e.p.sampler('uWho', 13); e.p.sampler('uCalm', 14); e.p.sampler('uMove', 15);
+    e.p.sampler('uSil', 4); e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12); e.p.sampler('uWho', 13); e.p.sampler('uCalm', 14); e.p.sampler('uMove', 15);
     e.ready = true;
     return true;
   }
@@ -229,7 +231,8 @@ MV.Renderer = (canvas, onError) => {
   let hist = null, histI = 0, histAt = 0;
   // the world without the dancer (color) and where the dancer is (alpha), learned from the same copies;
   // where things moved lately; and one pixel that says whether the camera itself is moving
-  let who = null, move = null, calm = null, whoI = 0, whoN = 0;
+  let who = null, move = null, calm = null, sil = null, whoI = 0, whoN = 0, silI = 0, silAt = 0;
+  const SW = 320, SH = 180;
   const pair = (w, h, mips, n = 2, half = false) => Array.from({ length: n }, () => {
     const t = tex();
     if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -278,6 +281,17 @@ MV.Renderer = (canvas, onError) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  // the silhouette follows the footage every frame, eased so it never flickers
+  function silhouette(now, tex_) {
+    if (sil && now - silAt < 14) return;                                  // 60 times a second is plenty, also on a 240 Hz screen
+    if (!sil) sil = pair(SW, SH, true, 2, useHalf);
+    const dt = (now - silAt) / 1000, o = silI, n = silI ^= 1; silAt = now;
+    [tex_, sil[o].t, move[whoI].t, who[whoI].t, calm[whoI].t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+    gl.useProgram(silP); silP.set('uK', 1 - Math.exp(-Math.min(dt, .2) * 22)); silP.set('uFresh', dt > 1 ? 1 : 0);
+    gl.viewport(0, 0, SW, SH); gl.bindFramebuffer(gl.FRAMEBUFFER, sil[n].f); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sil[n].t); gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
   function resize(scale, fixed) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let W = Math.max(2, Math.round(innerWidth * dpr)), H = Math.max(2, Math.round(innerHeight * dpr));
@@ -321,6 +335,8 @@ MV.Renderer = (canvas, onError) => {
       if (moving && mp && !mixT) mixT = pair(tw, th, false, 1, useHalf)[0];   // half floats: a flash goes past white
       const pic = plain ? pat : mixT;
       if (xp && !tmp) tmp = target(tw, th);
+      const live = scene >= 43 && hist && !mp && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
+      if (live && !MV.SCENES[scene].chat) silhouette(performance.now(), mediaTex[texA]);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, specTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 2, gl.RED, gl.UNSIGNED_BYTE, spec);
@@ -341,7 +357,7 @@ MV.Renderer = (canvas, onError) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, xp ? tmp.f : dst.f);
       gl.useProgram(sp);
       if (scene >= 43) {
-        const live = hist && !mp && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
+        bind(4, live && sil ? sil[silI].t : mediaTex[texA]);
         for (let i = 0; i < 4; i++) {
           gl.activeTexture(gl.TEXTURE9 + i);
           gl.bindTexture(gl.TEXTURE_2D, live ? hist[(histI - i * 2 + HN) % HN].t : mp ? pic.t : mediaTex[texA]);

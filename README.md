@@ -153,22 +153,22 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 - **If the footage drops out,** or the graphics driver resets, effects keep running or come right back. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
 - Pop out the controls and pin that window in a VR desktop overlay to see what's on and what's next while you dance.
 - **Dance scenes:** MuVis learns what the world behind you looks like, so effects can go behind and around you while you stay clear. With a fast-moving camera it can't tell, and keeps a clean window around the middle instead.
-  - *Motion Echo* (moves leave colored echoes), *Neon Aura* (outline that flares where you move), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed mirrored copies beside you)
-  - *Laser Show* (beams fanning out through haze), *Hologram Stage* (projector rings rising around you), *Color Cut* (bold anime color blocks cutting in behind you on the beat), *Confetti Storm* (swirls where you move)
-  - *Big Screen* (you on LED stage screens), *Power Up* (an anime energy aura), *Mirror Lake* (a rippling reflection at your feet), *Kaleido Frame* (mirrored edges, clean middle)
+  - *Motion Echo* (a long exposure: moves leave trails of light), *Neon Aura* (clean lines of light around you), *Club Lights* (beams that light up the footage), *Dance Crew* (delayed copies beside you, each in two tones)
+  - *Laser Show* (beams fanning out through haze), *Hologram Stage* (projector rings rising around you), *Color Cut* (bold flat shapes sliding in behind you, like an anime opening), *Stardust* (metallic flakes in the light that swirl when you move)
+  - *Big Screen* (you on LED stage screens), *Overdrive* (energy lines around you and threads of light that shoot up on the bass), *Mirror Lake* (a rippling reflection at your feet), *Kaleido Frame* (mirrored edges, clean middle)
   - *Clean View* (used for Chatting)
 
 ## Scenes
 
-**Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Liquid Wave · Apollonian Lace · Ink Bloom (ink swirling in water) · Lava Lamp (blobs that merge and split) · Pulse Ridges (mountain lines drawn by the spectrum)
+**Fractals:** Julia Bloom · Mandelbrot Dive · Warp Tunnel · Spectrum Halo · Kaliset Nebula · Silk Waves (a sheet of fine lines rolling through the dark) · Apollonian Lace · Ink Bloom (ink swirling in water) · Liquid Chrome (drops of metal that merge and swell) · Pulse Ridges (mountain lines drawn by the spectrum)
 
-**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Halftone Pop · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Split · Honeycomb (your media through hexagon windows that light up with the spectrum)
+**Media scenes:** Media Glitch · Media Mandala · Droste Zoom · Mosaic Grid · Complex Mirror · Neon Edges · Ripple Pool (ripples spawn on beats) · Screen Print (two inks through a fine dot screen) · VHS Tape · Fractal Mirror · Shattered Glass · Pixel Rain · Picture Tunnel (endless picture-in-picture) · LED Wall (your media as a DJ-booth LED screen) · Prism Glass (turning slabs of glass that bend the picture and split its light) · Hex Glass (bevelled glass tiles with edges that light up with the spectrum)
 
-**Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Sakura Drift · Sparkle Burst · Manga Panels (rotates between three panel layouts, including a screentone panel). Try the **Anime**, **Anime OP** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
+**Anime:** Anime Cel (cel shading with ink outlines and manga screentone) · Speed Lines · Cherry Blossom · Lens Glints · Manga Panels (rotates between three panel layouts, including a screentone panel). Try the **Anime**, **Anime OP** and **Shonen hype** vibes, or the **Sakura** and **Shonen** palettes.
 
 **Picture showcases:** Vinyl (your photo as a record sleeve with a record spinning out) · Cover Float (your photo floating with a tilt, glow, reflection and spectrum bars).
 
-**Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (with X lens flares on the beat) · Light Ring (stadium lights around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (panes colored by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula) · Aurora Curtains (northern lights over a starry sky) · Synthwave Sun (striped retro sun over a scrolling neon grid)
+**Lights & lenses** (anime-opening style): Light Trails (neon streak vortex) · Bokeh Lights (city lights far out of focus) · Light Ring (rings of LED segments chasing around your media) · Triangle Mirror (kaleidoscope with thin colored edges) · Fisheye Lens (color fringing at the edges) · Stained Glass (bevelled panes lit by your media) · Mirror Corridor (rushing toward a bright light) · Starfield Warp (hyperspace stars and nebula) · Aurora Curtains (northern lights over a starry sky) · Synthwave Sun (striped retro sun over a scrolling neon grid)
 
 Media scenes still run without media, using a generated pattern in its place.
 
@@ -176,8 +176,10 @@ Media scenes still run without media, using a generated pattern in its place.
 
 **Colors come from:**
 - **Your photos (default):** the palette is pulled from what's on screen and follows every new photo. Videos and live sources update every few seconds. Press **P** to remix it.
-- **A palette:** 13 hand-picked palettes (Synthwave, Neon, Sunset, Ocean, Aurora, Tropical, Candy, Fire, Ice, Forest, Berry, Lime pop, Moonlight). Click one, or press **P** to step through them.
+- **A palette:** 20 hand-picked palettes (Synthwave, Neon, Midnight, Violet hour, Infrared, Gold, Chrome, Sunset, Ocean, Aurora, Tropical, Haze, Fire, Ice, Forest, Berry, Acid, Moonlight, Sakura, Shonen). Click one, or press **P** to step through them.
 - **Random:** new palettes built from color-harmony rules (analogous, complementary, triadic, split, tetradic).
+
+**Color range** (Look → Color) decides how much of the palette is on screen at once. Low keeps to a few neighbors that belong together and drifts through the rest over time; all the way up shows every color at once.
 
 **Brightness limiter** (Look → Glow and flash) measures how bright the whole frame is and pulls it back before busy scenes wash out to white. **Trail crispness** (Look → Trails) makes trails fade from their dim edges first, so colors don't smear together.
 
@@ -230,16 +232,16 @@ The Show tab has **one-click vibes**. Each one is a full identity, not just a st
 | Vibe | Feels like | Fits |
 |---|---|---|
 | Chill | slow ocean drift, long soft trails, morphs and melts | ambient, lo-fi, slow songs |
-| Dreamy | candy haze, bokeh, petals, dissolves | dream pop, soft vocals |
+| Dreamy | soft haze, bokeh, petals, dissolves | dream pop, soft vocals |
 | Deep space | hyperspace, nebulas, fractal dives, zooms | deep house, ambient electronic |
 | Retro VHS | tape wobble, synthwave sun, grain, bitshifts | synthwave, lo-fi, 80s |
 | Neon city | night streets, neon outlines, rain, long light trails | hip-hop, R&B, future bass |
-| Disco | mirror balls, warm bokeh, light rings | disco, funk, nu-disco |
+| Disco | gold and violet light, glass, glitter | disco, funk, nu-disco |
 | Party | club lights, neon streaks, shockwaves on drops | house, pop, dance |
 | Kaleido rave | mirrored mandalas that fold on every beat | techno, trance |
 | Glitchy | datamosh, stutters, pixel sorting | dubstep, glitch, hyperpop |
 | Anime OP | light streaks, lenses, manga panels | J-pop, anime openings |
-| Anime | cel shading, sakura petals, sparkles | lighter pop |
+| Anime | cel shading, cherry blossom, lens glints | lighter pop |
 | Shonen hype | speed lines, bold colors, shattering cuts | fast rock, metal, drum & bass |
 
 Plus Photo slideshow, B&W strobe rave and Scene tour. They're grouped as Calm, Groovy, Wild and Special, and each vibe has its own set of dance scenes for dance streams.

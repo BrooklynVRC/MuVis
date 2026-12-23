@@ -1,7 +1,7 @@
 // MuVis — color palettes.
 // A palette is 5 colors stored in OKLCH (perceptual lightness, chroma, hue). The shader
 // reads a 256-pixel looping gradient built from them. Blending happens in OKLCH along
-// the shortest hue path, so gradients never pass through grey or brown midpoints.
+// the shortest hue path that avoids mustard and lime, so gradients never pass through grey or brown midpoints.
 // Palettes come from a named list, a harmony-based random generator, or the current image.
 
 window.MV = window.MV || {};
@@ -30,25 +30,53 @@ MV.Palette = (() => {
   const rgbCss = ([r, g, b]) => `rgb(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)})`;
   const hdiff = (a, b) => ((b - a + 540) % 360) - 180;
 
+  // From one hue to another: the short way round, unless that runs through yellow-green and the long way doesn't.
+  // Pink to teal then travels by purple and blue instead of by mustard and lime.
+  function route(a, b) {
+    const d = hdiff(a, b); if (Math.abs(d) < 60) return d;
+    const alt = d > 0 ? d - 360 : d + 360;
+    const cost = x => { let c = Math.abs(x) / 360; for (let i = 1; i < 12; i++) c += Math.max(0, 1 - Math.abs(hdiff(108, a + x * i / 12)) / 45) * .5; return c; };
+    return cost(alt) < cost(d) ? alt : d;
+  }
+
   // ---------- named palettes ----------
   const NAMED = {
     'Synthwave':  ['#f72585', '#b5179e', '#7209b7', '#4361ee', '#4cc9f0'],
-    'Neon':       ['#00f5d4', '#00bbf9', '#9b5de5', '#f15bb5', '#fee440'],
-    'Sunset':     ['#ff5d8f', '#ff8a5b', '#ffc857', '#f78fb3', '#9d4edd'],
-    'Ocean':      ['#0096c7', '#48cae4', '#90e0ef', '#4895ef', '#3a0ca3'],
-    'Aurora':     ['#00ffa3', '#03e1ff', '#7b2ff7', '#dc1fff', '#00c2a8'],
-    'Tropical':   ['#06d6a0', '#ffd166', '#ef476f', '#118ab2', '#8338ec'],
-    'Candy':      ['#ff6fae', '#ffc75f', '#5ee6b8', '#5bb8ff', '#b388ff'],
-    'Fire':       ['#ff006e', '#ff4d00', '#ff9e00', '#ffd000', '#ff5c8a'],
-    'Ice':        ['#e0fbfc', '#98f5e1', '#00b4d8', '#4361ee', '#b8c0ff'],
-    'Forest':     ['#2ec4b6', '#80ed99', '#c7f464', '#57cc99', '#38a3a5'],
-    'Berry':      ['#ff4d6d', '#c9184a', '#9d4edd', '#c77dff', '#ff8fab'],
-    'Lime pop':   ['#c7f464', '#4ecdc4', '#ff6b6b', '#ffe66d', '#7bdff2'],
+    'Neon':       ['#00d5ff', '#2f7bff', '#7a4dff', '#f02bd0', '#9148ff'],
+    'Midnight':   ['#3f6bff', '#6d4dff', '#a86bff', '#2fa4ff', '#17c8e8'],
+    'Violet hour':['#6a5cff', '#a863ff', '#ff6fc4', '#ff9a86', '#7d6bff'],
+    'Infrared':   ['#ff2340', '#ff4470', '#ff7a5c', '#b41fe0', '#5a24ff'],
+    'Gold':       ['#ffdf9e', '#ffbe55', '#ff9142', '#e2603f', '#fff0cf'],
+    'Chrome':     ['#eef4ff', '#b5c6ea', '#7d93d0', '#b9a8f2', '#9adcf5'],
+    'Sunset':     ['#ff3f6c', '#ff7a48', '#ffb35e', '#d83f93', '#7c33d4'],
+    'Ocean':      ['#0a7fe0', '#00b2e4', '#63e2ee', '#2d6cff', '#4326c4'],
+    'Aurora':     ['#19e8a6', '#18bfe4', '#5b62ff', '#ae42ff', '#12cbb6'],
+    'Tropical':   ['#00c6ab', '#1fa3e4', '#5f5cff', '#ff4d9e', '#7a6cff'],
+    'Haze':       ['#ff7db0', '#ffa394', '#c793ff', '#86adff', '#93dfe2'],
+    'Fire':       ['#ff2d2d', '#ff5c22', '#ff983d', '#ffcb82', '#cc1a4c'],
+    'Ice':        ['#dcf4ff', '#8bd9ff', '#3b9fff', '#4b63ea', '#b7c4ff'],
+    'Forest':     ['#17c48f', '#6bdc9c', '#12a5a6', '#2c84dc', '#1fb4c4'],
+    'Berry':      ['#ff4070', '#c91d6e', '#8e30e4', '#5e42ff', '#ff83a6'],
+    'Acid':       ['#c2f83f', '#3df59d', '#06cff5', '#5c70ff', '#10dcc4'],
     'Moonlight':  ['#ffffff', '#c7d2fe', '#818cf8', '#a5b4fc', '#e0e7ff'],
-    'Sakura':     ['#ffb7c5', '#ff7aa2', '#c8a2ff', '#8ecbff', '#ffe3a3'],
-    'Shonen':     ['#ff3d2e', '#ff9f1c', '#ffe14d', '#2ec4ff', '#3d5afe'],
+    'Sakura':     ['#ffb0c8', '#ff7ca6', '#cf9aff', '#92b6ff', '#ffd4cc'],
+    'Shonen':     ['#ff2f3a', '#ff6c2c', '#ffc552', '#ff4a5e', '#2f6bff'],
   };
-  const named = n => (NAMED[n] || NAMED.Synthwave).map(hex2lch);
+  // the order around the loop with the gentlest steps, so neighbors belong together (a hue jump is the most jarring step)
+  function tour(st) {
+    const step = (a, b) => (Math.abs(hdiff(a[2], b[2])) / 60 * Math.min(1, Math.min(a[1], b[1]) * 12)) ** 2 + (Math.abs(a[0] - b[0]) * 3) ** 2;
+    let best = st, bc = 1e9;
+    const walk = (path, rest, c) => {
+      if (c >= bc) return;
+      if (!rest.length) { c += step(path[path.length - 1], path[0]); if (c < bc) { bc = c; best = path; } return; }
+      rest.forEach((x, i) => walk([...path, x], rest.filter((_, j) => j !== i), c + step(path[path.length - 1], x)));
+    };
+    walk([st[0]], st.slice(1), 0);
+    return best;
+  }
+  const OLD = { 'Candy': 'Haze', 'Lime pop': 'Acid' };                     // renamed; saved looks still find them
+  const known = n => (NAMED[n] ? n : OLD[n]);                              // today's name for a palette, or undefined
+  const named = n => (NAMED[n] || NAMED[OLD[n]] || NAMED.Synthwave).map(hex2lch);
 
   // ---------- random, built from color harmony rules ----------
   const SCHEMES = {
@@ -59,10 +87,10 @@ MV.Palette = (() => {
     tetradic:      [0, 90, 180, 270, 45],
   };
   function random(scheme) {
-    const name = scheme || Object.keys(SCHEMES)[Math.floor(Math.random() * 5)];
+    const name = scheme || ['analogous', 'analogous', 'split', 'complementary', 'triadic'][Math.floor(Math.random() * 5)];
     const base = Math.random() * 360;
     const Ls = [.86, .7, .78, .64, .82].sort(() => Math.random() - .5);
-    return SCHEMES[name].map((o, i) => [Ls[i], .13 + Math.random() * .07, (base + o + 360) % 360]);
+    return tour(SCHEMES[name].map((o, i) => [Ls[i], .13 + Math.random() * .07, (base + o + 360) % 360]));
   }
 
   // ---------- from an image / video frame ----------
@@ -105,18 +133,22 @@ MV.Palette = (() => {
       c[0] = Math.min(.9, Math.max(.6, c[0] * .6 + .32));
       c[1] = Math.min(.24, Math.max(avgC < .04 ? .05 : .09, c[1] * 1.35));
     }
-    return out.sort((a, b) => a[2] - b[2]);
+    return tour(out);
   }
 
   // ---------- gradient texture ----------
+  // range: how much of the palette is on screen at once. 1 = all five colors; lower keeps to one family of neighbors
+  // plus a small accent from further along, and `at` slowly walks that family through the whole palette.
   const bytes = new Uint8Array(256 * 4);
-  function build(stops) {
+  function build(stops, range = 1, at = 0) {
     const n = stops.length;
     for (let i = 0; i < 256; i++) {
-      const t = i / 256 * n, j = Math.floor(t);
-      let f = t - j; f = f * f * (3 - 2 * f);
+      const u = i / 256, w = .5 - .5 * Math.cos(u * Math.PI * 2);           // out and back, so the loop never has a seam
+      const s = range > .97 ? u : at + range * Math.pow(w, 1.5);             // mostly the home color, the accent only at the tip
+      const t = (s - Math.floor(s)) * n, j = Math.floor(t) % n;
+      let f = t - Math.floor(t); f = f * f * (3 - 2 * f);
       const a = stops[j % n], b = stops[(j + 1) % n];
-      const rgb = lch2rgb([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, (a[2] + hdiff(a[2], b[2]) * f + 360) % 360]);
+      const rgb = lch2rgb([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, (a[2] + route(a[2], b[2]) * f + 720) % 360]);
       bytes[i * 4] = rgb[0] * 255; bytes[i * 4 + 1] = rgb[1] * 255; bytes[i * 4 + 2] = rgb[2] * 255; bytes[i * 4 + 3] = 255;
     }
     return bytes;
@@ -126,11 +158,11 @@ MV.Palette = (() => {
     for (let i = 0; i < 5; i++) {
       cur[i][0] += (tgt[i][0] - cur[i][0]) * k;
       cur[i][1] += (tgt[i][1] - cur[i][1]) * k;
-      cur[i][2] = (cur[i][2] + hdiff(cur[i][2], tgt[i][2]) * k + 360) % 360;
+      cur[i][2] = (cur[i][2] + route(cur[i][2], tgt[i][2]) * k + 720) % 360;
     }
   }
   const css = stops => `linear-gradient(90deg, ${stops.map(s => rgbCss(lch2rgb(s))).join(', ')})`;
   const accent = stops => rgbCss(lch2rgb(stops.slice().sort((a, b) => b[1] - a[1])[0].map((v, i) => (i === 0 ? Math.max(.72, v) : v))));
 
-  return { NAMED, SCHEMES, named, random, fromImage, build, ease, css, accent, hex2lch };
+  return { NAMED, SCHEMES, known, named, random, fromImage, build, ease, css, accent, hex2lch };
 })();
