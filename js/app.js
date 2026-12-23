@@ -446,8 +446,12 @@
     const w = S.want;
     if (R.failed(w)) { S.want = -1; markScenes(); deckUI(true); toast(MV.SCENES[w].name + " doesn't run on this graphics card"); return; }
     R.prepare(w);
-    if (R.isReady(w)) { if (S.wantHand) S.pickedAt = performance.now(); S.want = -1; setScene(w, true); deckUI(true); }
+    if (R.isReady(w)) { const hand = S.wantHand; S.want = -1; S.wantHand = false; setScene(w, true, hand); deckUI(true); }
   }
+  // a scene you clicked is still loading: nothing automatic may take its place
+  const waitingForYou = () => S.want >= 0 && S.wantHand;
+  // get the scenes this vibe will use ready before all the others
+  function primeScenes() { const vb = vibeDef() || {}; R.first([...(DS.on ? [CHAT, ...(vb.dance || DANCE_ONLY)] : []), ...(vb.scenes || []), ...(vb.dance || [])]); }
 
   // ---------- randomness ----------
   // Takes out the scenes you turned off. If that leaves nothing, the first of the wider lists that still has some
@@ -720,7 +724,7 @@
   // 0..1: how hard the song is going right now (breakdowns low, builds rising, drops at the top)
   const energy = () => MV.Audio.sense.lift;
   MV.Audio.onSense(what => {
-    if (what === 'drop') { S.hit = 1; if (DS.on && DS.phase === 'break' && !S.hold && V.breaks !== 'off' && hasFootage() && DS.t > 6 && stageLen() - DS.t < 12) setMode('dance', true); else onDrop(); if (autoEditOn() && AE.since > 1.5) autoCut('drop'); }
+    if (what === 'drop') { S.hit = 1; if (DS.on && DS.phase === 'break' && !S.hold && !waitingForYou() && V.breaks !== 'off' && hasFootage() && DS.t > 6 && stageLen() - DS.t < 12) setMode('dance', true); else onDrop(); if (autoEditOn() && AE.since > 1.5) autoCut('drop'); }
     else if (what === 'song') { MT.listen = 0; MT.fresh = 8; MT.cand = null; MT.candT = 0; if (V.match && MT.since > 20) MT.since = 1e9; }
   });
   function autoCut(kind) {
@@ -844,6 +848,7 @@
     if (off.has(st.scene)) st.scene = pick(scenePool());
     applyState(st);
     qa('#vibes .vibe').forEach(b => b.classList.toggle('on', b.dataset.vibe === name));
+    primeScenes();
     markLook(null);
     if (!quiet) toast('Vibe: ' + name);
     saveSoon();
@@ -1462,6 +1467,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   function stageOn(v) {
     Object.assign(DS, { on: !!v, phase: 'dance', chat: false, t: 0, len: 0, due: false });
     if (v && R && !stagePool().includes(S.scene)) setScene(nextScene(), true);
+    if (v && R) primeScenes();
     desk('awake', !!v);
     keepAwake(!!v);
     stageUI(); deckUI(true);
@@ -1498,7 +1504,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     return s.section === 'build' || (DS.phase === 'dance' && s.section === 'drop' && s.inSec < 10);
   }
   function stageSwitch(force) {
-    if (!DS.on || (SX.t < 1 && !force)) return;
+    if (!DS.on || (SX.t < 1 && !force) || waitingForYou()) return;
     setMode(DS.phase === 'dance' ? 'break' : 'dance', true);
   }
   function stageUI() {
@@ -2201,7 +2207,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
 
   paceUI();
   if (OBS || saved) $('#intro').classList.add('gone');
-  stageUI(); deckUI(true);
+  stageUI(); deckUI(true); primeScenes();
   requestAnimationFrame(frame);
 
   MV.app = { off, setOff, scenePool, stagePool, upNext, nextScene, loadLook, openTab, randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL, AQ, NX, HAND, plan, setMode };   // handy from the console

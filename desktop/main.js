@@ -11,6 +11,9 @@ const fs = require('fs');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// keep every compiled scene between launches (the default cache is small), so only the first start after an update has to build them
+app.commandLine.appendSwitch('gpu-program-cache-size-kb', '65536');
+app.commandLine.appendSwitch('gpu-disk-cache-size-kb', '131072');
 // let audio start without waiting for a click
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 

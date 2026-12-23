@@ -80,9 +80,10 @@ in vec2 a;
 out vec2 v_uv;
 void main(){ v_uv = a*.5+.5; gl_Position = vec4(a,0.,1.); }`;
 
-// Compiled once per scene: the renderer inserts "#define SCENE n" so each program
-// only contains the code for its own scene (fast compiles, especially on Windows).
-MV.SCENE_FRAG = `#version 300 es
+// Every scene is its own program: the renderer inserts "#define SCENE n". Windows' shader compiler gets very slow
+// when a lot of code is repeated (every call is pasted in full), so anything big that scenes share is kept out of
+// them: photo transitions (MV.MEDIA_FRAG) and scene transitions (MV.SX_FRAG) are small programs of their own.
+const HEAD = `#version 300 es
 precision highp float;
 in vec2 v_uv;
 out vec4 o;
@@ -91,19 +92,16 @@ uniform vec2 R;
 uniform float T, uTime;
 uniform float uBass, uMid, uHigh, uLevel, uBeat;
 uniform float uSub, uMidBass, uLowMid, uUpMid;   // the six bands: sub, bass, midBass, lowMid, upMid, treble(=uHigh)
-uniform sampler2D uPrev, uMedia, uSpec, uMediaB;
+uniform sampler2D uPrev, uMedia, uSpec;
 
-// media: two slots (current A, previous B) for transitions
-uniform float uHasMedia, uHasB, uAspA, uAspB, uFlipA, uFlipB, uXf, uXType;
-uniform float uKBz, uKBzB;
-uniform vec2 uKBpan, uKBpanB;
+// your photo, video or footage. While one photo changes into another, this is the finished mix of the two.
+uniform float uHasMedia, uAspA, uFlipA, uKBz;
+uniform vec2 uKBpan;
 uniform float uFit, uTiles, uMZoom, uMRot, uBright, uContrast, uSat, uCMode, uEdge, uMPix, uMBass, uKey, uMFlash;
 
 uniform float uCrisp;
 uniform float uClear;          // dance stream: how clearly the footage shows (0..1)
 uniform sampler2D uHist0, uHist1, uHist2, uHist3;   // small copies of the footage from a moment ago
-uniform sampler2D uFreeze;     // last frame of the previous scene
-uniform float uSx, uSxType;    // scene transition progress (0..1) and style
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend, uPulse;
 uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot, uFn;
 uniform vec2 uC, uCenter, uK;
@@ -163,53 +161,12 @@ vec3 sampleTex(sampler2D tex, vec2 suv, float asp, float flip, float kbz, vec2 k
   return textureLod(tex, uv, 0.).rgb;
 }
 
-// both slots + transition (types match MV.Media.TRANSITIONS)
-vec3 mediaRaw(vec2 suv){
-  if(uHasB < .5 || uXf >= 1.) return sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan);
-  int t = int(uXType + .5);
-  float x = uXf, e = x*x*(3. - 2.*x);
-  vec2 sa = suv, sb = suv;
-  if(t == 3) sb = (suv - .5)/(1. + x*2.) + .5;                                  // zoom through
-  if(t == 6){ sb = suv + vec2(e, 0.); sa = suv - vec2(1. - e, 0.); }             // push
-  if(t == 8){ float pz = mix(420., 14., 1. - abs(2.*x - 1.)); vec2 g = vec2(pz*R.x/R.y, pz); sa = sb = (floor(suv*g) + .5)/g; } // pixel morph
-  if(t == 10){ vec2 w = (vec2(noise(suv*5. + T), noise(suv*5. - T + 9.)) - .5)*.3*sin(x*PI); sa += w; sb -= w; } // liquid
-  float sp = sin(x*PI);
-  if(t == 12){ float row = floor(suv.y*18.); float sh = floor((hash(vec2(row, floor(x*12.))) - .5)*sp*.5*24.)/24.; sb.x += sh; sa.x += sh*.5; }   // bitshift
-  if(t == 13){                                                                                  // morph: old photo flows along the new one's shapes
-    float e2 = .004;
-    float la = lum(sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan));
-    vec2 gr = vec2(lum(sampleTex(uMedia, suv + vec2(e2, 0.), uAspA, uFlipA, uKBz, uKBpan)) - la, lum(sampleTex(uMedia, suv + vec2(0., e2), uAspA, uFlipA, uKBz, uKBpan)) - la)/e2;
-    sb -= gr*.03*sp; sa += gr*.012*sp*(1. - x);
-  }
-  if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.)))); float off = (hash(vec2(sl, floor(T*12.))) - .5)*.3*sp; sb.x += off; sa.x -= off*.5; }   // glitch slice
-  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); sb.y += step(.55 - sp*.3, lum(sampleTex(uMediaB, suv, uAspB, uFlipB, uKBzB, uKBpanB)))*e*(.15 + hc*.5); }   // pixel sort
-  vec3 a = sampleTex(uMedia, sa, uAspA, uFlipA, uKBz, uKBpan);
-  vec3 b = sampleTex(uMediaB, sb, uAspB, uFlipB, uKBzB, uKBpanB);
-  if(t == 0) return mix(b, a, e);                                                            // crossfade
-  if(t == 1) return mix(b, a, step(noise(suv*vec2(R.x/R.y,1.)*9.)*.9 + hash(suv*R)*.1, x)); // dissolve
-  if(t == 2) return mix(b, a, step(suv.x + .04*sin(suv.y*25. + T*3.), x*1.12 - .04));     // wipe
-  if(t == 3) return mix(b, a, smoothstep(.35, 1., x));                                    // zoom through
-  if(t == 4) return hash(floor(suv*vec2(8.,22.)) + floor(x*14.)) < x ? a : b;             // glitch blocks
-  if(t == 5) return mix(b, a, step(lum(b), x*1.05));                                      // luma burn
-  if(t == 6) return suv.x < 1. - e ? b : a;                                               // push
-  if(t == 7){ float r = length((suv - .5)*vec2(R.x/R.y, 1.)); float rad = e*1.15;         // iris
-              return mix(a, b, smoothstep(rad - .015, rad + .015, r)); }
-  if(t == 8) return mix(b, a, smoothstep(.4, .6, x));                                     // pixel morph
-  if(t == 9) return mix(b, a, step(.5, x)) + exp(-pow((x - .5)*7., 2.))*1.2;              // flash
-  if(t == 10) return mix(b, a, e);                                                        // liquid
-  if(t == 11) return x > .001 ? a : b;                                                    // cut
-  if(t == 12){ float lv = mix(32., 3., sp); vec3 bb = floor(b*lv)/lv;                       // bitshift
-               return mix(bb, a, step(hash(vec2(floor(suv.y*18.), 7.)), x*1.15 - .07)); }
-  if(t == 13){ float n = noise(suv*vec2(R.x/R.y, 1.)*5. + T*.3);                             // morph
-               return mix(b, a, smoothstep(0., .25, lum(a)*.7 + n*.3 - (1. - x*1.25))); }
-  if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.))));               // glitch slice
-               vec3 bs = vec3(sampleTex(uMediaB, sb + vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).r, b.g, sampleTex(uMediaB, sb - vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).b);
-               return mix(bs, a, step(hash(vec2(sl, floor(T*12.)))*.8 + .1, x)); }
-  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); return mix(b, a, step(1. - x*1.3 + hc*.3, suv.y)); }   // pixel sort
-  vec2 q = suv - .5;                                                                          // chroma warp
-  vec3 bw = vec3(sampleTex(uMediaB, q/(1. + e*.8) + .5, uAspB, uFlipB, uKBzB, uKBpanB).r, sampleTex(uMediaB, q/(1. + e*.4) + .5, uAspB, uFlipB, uKBzB, uKBpanB).g, b.b);
-  return mix(bw, a, smoothstep(.25, 1., x));
-}
+`;
+
+MV.SCENE_FRAG = HEAD + `
+uniform sampler2D uCover;      // the current photo by itself, for scenes that show it as a sleeve or a frame
+uniform float uAspC, uFlipC;
+vec3 mediaRaw(vec2 suv){ return sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan); }
 
 // dark orange reads as brown and dark yellow as murk: lean those shadows to plum and teal instead (bright golds stay gold)
 vec3 noBrown(vec3 c, float k){
@@ -243,17 +200,12 @@ vec3 grade(vec3 c){
 }
 
 vec3 mediaT(vec2 suv){
-  if(uHasMedia < .5){
-    // stand-in when no media is loaded: flowing marbled shapes with crisp edges
-    vec2 q = suv*vec2(R.x/R.y, 1.)*2.5;
-    float n = fbm(q + vec2(T*.15, -T*.1));
-    float n2 = fbm(q*1.7 - n*2. + T*.05);
-    return pal(n2*1.5 + uColorT)*(.2 + smoothstep(.42, .62, n2)*.95);
-  }
-  vec3 c = grade(mediaRaw(suv));
+  vec3 m = mediaRaw(suv);
+  if(uHasMedia < .5) return m;                 // the stand-in pattern (see MV.MEDIA_FRAG)
+  vec3 c = grade(m);
   if(uEdge > .001){
     float e = .0025;
-    float l0 = lum(mediaRaw(suv)), lx = lum(mediaRaw(suv + vec2(e,0.))), ly = lum(mediaRaw(suv + vec2(0.,e)));
+    float l0 = lum(m), lx = lum(mediaRaw(suv + vec2(e,0.))), ly = lum(mediaRaw(suv + vec2(0.,e)));
     float ed = smoothstep(.04, .3, length(vec2(lx - l0, ly - l0))*6.);
     c = c*(1. - uEdge*.6) + pal(l0 + uColorT + .3)*ed*uEdge*(1.2 + uBass*1.5);
   }
@@ -265,10 +217,10 @@ vec3 mediaP(vec2 p){ return mediaT(p/vec2(R.x/R.y,1.)*.5 + .5); }
 vec3 coverTex(vec2 q){
   if(uHasMedia < .5) return mediaT(q);
   vec2 m = q - .5;
-  if(uAspA > 1.) m.x /= uAspA; else m.y *= uAspA;
+  if(uAspC > 1.) m.x /= uAspC; else m.y *= uAspC;
   vec2 uv = clamp(m + .5, 0., 1.);
-  if(uFlipA > .5) uv.x = 1. - uv.x;
-  return grade(textureLod(uMedia, uv, 0.).rgb);
+  if(uFlipC > .5) uv.x = 1. - uv.x;
+  return grade(textureLod(uCover, uv, 0.).rgb);
 }
 
 // ---------- fractal scenes ----------
@@ -1680,109 +1632,6 @@ vec3 sFrame(vec2 p){
 }
 #endif
 
-// ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
-vec3 sceneMix(vec3 nw){
-  if(uSx >= 1.) return nw;
-  float x = uSx, e = x*x*(3. - 2.*x);
-  int t = int(uSxType + .5);
-  vec2 uv = v_uv, q = uv - .5;
-  float ar = R.x/R.y;
-  if(t == 2) q /= 1. + e*1.5;                                              // zoom through
-  if(t == 3){ q.x *= ar; q = rot(e*1.6)*q*(1. + e*.6); q.x /= ar; }        // spin out
-  if(t == 6){ q += (vec2(noise(uv*6. + T), noise(uv*6. - T + 5.)) - .5)*.22*e; q.y += e*e*.45*noise(vec2(uv.x*9., 1.)); }   // melt
-  vec3 old = textureLod(uFreeze, q + .5, 0.).rgb;
-  if(t == 0) return mix(old, nw, e);                                                          // crossfade
-  if(t == 1) return mix(old, nw, step(noise(uv*vec2(ar, 1.)*7.)*.9 + hash(uv*R)*.1, x));       // dissolve
-  if(t == 2) return mix(old, nw, smoothstep(.2, 1., x));                                      // zoom through
-  if(t == 3) return mix(old, nw, smoothstep(.15, .9, x));                                     // spin out
-  if(t == 4) return mix(old, nw, step(uv.x + .05*sin(uv.y*18. + T*4.), x*1.1 - .05));         // wipe
-  if(t == 5) return mix(old, nw, step(.5, x)) + exp(-pow((x - .5)*6., 2.))*.9;                // flash
-  if(t == 6) return mix(old, nw, e);                                                          // melt
-  if(t == 7) return hash(floor(uv*vec2(10., 24.)) + floor(x*16.)) < x ? nw : old;             // glitch
-  if(t == 8){ float r = length((uv - .5)*vec2(ar, 1.));                                       // iris
-              return mix(nw, old, smoothstep(e*1.2 - .02, e*1.2 + .02, r)); }
-  float sp = sin(x*PI);                                     // peaks in the middle of the transition
-  if(t == 9){                                               // bitshift: rows slide in quantized steps, colors crunch, rows snap over
-    float rows = 14. + 26.*hash(vec2(floor(x*6.), 2.));
-    float row = floor(uv.y*rows);
-    float h = hash(vec2(row, floor(x*12.)));
-    float sh = floor((h - .5)*sp*(1. + uBass)*.5*24.)/24.;
-    vec2 u2 = uv + vec2(sh, 0.);
-    vec3 o2 = vec3(textureLod(uFreeze, u2 + vec2(.012*sp, 0.), 0.).r, textureLod(uFreeze, u2, 0.).g, textureLod(uFreeze, u2 - vec2(.012*sp, 0.), 0.).b);
-    float lv = mix(32., 3., sp);
-    o2 = floor(o2*lv)/lv;
-    return mix(o2, nw, step(hash(vec2(row, 7.)), x*1.15 - .07));
-  }
-  if(t == 10){                                              // morph: old frame flows along the new effect's own motion,
-    vec2 pp = q*vec2(ar, 1.);                               // and the new scene's brightest shapes surface first
-    vec2 flow = vec2(sin(pp.y*3. + T*.9), cos(pp.x*3. + T*1.1))*(.05 + uWarp*.08);
-    vec2 q2 = rot(uFbRot*40.*e)*(q + flow*e)/(1. + (uFbZoom - 1.)*30.*e);
-    vec3 o2 = textureLod(uFreeze, q2 + .5, 0.).rgb;
-    float n = noise(uv*vec2(ar, 1.)*5. + T*.3);
-    return mix(o2, nw, smoothstep(0., .25, lum(nw)*.7 + n*.3 - (1. - x*1.25)));
-  }
-  if(t == 11){                                              // glitch slices that jolt on the beat
-    float sl = floor(uv.y*(10. + 20.*hash(vec2(floor(T*8.), 3.))));
-    float h = hash(vec2(sl, floor(T*12.)));
-    float off = (h - .5)*.3*sp*(1. + uBeat*2.);
-    vec2 u2 = uv + vec2(off, 0.);
-    vec3 o2 = vec3(textureLod(uFreeze, u2 + vec2(.02*sp, 0.), 0.).r, textureLod(uFreeze, u2, 0.).g, textureLod(uFreeze, u2 - vec2(.02*sp, 0.), 0.).b);
-    vec3 col = mix(o2, nw, step(h*.8 + .1, x));
-    return col + step(.97 - sp*.05, hash(vec2(sl, floor(T*20.))))*.12*sp;
-  }
-  if(t == 12){                                              // pixel sort: bright old pixels streak down, the new scene rains in
-    float colm = floor(uv.x*R.x/3.);
-    float hc = hash(vec2(colm, 1.));
-    float stre = step(.55 - sp*.3, lum(textureLod(uFreeze, uv, 0.).rgb))*e*(.15 + hc*.5);
-    vec3 o2 = textureLod(uFreeze, uv + vec2(0., stre), 0.).rgb;
-    return mix(o2, nw, step(1. - x*1.3 + hc*.3, uv.y));
-  }
-  if(t == 13){                                              // chroma warp: the color channels zoom apart
-    vec3 o2 = vec3(textureLod(uFreeze, q/(1. + e*.8) + .5, 0.).r, textureLod(uFreeze, q/(1. + e*.4) + .5, 0.).g, textureLod(uFreeze, rot(e*.3)*q/(1. + e*.1) + .5, 0.).b);
-    return mix(o2, nw, smoothstep(.25, 1., x));
-  }
-  if(t == 15){                                              // shockwave: a ring blasts out from the center and the new scene rides it in
-    vec2 d = q*vec2(ar, 1.); float r = length(d);
-    float front = e*1.45;
-    float w = exp(-pow((r - front)*8., 2.));
-    vec3 o2 = textureLod(uFreeze, uv + d/max(r, 1e-4)*w*.06*(1. + uBass), 0.).rgb;
-    vec3 col = mix(nw, o2, smoothstep(front - .03, front + .03, r));
-    return col + pal(r*.8 + uColorT)*w*.35*sp;
-  }
-  if(t == 16){                                              // kaleido fold: the old frame folds into a spinning kaleidoscope and dissolves
-    vec2 pp = q*vec2(ar, 1.); float a = atan(pp.y, pp.x), r = length(pp);
-    float seg = 6.2832/6.;
-    float af = abs(mod(a + e*1.1, seg) - seg*.5) + e*1.1;
-    vec2 k = vec2(cos(af), sin(af))*r*(1. - e*.35);
-    vec2 plain = rot(e*1.1)*pp*(1. - e*.35);
-    vec3 o2 = mix(textureLod(uFreeze, plain/vec2(ar, 1.) + .5, 0.).rgb, textureLod(uFreeze, k/vec2(ar, 1.) + .5, 0.).rgb, smoothstep(0., .5, x));
-    return mix(o2, nw, smoothstep(.35, 1., x));
-  }
-  if(t == 17){                                              // burn: the old frame burns away along glowing edges
-    vec2 pp = uv*vec2(ar, 1.);
-    float n = noise(pp*3.5 + 7.)*.65 + noise(pp*10.)*.35;
-    float th = x*1.3 - .15;
-    float edge = smoothstep(.07, 0., abs(n - th));
-    return mix(old, nw, step(n, th)) + pal(n*2. + uColorT)*edge*1.3*sp;
-  }
-  // 14 shatter: the old frame breaks into shards that fly outward
-  vec2 g = uv*vec2(ar, 1.)*5., gid = floor(g), gf = fract(g);
-  float md = 8.;
-  vec2 mid = vec2(0.);
-  for(int yy=-1; yy<=1; yy++) for(int xx=-1; xx<=1; xx++){
-    vec2 o = vec2(xx, yy);
-    vec2 hh = vec2(hash(gid + o), hash(gid + o + 11.));
-    float d = length(o + hh - gf);
-    if(d < md){ md = d; mid = gid + o + hh; }
-  }
-  float hs = hash(floor(mid));
-  float lt = clamp((x - hs*.4)/(1. - hs*.36), 0., 1.);
-  vec2 cc = mid/5./vec2(ar, 1.);
-  vec2 dirv = normalize(cc - .5 + 1e-3);
-  vec3 o2 = textureLod(uFreeze, cc + rot(-lt*(hs - .5)*2.)*(uv - cc - dirv*lt*lt*.5)/(1. + lt*.4), 0.).rgb;
-  return mix(o2, nw, smoothstep(.55, 1., lt));
-}
-
 void main(){
   float ar = R.x/R.y;
   vec2 p0 = (v_uv*2. - 1.)*vec2(ar, 1.);
@@ -1953,10 +1802,179 @@ void main(){
   prev = max(prev*uFb - .003, 0.);
   prev = mix(prev, min(prev*prev*1.25, prev), uCrisp);   // dim trail edges fade first, so colors don't smear together
   c = max(c, prev);
-  c = sceneMix(c);
 
   o = vec4(c, 1.);
 }`;
+
+// Photo to photo. One small program per transition (XT, matches MV.Media.TRANSITIONS), drawn before the scene and only
+// while a transition runs. XT 99 is the pattern that stands in when there's no photo or video.
+MV.MEDIA_FRAG = HEAD + `
+uniform sampler2D uMediaB;     // the previous photo
+uniform float uAspB, uFlipB, uXf, uKBzB;
+uniform vec2 uKBpanB;
+#if XT == 99
+void main(){                   // flowing marbled shapes with crisp edges
+  vec2 q = v_uv*vec2(R.x/R.y, 1.)*2.5;
+  float n = fbm(q + vec2(T*.15, -T*.1));
+  float n2 = fbm(q*1.7 - n*2. + T*.05);
+  o = vec4(pal(n2*1.5 + uColorT)*(.2 + smoothstep(.42, .62, n2)*.95), 1.);
+}
+#else
+// both slots + transition (types match MV.Media.TRANSITIONS)
+vec3 mediaMix(vec2 suv){
+  const int t = XT;
+  float x = uXf, e = x*x*(3. - 2.*x);
+  vec2 sa = suv, sb = suv;
+  if(t == 3) sb = (suv - .5)/(1. + x*2.) + .5;                                  // zoom through
+  if(t == 6){ sb = suv + vec2(e, 0.); sa = suv - vec2(1. - e, 0.); }             // push
+  if(t == 8){ float pz = mix(420., 14., 1. - abs(2.*x - 1.)); vec2 g = vec2(pz*R.x/R.y, pz); sa = sb = (floor(suv*g) + .5)/g; } // pixel morph
+  if(t == 10){ vec2 w = (vec2(noise(suv*5. + T), noise(suv*5. - T + 9.)) - .5)*.3*sin(x*PI); sa += w; sb -= w; } // liquid
+  float sp = sin(x*PI);
+  if(t == 12){ float row = floor(suv.y*18.); float sh = floor((hash(vec2(row, floor(x*12.))) - .5)*sp*.5*24.)/24.; sb.x += sh; sa.x += sh*.5; }   // bitshift
+  if(t == 13){                                                                                  // morph: old photo flows along the new one's shapes
+    float e2 = .004;
+    float la = lum(sampleTex(uMedia, suv, uAspA, uFlipA, uKBz, uKBpan));
+    vec2 gr = vec2(lum(sampleTex(uMedia, suv + vec2(e2, 0.), uAspA, uFlipA, uKBz, uKBpan)) - la, lum(sampleTex(uMedia, suv + vec2(0., e2), uAspA, uFlipA, uKBz, uKBpan)) - la)/e2;
+    sb -= gr*.03*sp; sa += gr*.012*sp*(1. - x);
+  }
+  if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.)))); float off = (hash(vec2(sl, floor(T*12.))) - .5)*.3*sp; sb.x += off; sa.x -= off*.5; }   // glitch slice
+  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); sb.y += step(.55 - sp*.3, lum(sampleTex(uMediaB, suv, uAspB, uFlipB, uKBzB, uKBpanB)))*e*(.15 + hc*.5); }   // pixel sort
+  vec3 a = sampleTex(uMedia, sa, uAspA, uFlipA, uKBz, uKBpan);
+  vec3 b = sampleTex(uMediaB, sb, uAspB, uFlipB, uKBzB, uKBpanB);
+  if(t == 0) return mix(b, a, e);                                                            // crossfade
+  if(t == 1) return mix(b, a, step(noise(suv*vec2(R.x/R.y,1.)*9.)*.9 + hash(suv*R)*.1, x)); // dissolve
+  if(t == 2) return mix(b, a, step(suv.x + .04*sin(suv.y*25. + T*3.), x*1.12 - .04));     // wipe
+  if(t == 3) return mix(b, a, smoothstep(.35, 1., x));                                    // zoom through
+  if(t == 4) return hash(floor(suv*vec2(8.,22.)) + floor(x*14.)) < x ? a : b;             // glitch blocks
+  if(t == 5) return mix(b, a, step(lum(b), x*1.05));                                      // luma burn
+  if(t == 6) return suv.x < 1. - e ? b : a;                                               // push
+  if(t == 7){ float r = length((suv - .5)*vec2(R.x/R.y, 1.)); float rad = e*1.15;         // iris
+              return mix(a, b, smoothstep(rad - .015, rad + .015, r)); }
+  if(t == 8) return mix(b, a, smoothstep(.4, .6, x));                                     // pixel morph
+  if(t == 9) return mix(b, a, step(.5, x)) + exp(-pow((x - .5)*7., 2.))*1.2;              // flash
+  if(t == 10) return mix(b, a, e);                                                        // liquid
+  if(t == 11) return x > .001 ? a : b;                                                    // cut
+  if(t == 12){ float lv = mix(32., 3., sp); vec3 bb = floor(b*lv)/lv;                       // bitshift
+               return mix(bb, a, step(hash(vec2(floor(suv.y*18.), 7.)), x*1.15 - .07)); }
+  if(t == 13){ float n = noise(suv*vec2(R.x/R.y, 1.)*5. + T*.3);                             // morph
+               return mix(b, a, smoothstep(0., .25, lum(a)*.7 + n*.3 - (1. - x*1.25))); }
+  if(t == 14){ float sl = floor(suv.y*(12. + 18.*hash(vec2(floor(T*8.), 3.))));               // glitch slice
+               vec3 bs = vec3(sampleTex(uMediaB, sb + vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).r, b.g, sampleTex(uMediaB, sb - vec2(.02*sp, 0.), uAspB, uFlipB, uKBzB, uKBpanB).b);
+               return mix(bs, a, step(hash(vec2(sl, floor(T*12.)))*.8 + .1, x)); }
+  if(t == 15){ float hc = hash(vec2(floor(suv.x*R.x/3.), 1.)); return mix(b, a, step(1. - x*1.3 + hc*.3, suv.y)); }   // pixel sort
+  vec2 q = suv - .5;                                                                          // chroma warp
+  vec3 bw = vec3(sampleTex(uMediaB, q/(1. + e*.8) + .5, uAspB, uFlipB, uKBzB, uKBpanB).r, sampleTex(uMediaB, q/(1. + e*.4) + .5, uAspB, uFlipB, uKBzB, uKBpanB).g, b.b);
+  return mix(bw, a, smoothstep(.25, 1., x));
+}
+void main(){ o = vec4(mediaMix(v_uv), 1.); }
+#endif`;
+
+// Scene to scene: one small program per style (XT), drawn over the finished scene while a transition runs.
+MV.SX_FRAG = HEAD + `
+uniform sampler2D uFreeze;     // last frame of the previous scene
+uniform float uSx;             // progress, 0..1
+// ---------- scene transitions: blend the frozen last frame of the old scene into the new one ----------
+vec3 sceneMix(vec3 nw){
+  float x = uSx, e = x*x*(3. - 2.*x);
+  const int t = XT;
+  vec2 uv = v_uv, q = uv - .5;
+  float ar = R.x/R.y;
+  if(t == 2) q /= 1. + e*1.5;                                              // zoom through
+  if(t == 3){ q.x *= ar; q = rot(e*1.6)*q*(1. + e*.6); q.x /= ar; }        // spin out
+  if(t == 6){ q += (vec2(noise(uv*6. + T), noise(uv*6. - T + 5.)) - .5)*.22*e; q.y += e*e*.45*noise(vec2(uv.x*9., 1.)); }   // melt
+  vec3 old = textureLod(uFreeze, q + .5, 0.).rgb;
+  if(t == 0) return mix(old, nw, e);                                                          // crossfade
+  if(t == 1) return mix(old, nw, step(noise(uv*vec2(ar, 1.)*7.)*.9 + hash(uv*R)*.1, x));       // dissolve
+  if(t == 2) return mix(old, nw, smoothstep(.2, 1., x));                                      // zoom through
+  if(t == 3) return mix(old, nw, smoothstep(.15, .9, x));                                     // spin out
+  if(t == 4) return mix(old, nw, step(uv.x + .05*sin(uv.y*18. + T*4.), x*1.1 - .05));         // wipe
+  if(t == 5) return mix(old, nw, step(.5, x)) + exp(-pow((x - .5)*6., 2.))*.9;                // flash
+  if(t == 6) return mix(old, nw, e);                                                          // melt
+  if(t == 7) return hash(floor(uv*vec2(10., 24.)) + floor(x*16.)) < x ? nw : old;             // glitch
+  if(t == 8){ float r = length((uv - .5)*vec2(ar, 1.));                                       // iris
+              return mix(nw, old, smoothstep(e*1.2 - .02, e*1.2 + .02, r)); }
+  float sp = sin(x*PI);                                     // peaks in the middle of the transition
+  if(t == 9){                                               // bitshift: rows slide in quantized steps, colors crunch, rows snap over
+    float rows = 14. + 26.*hash(vec2(floor(x*6.), 2.));
+    float row = floor(uv.y*rows);
+    float h = hash(vec2(row, floor(x*12.)));
+    float sh = floor((h - .5)*sp*(1. + uBass)*.5*24.)/24.;
+    vec2 u2 = uv + vec2(sh, 0.);
+    vec3 o2 = vec3(textureLod(uFreeze, u2 + vec2(.012*sp, 0.), 0.).r, textureLod(uFreeze, u2, 0.).g, textureLod(uFreeze, u2 - vec2(.012*sp, 0.), 0.).b);
+    float lv = mix(32., 3., sp);
+    o2 = floor(o2*lv)/lv;
+    return mix(o2, nw, step(hash(vec2(row, 7.)), x*1.15 - .07));
+  }
+  if(t == 10){                                              // morph: old frame flows along the new effect's own motion,
+    vec2 pp = q*vec2(ar, 1.);                               // and the new scene's brightest shapes surface first
+    vec2 flow = vec2(sin(pp.y*3. + T*.9), cos(pp.x*3. + T*1.1))*(.05 + uWarp*.08);
+    vec2 q2 = rot(uFbRot*40.*e)*(q + flow*e)/(1. + (uFbZoom - 1.)*30.*e);
+    vec3 o2 = textureLod(uFreeze, q2 + .5, 0.).rgb;
+    float n = noise(uv*vec2(ar, 1.)*5. + T*.3);
+    return mix(o2, nw, smoothstep(0., .25, lum(nw)*.7 + n*.3 - (1. - x*1.25)));
+  }
+  if(t == 11){                                              // glitch slices that jolt on the beat
+    float sl = floor(uv.y*(10. + 20.*hash(vec2(floor(T*8.), 3.))));
+    float h = hash(vec2(sl, floor(T*12.)));
+    float off = (h - .5)*.3*sp*(1. + uBeat*2.);
+    vec2 u2 = uv + vec2(off, 0.);
+    vec3 o2 = vec3(textureLod(uFreeze, u2 + vec2(.02*sp, 0.), 0.).r, textureLod(uFreeze, u2, 0.).g, textureLod(uFreeze, u2 - vec2(.02*sp, 0.), 0.).b);
+    vec3 col = mix(o2, nw, step(h*.8 + .1, x));
+    return col + step(.97 - sp*.05, hash(vec2(sl, floor(T*20.))))*.12*sp;
+  }
+  if(t == 12){                                              // pixel sort: bright old pixels streak down, the new scene rains in
+    float colm = floor(uv.x*R.x/3.);
+    float hc = hash(vec2(colm, 1.));
+    float stre = step(.55 - sp*.3, lum(textureLod(uFreeze, uv, 0.).rgb))*e*(.15 + hc*.5);
+    vec3 o2 = textureLod(uFreeze, uv + vec2(0., stre), 0.).rgb;
+    return mix(o2, nw, step(1. - x*1.3 + hc*.3, uv.y));
+  }
+  if(t == 13){                                              // chroma warp: the color channels zoom apart
+    vec3 o2 = vec3(textureLod(uFreeze, q/(1. + e*.8) + .5, 0.).r, textureLod(uFreeze, q/(1. + e*.4) + .5, 0.).g, textureLod(uFreeze, rot(e*.3)*q/(1. + e*.1) + .5, 0.).b);
+    return mix(o2, nw, smoothstep(.25, 1., x));
+  }
+  if(t == 15){                                              // shockwave: a ring blasts out from the center and the new scene rides it in
+    vec2 d = q*vec2(ar, 1.); float r = length(d);
+    float front = e*1.45;
+    float w = exp(-pow((r - front)*8., 2.));
+    vec3 o2 = textureLod(uFreeze, uv + d/max(r, 1e-4)*w*.06*(1. + uBass), 0.).rgb;
+    vec3 col = mix(nw, o2, smoothstep(front - .03, front + .03, r));
+    return col + pal(r*.8 + uColorT)*w*.35*sp;
+  }
+  if(t == 16){                                              // kaleido fold: the old frame folds into a spinning kaleidoscope and dissolves
+    vec2 pp = q*vec2(ar, 1.); float a = atan(pp.y, pp.x), r = length(pp);
+    float seg = 6.2832/6.;
+    float af = abs(mod(a + e*1.1, seg) - seg*.5) + e*1.1;
+    vec2 k = vec2(cos(af), sin(af))*r*(1. - e*.35);
+    vec2 plain = rot(e*1.1)*pp*(1. - e*.35);
+    vec3 o2 = mix(textureLod(uFreeze, plain/vec2(ar, 1.) + .5, 0.).rgb, textureLod(uFreeze, k/vec2(ar, 1.) + .5, 0.).rgb, smoothstep(0., .5, x));
+    return mix(o2, nw, smoothstep(.35, 1., x));
+  }
+  if(t == 17){                                              // burn: the old frame burns away along glowing edges
+    vec2 pp = uv*vec2(ar, 1.);
+    float n = noise(pp*3.5 + 7.)*.65 + noise(pp*10.)*.35;
+    float th = x*1.3 - .15;
+    float edge = smoothstep(.07, 0., abs(n - th));
+    return mix(old, nw, step(n, th)) + pal(n*2. + uColorT)*edge*1.3*sp;
+  }
+  // 14 shatter: the old frame breaks into shards that fly outward
+  vec2 g = uv*vec2(ar, 1.)*5., gid = floor(g), gf = fract(g);
+  float md = 8.;
+  vec2 mid = vec2(0.);
+  for(int yy=-1; yy<=1; yy++) for(int xx=-1; xx<=1; xx++){
+    vec2 o = vec2(xx, yy);
+    vec2 hh = vec2(hash(gid + o), hash(gid + o + 11.));
+    float d = length(o + hh - gf);
+    if(d < md){ md = d; mid = gid + o + hh; }
+  }
+  float hs = hash(floor(mid));
+  float lt = clamp((x - hs*.4)/(1. - hs*.36), 0., 1.);
+  vec2 cc = mid/5./vec2(ar, 1.);
+  vec2 dirv = normalize(cc - .5 + 1e-3);
+  vec3 o2 = textureLod(uFreeze, cc + rot(-lt*(hs - .5)*2.)*(uv - cc - dirv*lt*lt*.5)/(1. + lt*.4), 0.).rgb;
+  return mix(o2, nw, smoothstep(.55, 1., lt));
+}
+void main(){ o = vec4(sceneMix(textureLod(uPrev, v_uv, 0.).rgb), 1.); }`;
 
 MV.POST_FRAG = `#version 300 es
 precision highp float;

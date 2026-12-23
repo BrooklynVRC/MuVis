@@ -213,7 +213,7 @@ At the top is the **Now / Next deck**: what's on, what comes next, and roughly w
 - **Hold (A)** keeps the current scene until you press it again. **Skip (Space)** switches to the next one right away; Shift+Space goes back.
 - **Swap** picks a different next scene. Click the countdown to jump to where the timing is set.
 - When you scroll a tab down, the deck shrinks to one row, so there's more room for settings.
-- **Clicking a scene** (top of the Scenes tab) either *shows it now* or *plays it next*. A scene that's still loading says so and appears as soon as it's ready. In a dance stream, a break never cuts in right after you pick a scene.
+- **Clicking a scene** (top of the Scenes tab) either *shows it now* or *plays it next*. A scene that's still loading says so and appears as soon as it's ready; nothing automatic takes its place while it loads. In a dance stream, a break never cuts in right after you pick a scene.
 
 - **Turn scenes off** (Scenes tab) marks scenes MuVis should never pick by itself. You can still open them by hand, and *Turn all on* brings them back.
 
@@ -354,7 +354,7 @@ desktop/          the desktop app (Electron): main.js and preload.js
 build/icon.png    app icon
 package.json      desktop app build settings (electron-builder)
 js/palette.js     palettes: named, harmony-based random, pulled from images (k-means in OKLab)
-js/shaders.js     GLSL: every scene, the media pipeline (two slots + transitions), feedback, post effects
+js/shaders.js     GLSL: every scene (one program each), photo and scene transitions (one small program per style), feedback, post effects
 js/audio.js       inputs and devices, channel routing, six-band analysis (auto/manual), onset detection (AudioWorklet), tempo + beat grid
 js/media.js       library, folders, slideshow, transitions, thumbnails, camera, screen capture
 js/renderer.js    WebGL2 setup, ping-pong feedback buffers, uniforms
@@ -362,3 +362,5 @@ js/app.js         parameters, randomness, UI, presets, OBS link, pop-out, render
 ```
 
 To add a scene, write a `vec3 sYourScene(vec2 p)` in `js/shaders.js` (`mediaP(p)` samples the media, `spec(x)` the spectrum), add a branch for it in `main()`, add an entry to `MV.SCENES`, and add its picture to `img/scenes.webp`.
+
+Keep scenes small: Windows' shader compiler pastes every function call in full, so a big helper called ten times is compiled ten times. Anything large that scenes share belongs in a pass of its own, like the transitions.

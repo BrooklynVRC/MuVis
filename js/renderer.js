@@ -91,32 +91,49 @@ MV.Renderer = (canvas, onError) => {
     if (!checkLinked(e.p, e.fs, MV.SCENES[n] ? MV.SCENES[n].name : 'scene ' + n)) { e.failed = true; return false; }
     wrap(e.p);
     gl.useProgram(e.p);
-    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
+    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uCover', 3); e.p.sampler('uPal', 5);
     e.p.sampler('uHist0', 9); e.p.sampler('uHist1', 10); e.p.sampler('uHist2', 11); e.p.sampler('uHist3', 12); e.p.sampler('uWho', 13); e.p.sampler('uCalm', 14); e.p.sampler('uMove', 15);
     e.ready = true;
     return true;
   }
 
-  // With parallel compile, every scene starts compiling right away in the background.
-  // Without it, the current scene compiles first and the rest warm up one at a time.
-  let warmAt = 0;
+  // Transitions are small programs of their own, one per style: 'MEDIA_FRAG' photo to photo, 'SX_FRAG' scene to scene.
+  const fx = {};
+  function fxPoll(kind, t) {
+    const e = fx[kind + t] || (fx[kind + t] = (() => { const fs = shader(gl.FRAGMENT_SHADER, MV[kind].replace('#version 300 es', '#version 300 es\n#define XT ' + t)); return { p: link(vs, fs), fs, ready: false, failed: false }; })());
+    if (e.ready || e.failed) return e.ready ? e.p : null;
+    if (par && !gl.getProgramParameter(e.p, par.COMPLETION_STATUS_KHR)) return null;
+    if (!checkLinked(e.p, e.fs, kind + ' ' + t)) { e.failed = true; return null; }
+    wrap(e.p); gl.useProgram(e.p);
+    e.p.sampler('uPrev', 0); e.p.sampler('uMedia', 1); e.p.sampler('uSpec', 2); e.p.sampler('uMediaB', 3); e.p.sampler('uPal', 5); e.p.sampler('uFreeze', 7);
+    e.ready = true;
+    return e.p;
+  }
+  // the style asked for, or a plain crossfade while that one is still being made
+  const fxGet = (kind, t) => fxPoll(kind, t) || fxPoll(kind, 0);
+  const FX = [['SX_FRAG', 0], ['MEDIA_FRAG', 0], ['MEDIA_FRAG', 99]];
+  for (let t = 1; t < 18; t++) { FX.push(['SX_FRAG', t]); if (t < 17) FX.push(['MEDIA_FRAG', t]); }
+
+  // Everything else gets ready in the background, a little at a time: transitions first (they're tiny), then the scenes
+  // you're most likely to see next (see first()), then the rest. A scene someone is waiting for goes ahead of all of it.
+  let warmAt = 0, urgent = -1, order = [];
+  const all = MV.SCENES.map((_, i) => i);
+  function first(list) { order = [...new Set([...list.filter(i => MV.SCENES[i]), ...all])]; }
+  first([]);
   function warmUp(now, current) {
-    if (par) {
-      // compile in the background, two at a time, so startup doesn't hog the CPU/GPU
-      let busy = 0;
-      for (let i = 0; i < MV.SCENES.length; i++) if (progs[i] && !progs[i].ready && !progs[i].failed && i !== current) { poll(i); if (!progs[i].ready) busy++; }
-      if (busy < 2 && now >= warmAt && isReady(current)) {
-        for (let i = 0; i < MV.SCENES.length; i++) if (!progs[i]) { start(i); warmAt = now + 150; break; }
-      }
-      return;
-    }
-    if (now < warmAt || !isReady(current)) return;
-    for (let i = 0; i < MV.SCENES.length; i++) {
-      if (!progs[i]) { poll(i); warmAt = now + 700; return; }
-    }
+    let busy = 0;
+    for (const i of all) if (progs[i] && !progs[i].ready && !progs[i].failed && i !== current) { poll(i); if (!progs[i].ready) busy++; }
+    for (const k in fx) if (!fx[k].ready && !fx[k].failed) { const m = /^(.*_FRAG)(\d+)$/.exec(k); fxPoll(m[1], +m[2]); if (!fx[k].ready) busy++; }
+    if (urgent >= 0 && progs[urgent] && !progs[urgent].ready && !progs[urgent].failed) return;
+    if (busy >= (par ? 2 : 1) || now < warmAt || !isReady(current)) return;
+    warmAt = now + (par ? 60 : 400);
+    const f = FX.find(([k, t]) => !fx[k + t]);
+    if (f) { fxPoll(f[0], f[1]); return; }
+    const n = order.find(i => !progs[i]);
+    if (n !== undefined) { if (par) start(n); else poll(n); }
   }
   // get a scene's program ready ahead of time (the one shown as "next")
-  function prepare(n) { if (n >= 0 && n < MV.SCENES.length && !isReady(n)) poll(n); }
+  function prepare(n) { if (n >= 0 && n < MV.SCENES.length && !isReady(n)) { urgent = n; poll(n); } }
   function sceneProgram(n) {
     if (poll(n)) { lastReady = n; return progs[n].p; }
     return lastReady >= 0 ? progs[lastReady].p : null;
@@ -182,7 +199,9 @@ MV.Renderer = (canvas, onError) => {
     return { t, f };
   }
 
-  let tg = [], cur = 0, tw = 0, th = 0, frz = null;
+  // mixT: two photos mid-transition as one picture. pat: the stand-in pattern. tmp: the new scene, before the transition is drawn over it
+  let tg = [], cur = 0, tw = 0, th = 0, frz = null, mixT = null, tmp = null, pat = null;
+  const PW = 640, PH = 360;   // the stand-in pattern is soft: a small one is plenty
   // 1x1 running average of brightness (ping-pong)
   const ema = [0, 1].map(() => {
     const t = tex();
@@ -211,9 +230,10 @@ MV.Renderer = (canvas, onError) => {
   // the world without the dancer (color) and where the dancer is (alpha), learned from the same copies;
   // where things moved lately; and one pixel that says whether the camera itself is moving
   let who = null, move = null, calm = null, whoI = 0, whoN = 0;
-  const pair = (w, h, mips) => [0, 1].map(() => {
+  const pair = (w, h, mips, n = 2, half = false) => Array.from({ length: n }, () => {
     const t = tex();
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     if (mips) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     const f = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
@@ -267,7 +287,8 @@ MV.Renderer = (canvas, onError) => {
     const w = Math.max(2, Math.round(W * s)), h = Math.max(2, Math.round(H * s));
     if (w !== tw || h !== th) {
       // carry the picture over (and the frozen frame a transition is using), so a size change is never seen
-      const old = tg.length ? { a: tg[cur], frz, w: tw, h: th } : null, all = tg.concat(frz ? [frz] : []);
+      const old = tg.length ? { a: tg[cur], frz, w: tw, h: th } : null, gone = tg.concat([frz, mixT, tmp].filter(Boolean));
+      mixT = tmp = null;
       tg = [target(w, h), target(w, h)];
       frz = target(w, h);
       cur = 0;
@@ -276,7 +297,7 @@ MV.Renderer = (canvas, onError) => {
         gl.blitFramebuffer(0, 0, old.w, old.h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
       }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-      all.forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
+      gone.forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
       tw = w; th = h;
     }
   }
@@ -291,29 +312,51 @@ MV.Renderer = (canvas, onError) => {
     const src = tg[cur], dst = tg[cur ^ 1];
     let out = src;
     if (sp) {
+      const bind = (u, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); };
+      const setAll = (p, over) => { p.set('R', tw, th); for (const k in sceneU) { const v = over && k in over ? over[k] : sceneU[k]; Array.isArray(v) ? p.set(k, ...v) : p.set(k, v); } };
+      const plain = !sceneU.uHasMedia, moving = sceneU.uHasMedia && sceneU.uHasB && sceneU.uXf < 1;
+      const mp = plain ? fxPoll('MEDIA_FRAG', 99) : moving ? fxGet('MEDIA_FRAG', Math.round(sceneU.uXType)) : null;
+      const xp = sceneU.uSx < 1 ? fxGet('SX_FRAG', Math.round(sceneU.uSxType)) : null;
+      if (plain && mp && !pat) pat = pair(PW, PH, false, 1)[0];
+      if (moving && mp && !mixT) mixT = pair(tw, th, false, 1, useHalf)[0];   // half floats: a flash goes past white
+      const pic = plain ? pat : mixT;
+      if (xp && !tmp) tmp = target(tw, th);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, specTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 2, gl.RED, gl.UNSIGNED_BYTE, spec);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f);
       gl.viewport(0, 0, tw, th);
+      bind(5, palTex); bind(1, mediaTex[texA]);
+      let over = null;
+      if (mp) {
+        bind(3, mediaTex[texB]);
+        if (plain) gl.viewport(0, 0, PW, PH);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, pic.f); gl.useProgram(mp); setAll(mp);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.viewport(0, 0, tw, th);
+        bind(1, pic.t);
+        // that picture is already placed and zoomed: the scene uses it as it is
+        over = { uAspA: tw / th, uFlipA: 0, uKBz: 1 / (sceneU.uMZoom * (1 + sceneU.uSub * sceneU.uMBass * .18)), uKBpan: [0, 0], uMRot: 0, uFit: 2, uMPix: 0 };
+      }
+      bind(0, src.t); bind(3, mediaTex[texA]);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, xp ? tmp.f : dst.f);
       gl.useProgram(sp);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texA]);
-      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, mediaTex[texB]);
-      gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, palTex);
-      gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, frz.t);
       if (scene >= 43) {
-        const live = hist && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
+        const live = hist && !mp && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
         for (let i = 0; i < 4; i++) {
           gl.activeTexture(gl.TEXTURE9 + i);
-          gl.bindTexture(gl.TEXTURE_2D, live ? hist[(histI - i * 2 + HN) % HN].t : mediaTex[texA]);
+          gl.bindTexture(gl.TEXTURE_2D, live ? hist[(histI - i * 2 + HN) % HN].t : mp ? pic.t : mediaTex[texA]);
         }
         [who, calm, move].forEach((x, i) => { gl.activeTexture(gl.TEXTURE13 + i); gl.bindTexture(gl.TEXTURE_2D, live ? x[whoI].t : mediaTex[texA]); });
         sp.set('uWhoOn', live ? 1 : 0);
       }
-      sp.set('R', tw, th);
-      for (const k in sceneU) { const v = sceneU[k]; Array.isArray(v) ? sp.set(k, ...v) : sp.set(k, v); }
+      setAll(sp, over);
+      sp.set('uAspC', sceneU.uAspA); sp.set('uFlipC', sceneU.uFlipA);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (xp) {   // the old scene turning into this one
+        gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); gl.useProgram(xp);
+        bind(0, tmp.t); bind(7, frz.t); setAll(xp);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
       cur ^= 1;
       out = dst;
     }
@@ -346,5 +389,5 @@ MV.Renderer = (canvas, onError) => {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  return { gl, mediaTex, resize, draw, prepare, recordHistory, clearTrails, isReady, failed, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
+  return { gl, mediaTex, resize, draw, prepare, first, recordHistory, clearTrails, isReady, failed, setPalette, setOverlay, freeze, get parallel() { return !!par; } };
 };
