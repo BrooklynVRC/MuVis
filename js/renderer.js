@@ -83,7 +83,7 @@ MV.Renderer = (canvas, onError) => {
   let lastReady = -1;
   function start(n) {
     if (progs[n]) return progs[n];
-    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n + '\n#define PHOTO ' + (MV.SCENES[n].m ? 1 : 0) + '\n#define SOFT ' + (MV.SCENES[n].soft ? 1 : 0)));
+    const fs = shader(gl.FRAGMENT_SHADER, MV.SCENE_FRAG.replace('#version 300 es', '#version 300 es\n#define SCENE ' + n + '\n#define PHOTO ' + (MV.SCENES[n].m ? 1 : 0) + '\n#define SOFT ' + (MV.SCENES[n].soft ? 1 : 0) + '\n#define SEES ' + (MV.SCENES[n].sees || MV.SCENES[n].past ? 1 : 0)));
     return (progs[n] = { p: link(vs, fs), fs, ready: false, failed: false });
   }
   function poll(n) {

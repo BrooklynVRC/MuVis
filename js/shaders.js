@@ -67,14 +67,14 @@ MV.SCENES = [
 // extra tags on older scenes (used by the scene pools)
 MV.SCENES[1].tags = ['space']; MV.SCENES[4].tags = ['space']; MV.SCENES[7].tags = ['space'];
 MV.SCENES[19].tags = ['op']; MV.SCENES[23].tags = ['op'];
-// scenes that need to know where you are (the renderer then feeds them your silhouette)
-MV.SCENES.forEach((s, i) => { s.sees = i === 29 || (i >= 43 && !s.chat); });
 
 // scenes where someone dancing in the footage stays easy to see
 // (dance: 2 = made for it, 1 = works well; clr: the clean footage can be blended in without doubling up)
 // They make up the "Stream" group and everything the stream plays. Scan Lines, Datamosh, tunnels and mirrors are left out: you can't follow the dancing in them.
 [2, 6, 12, 14, 18, 19, 20, 21, 22, 25, 28, 29, 32, 36].forEach(i => { MV.SCENES[i].dance = 1; MV.SCENES[i].clr = true; });
 [13, 15, 23, 26, 31, 38].forEach(i => { MV.SCENES[i].dance = 1; });
+// scenes that need to know where you are (the renderer then feeds them your silhouette)
+MV.SCENES.forEach(s => { s.sees = !!s.dance; });
 // heavier scenes for the breaks: abstract enough that nobody has to be dancing
 MV.HEAVY = [0, 1, 4, 7, 8, 9, 11, 16, 17, 27, 30, 34, 37];
 // glitch, film and tape effects (their own filter in the Scenes tab)
@@ -111,7 +111,7 @@ uniform float uClear;          // stream: how clearly the footage shows (0..1)
 uniform float uYouOn;          // stream: 1 = you're dancing, so keep you in frame
 uniform sampler2D uHist0, uHist1, uHist2, uHist3;   // small copies of the footage from a moment ago
 uniform float uFb, uFbZoom, uFbRot, uFbHue, uWarp, uMediaMix, uMediaLayer, uMediaDisp, uBlend;
-uniform float uPump;         // the deep bass as a slow, soft swell times the Bounce setting (0..1): the only thing that zooms the picture
+uniform float uPump;         // the bounce: how far the kick zooms the picture right now (0 .. about .16). The only thing that zooms it
 uniform float uKal, uColorT, uIterJ, uIterM, uIterK, uZoom, uRot, uFn;
 uniform vec2 uC, uCenter, uK;
 uniform sampler2D uPal;   // 256x1 looping palette gradient
@@ -435,7 +435,7 @@ vec3 sMosaic(vec2 p){
   vec2 id = floor(g), f = fract(g) - .5;
   float h = hash(id);
   float s = spec(h*.8);
-  float pop = 1. + uBeat*.08*step(.6, h);
+  float pop = 1. + uBeat*.14*step(.6, h);
   f *= pop;
   vec3 part = mediaP((id + .5)/(n*.5) + f*(2./n)*(1. - s*.4));
   vec3 mini = mediaP(f*2.*vec2(R.x/R.y,1.)*.98);
@@ -533,7 +533,7 @@ vec3 sHalftone(vec2 p){
 // a worn party tape: tracking wobble, color bleed, light leaks and a PLAY badge
 float glyph(vec2 q, int bits){ ivec2 g = ivec2(floor(q*5.)); if(g.x < 0 || g.x > 4 || g.y < 0 || g.y > 4) return 0.; return float((bits >> (g.y*5 + 4 - g.x)) & 1); }
 vec3 sVHS(vec2 p){
-  vec2 uv = v_uv;
+  vec2 uv = (v_uv - .5)/(1. + uPump) + .5;
   float line = floor(uv.y*240.);
   float w = wave(uv.y)*.025*(.3 + uLevel*2.);
   float track = step(.982 - uBeat*.06, hash(vec2(line*.1, floor(T*15.))))*(hash(vec2(line, floor(T*30.))) - .5)*.25;
@@ -774,7 +774,7 @@ vec3 sLED(vec2 p){
 vec3 sPrism(vec2 p){
   vec2 u = rot(.32 + sin(T*.07)*.12)*p;
   float x = u.x*1.15 + T*.05, i = floor(x), f = fract(x) - .5, h = hash(vec2(i, 4.));
-  float bend = (f*.13 + (h - .5)*.07)*(1. + uPump*.4)*(1. - uYouOn*.35), lens = f*f*f*f*f*4.*(1. - uYouOn*.6);
+  float bend = (f*.13 + (h - .5)*.07)*(1. + uPump*2.)*(1. - uYouOn*.35), lens = f*f*f*f*f*4.*(1. - uYouOn*.6);
   vec2 dir = rot(-.32)*vec2(1., 0.);
   vec3 c = vec3(0.), ws = vec3(0.);
   for(int k=0; k<8; k++){                                                                // eight wavelengths, each bent a little more
@@ -822,7 +822,7 @@ vec3 sBokeh(vec2 p){
   c += vec3(1., .16, .05)*ha*1.9;                                                        // light scattering in the film base
   float n = fbm(vec2(p.x*.55 - T*.21, p.y*.4 + T*.09)), n2 = noise(vec2(p.y*1.3 + T*.33, T*.21));
   float sd = sin(T*.13), side = p.x/ar*sign(sd);                                         // it fades out before it comes in from the other side
-  float L = smoothstep(.15, 1.25, side + (n - .45)*1.5 + n2*.25)*(.5 + uBass*.4 + uMid*.2)*smoothstep(.02, .3, abs(sd));
+  float L = smoothstep(.15, 1.25, side + (n - .45)*1.5 + n2*.25)*(.52 + uBass*.24 + uMid*.18)*smoothstep(.02, .3, abs(sd));
   float sw = (uBarT*1.05 - .55)*ar*1.1; L += exp(-pow((p.x - sw + p.y*.25 + (n - .5)*1.2)*1.5, 2.))*smoothstep(0., .5, uBarT)*smoothstep(2.4, 1.2, uBarT)*(.3 + uLift*.3);   // a burn rolls across on the bar
   c = 1. - (1. - min(c, 1.))*(1. - min(vec3(L*1.5, L*L*.95, L*L*L*.55), 1.));
   float sx = (hash(vec2(floor(fr*.2), 5.)) - .5)*1.8*ar, sc = smoothstep(2.2/R.y, 0., abs(p.x - sx - .004*sin(p.y*5. + fr)))*step(.45, hash(vec2(floor(fr*.2), 8.)))*step(.3, noise(vec2(p.y*3., fr)));
@@ -850,7 +850,7 @@ vec3 sTriMirror(vec2 p){
 // fisheye lens with color fringing at the edges and lens rings
 vec3 sFisheye(vec2 p){
   float r = length(p);
-  vec2 q = rot(sin(T*.21)*.16)*p*(1. + (1.1 + uPump*.3)*r*r)*.55;
+  vec2 q = rot(sin(T*.21)*.16)*p*(1. + (1.1 + uPump*2.)*r*r)*.55;
   float ca = .004 + .045*r*r*r + uBeat*.006;
   vec3 c = vec3(mediaP(q*(1. + ca)).r, mediaP(q).g, mediaP(q*(1. - ca)).b);
   float rings = sin(r*26. - T*3.)*.5 + .5;
@@ -1084,7 +1084,7 @@ vec3 sVinyl(vec2 p){
   float seg = floor(ra*96.), sv = spec(abs(seg/96. - .5)*1.5 + .02);
   c += A*step(.3, fract(ra*96.))*step(h*1.02, rl)*step(rl, h*1.02 + .02 + sv*.34)*(.6 + sv*.7);      // spectrum bars around the record
   vec2 c2 = c1 + vec2(h*(1.02 + .06*sin(T*.21)), 0.);
-  float rr = h*.96*(1. + uPump*.03);
+  float rr = h*.96*(1. + uPump*.4);
   // record
   vec2 d = p - c2; float r = length(d);
   float spin = T*2.4*(.7 + uLevel*.5);
@@ -1121,7 +1121,7 @@ vec3 sFloat(vec2 p){
   vec3 c = (coverTex(bq) + coverTex(bq + vec2(.07, .03)) + coverTex(bq - vec2(.05, .06)) + coverTex(bq + vec2(-.06, .05)))*.25;
   c = rich(c)*.42*(1. - .2*length(p));
   c += rich(pal(uColorT + .1))*exp(-length(p - vec2(-1.25 + sin(T*.17)*.3, .5))*1.5)*(.26 + uMid*.35) + rich(pal(uColorT + .5))*exp(-length(p - vec2(1.25 + cos(T*.13)*.3, .1))*1.5)*(.26 + uBass*.4);   // two soft lights
-  float s = .62*(1. + uPump*.08);
+  float s = .62*(1. + uPump*.8);
   vec2 cc = vec2(0., .1 + sin(T*.5)*.025);
   vec2 q = p - cc;
   float w = 1. + q.x*sin(T*.23)*.22 + q.y*sin(T*.31)*.16;
@@ -1147,8 +1147,8 @@ vec3 sFloat(vec2 p){
 #endif
 
 // ---------- stream scenes: the dancer stays readable, effects happen around the movement ----------
-#if SCENE >= 43 || SCENE == 17 || SCENE == 29
 vec2 toSuv(vec2 p){ return p/vec2(R.x/R.y, 1.)*.5 + .5; }
+#if SEES == 1
 // a small copy of the footage from a moment ago (0 = just now .. 3 = about half a second)
 vec3 past(int i, vec2 suv){
   if(uHasMedia < .5) return mediaT(suv);
@@ -1206,7 +1206,7 @@ vec3 sRing(vec2 p){
   float row = floor(px.y/cs.y), jump = step(.965 - uBeat*.06, hash(vec2(row, fr)))*floor((hash(vec2(row, fr + 3.)) - .5)*14.);   // a line slips now and then
   px.x += jump*cs.x;
   vec2 id = floor(px/cs), f = floor((px - id*cs)/u);
-  vec2 cp = ((id + .5)*cs/R*2. - 1.)*vec2(R.x/R.y, 1.);
+  vec2 cp = ((id + .5)*cs/R*2. - 1.)*vec2(R.x/R.y, 1.)/(1. + uPump);
   vec3 m = mediaP(cp); float l = clamp(lum(m)*.55 + max(m.r, max(m.g, m.b))*.6, 0., 1.);
   vec4 s_ = uYouOn > .5 ? sil(toSuv(cp)) : vec4(0.);
   float me = smoothstep(.35, .6, s_.x), hit = uYouOn*uWhoOn*(1. - busy())*smoothstep(.003, .02, textureLod(uSil, vec2(.5), 9.).x);   // hit: MuVis knows where you are
@@ -1374,7 +1374,7 @@ vec3 sLaser(vec2 p){
   vec2 suv = toSuv(p);
   vec3 now = mediaRaw(suv), m = grade(now);
   float ar = R.x/R.y, me = you(suv, now), n = floor(uStep*.25), k = mod(n, 3.);
-  float open = k < .5 ? .13 : k < 1.5 ? .52 : .30, o0 = k < .5 ? .30 : k < 1.5 ? .13 : .52; open = mix(o0, open, 1. - exp(-uBarT*2.))*(1. + uBass*.18);
+  float open = k < .5 ? .13 : k < 1.5 ? .52 : .30, o0 = k < .5 ? .30 : k < 1.5 ? .13 : .52; open = mix(o0, open, 1. - exp(-uBarT*2.))*(1. + uBass*.30);
   float sw = sin(T*.55)*.34, hz = .35 + 1.05*noise(p*vec2(1.5, 2.4) + vec2(T*.25, -T*.09))*(.55 + .6*noise(p*6. - vec2(T*.2, T*.31)));   // drifting haze
   float L = laserFan(p, vec2(-ar*.62, 1.08), 2.72 + sw, open, 13., step(1.5, k)) + laserFan(p, vec2(ar*.62, 1.08), -2.72 - sw, open, 13., step(1.5, k));
   L += laserFan(p, vec2(0., 1.12), PI + sin(T*.38)*.5, open*.8, 9., 1.)*.8*smoothstep(.2, .7, uLift + uBass*.5);
@@ -1408,7 +1408,7 @@ vec3 sHolo(vec2 p){
   for(int y=-1; y<=1; y++) for(int x=-1; x<=1; x++){
     vec2 id = id0 + vec2(x, y); vec3 t = track(id); if(t.z < .5) continue;
     float h = hash(id*3.1 + floor(uStep*.5)), h2 = hash(id*5.3 + 1.);
-    vec2 r = (suv - t.xy)*ar, hs = vec2(.026 + h2*.055, .026 + hash(id*7.7)*.05)*(1. + uBeat*.06);
+    vec2 r = (suv - t.xy)*ar, hs = vec2(.026 + h2*.055, .026 + hash(id*7.7)*.05)*(1. + uBeat*.12);
     vec2 b = abs(r) - hs; float bx = max(b.x, b.y);
     if(bx < 0. && h < .22) hot = 1.;
     ink = max(ink, smoothstep(px*1.5, px*.5, abs(bx))*(h < .22 ? 1. : .85));
@@ -1510,7 +1510,7 @@ vec3 sBig(vec2 p){
   float n = 58.; vec2 id = floor(w*n), f = fract(w*n) - .5, c = (id + .5)/n;
   float sd = c.x < 0. ? -1. : 1.; vec2 sc = vec2(abs(c.x) - ar*.62, c.y - .16);            // a tall screen on either side
   float on = step(max(abs(sc.x) - ar*.30, abs(sc.y) - .72), 0.); sc.x *= sd;
-  float shot = mod(floor(uStep*.25) + step(0., sd), 3.), zm = (shot < .5 ? 2.0 : shot < 1.5 ? 1.05 : 2.9) + uPump*.12;   // each screen shows another shot, swapped on the bar
+  float shot = mod(floor(uStep*.25) + step(0., sd), 3.), zm = (shot < .5 ? 2.0 : shot < 1.5 ? 1.05 : 2.9)*(1. + uPump*.6);   // each screen shows another shot, swapped on the bar
   vec2 fc = shot < .5 ? vec2(0., .28) : shot < 1.5 ? vec2(0., -.02) : vec2(.05*sin(T*.4), .36);
   vec3 h = grade(past(sd > 0. ? 2 : 1, toSuv(sc/zm + fc)));
   float l = lum(h);
@@ -1597,7 +1597,7 @@ vec3 sFrame(vec2 p){
   float me = you(suv, now)*(1. - busy()), px = 2./R.y;                      // the window itself is the safe place
   vec2 b = abs(p);
   float oc = max(max(b.x*1.18, b.y*.8), (b.x + b.y)*.72);                 // an eight-sided window
-  float win = .74 + uPump*.06;
+  float win = .74 + uPump*.35;
   float r = length(p), a = atan(p.y, p.x) + T*.07;
   float n = 12., s = TAU/n, k = mod(a, s), id = floor(a/s);
   k = abs(k - s*.5);
@@ -1627,7 +1627,12 @@ void main(){
   p += uWarp*.12*vec2(sin(p.y*3. + T*.9), cos(p.x*3. + T*1.1))*(.25 + uMidBass*1.3);   // mid-bass bends the fluid scenes; straight things stay straight
 #endif
   p = rot(uRot)*p;
-  p /= 1. + uPump*.2;                                                                  // the bounce
+  p /= 1. + uPump;                                                                     // the bounce
+  vec2 pb = p0/(1. + uPump);                                                             // the same for scenes that never turn
+  float me_ = 0.;                                                                        // stream: is this pixel you?
+#if SEES == 1 && SCENE != 17
+  if(uYouOn > .5){ vec2 su = toSuv(p); me_ = you(su, mediaRaw(su)); }
+#endif
 
   vec3 c;
 #if SCENE == 0
@@ -1637,7 +1642,7 @@ void main(){
 #elif SCENE == 2
   c = sTunnel(p);
 #elif SCENE == 3
-  c = sHalo(p0);
+  c = sHalo(pb);
 #elif SCENE == 4
   c = sKali(p);
 #elif SCENE == 5
@@ -1701,9 +1706,9 @@ void main(){
 #elif SCENE == 34
   c = sStars(p);
 #elif SCENE == 35
-  c = sAurora(p0/(1. + uPump*.08));   // horizon scenes stay upright
+  c = sAurora(p0/(1. + uPump*.7));   // horizon scenes stay upright
 #elif SCENE == 36
-  c = sSynth(p0/(1. + uPump*.08));   // horizon scenes stay upright
+  c = sSynth(p0/(1. + uPump*.7));   // horizon scenes stay upright
 #elif SCENE == 37
   c = sInk(p);
 #elif SCENE == 38
@@ -1711,7 +1716,7 @@ void main(){
 #elif SCENE == 39
   c = sLava(p);
 #elif SCENE == 40
-  c = sRidges(p0/(1. + uPump*.08));   // horizon scenes stay upright
+  c = sRidges(p0/(1. + uPump*.7));   // horizon scenes stay upright
 #elif SCENE == 41
   c = sVinyl(p0);
 #elif SCENE == 42
@@ -1729,17 +1734,17 @@ void main(){
 #elif SCENE == 48
   c = sLaser(p);
 #elif SCENE == 49
-  c = sHolo(p0);
+  c = sHolo(pb);
 #elif SCENE == 50
-  c = sCut(p0);
+  c = sCut(pb);
 #elif SCENE == 51
   c = sConfetti(p);
 #elif SCENE == 52
-  c = sBig(p0);
+  c = sBig(pb);
 #elif SCENE == 53
   c = sPower(p);
 #elif SCENE == 54
-  c = sLake(p0);
+  c = sLake(pb);
 #elif SCENE == 55
   c = sFrame(p);
 #endif
@@ -1758,13 +1763,13 @@ void main(){
 #endif
 
 #if SCENE < 43 && SCENE != 29
-  // stream: keep the dancer readable by blending the clean footage back in
-  if(uClear > .001 && uHasMedia > .5) c = mix(c, max(mediaP(p), c*.35), uClear*.6);
+  // stream: the clean footage comes back on you; the world keeps nearly all of the effect
+  if(uClear > .001 && uHasMedia > .5) c = mix(c, max(mediaP(p), c*.35), uClear*(.08 + .62*me_));
 #endif
 
   // raw media layer on top
   if(uHasMedia > .5 && uMediaLayer > .001){
-    vec2 mp = kal(p0, uKal)/(1. + uPump*.16);
+    vec2 mp = kal(p0, uKal)/(1. + uPump);
     vec3 m = mediaP(mp);
     int bm = int(uBlend + .5);
     vec3 b;
@@ -1796,7 +1801,7 @@ void main(){
   }
   vec3 prev = textureLod(uPrev, fp + .5, 0.).rgb;
   prev = hueRot(prev, uFbHue);
-  prev = max(prev*uFb - .003, 0.);
+  prev = max(prev*uFb*(1. - me_*.92) - .003, 0.);          // on a stream the trails run behind you, not over you
   prev = mix(prev, min(prev*prev*1.25, prev), uCrisp);   // dim trail edges fade first, so colors don't smear together
   c = max(c, prev);
 
@@ -1980,6 +1985,7 @@ in vec2 v_uv;
 out vec4 o;
 uniform sampler2D uTex, uPal, uOv;
 uniform vec2 R;
+uniform float uKalN, uKalA, uKalWin, uBend; // kaleidoscope: slices (1 = off), turn, size of the clear window around you; bend: hand-set Warp
 uniform float uChroma, uHue, uVign, uMirror, uInvert, uBeat, uFlash, uPoster, uHigh, uGlow, uGrain, uAlpha, uTime, uBright, uVib, uPunch;
 uniform float uMono, uMonoHard;            // black & white
 uniform float uLimit, uMaxLod;             // brightness limiter (uses the frame's average brightness)
@@ -2001,7 +2007,24 @@ void main(){
   int m = int(uMirror + .5);
   if(m == 1 || m == 3) uv.x = .5 - abs(uv.x - .5);
   if(m == 2 || m == 3) uv.y = .5 - abs(uv.y - .5);
-  vec2 d = (uv - .5)*uChroma*(.007 + uBeat*.009 + uHigh*.005)*(1. - uMono);
+  float shade = 1., ar_ = R.x/R.y;
+  if(uKalN > 1.5){
+    vec2 p = (uv*2. - 1.)*vec2(ar_, 1.), b = abs(p);
+    float oc = max(max(b.x*.94, b.y*.8), (b.x + b.y)*.63) - uKalWin;                      // an eight-sided window that stays clear
+    if(oc > 0. || uKalWin < .01){
+      float s = 6.28318530718/uKalN, a = abs(mod(atan(p.y, p.x) + uKalA + s*.5, s) - s*.5), l = length(p);
+      // the slices look sideways: with a window that's the lights and the world beside you, without one it starts from the middle
+      vec2 q = l*vec2(cos(a), sin(a))*.9 + vec2(.08*sin(uKalA*1.7), .10*cos(uKalA*1.3) + (uKalWin > .01 ? .12 : 0.));
+      uv = q/vec2(ar_, 1.)*.5 + .5; uv = 1. - abs(1. - mod(uv, 2.));
+      shade = uKalWin < .01 ? 1. : smoothstep(0., .05, oc)*.55 + .45;                      // the window's shadow on the mirrors
+    }
+  }
+  if(uBend > .001){
+    vec2 p = (uv*2. - 1.)*vec2(ar_, 1.);
+    uv += uBend*vec2(sin(p.y*3. + uTime*.9), cos(p.x*3. + uTime*1.1))*vec2(1./ar_, 1.);
+    uv = 1. - abs(1. - mod(uv + 2., 2.));
+  }
+  vec2 d = (uv - .5)*uChroma*(.007 + uBeat*.016 + uHigh*.006)*(1. - uMono);
   vec3 c = vec3(textureLod(uTex, uv + d, 0.).r, textureLod(uTex, uv, 0.).g, textureLod(uTex, uv - d, 0.).b);
   if(uGlow > .001){
     vec3 g = vec3(0.);
@@ -2018,7 +2041,7 @@ void main(){
     c *= mix(1., clamp(.42/max(al, .01), .45, 1.), uLimit);
   }
   c = hueRot(c, uHue);
-  c *= uBright;
+  c *= uBright*shade;
   // vibrance: lifts dull, greyish colors the most and leaves vivid ones alone
   c = max(c, 0.);
   float l = lum(c);

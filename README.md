@@ -152,7 +152,9 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 
 **Sharp footage:** footage comes in at up to 1440p (Media → Live footage → More options → *Live picture size*), and scenes that show you directly are drawn close to full size even when the computer is busy. Auto quality lowers the abstract scenes first.
 
-- **How clear you are** trades effects for cleaner footage. **Hide my footage during breaks** keeps you off screen while you rest.
+- **How clear you are** trades effects on you for cleaner footage; the world around you keeps its effects. More Intensity brings more effect onto you too.
+- **Every slider works while you stream.** Kaleidoscope, Warp, Trails, Pixelate, Mirror and Spin do what you set them to. The kaleidoscope (and the Kaleido rave vibe) goes around you, with a clear window in the middle that gets smaller as you turn down *How clear you are*.
+- **Hide my footage during breaks** keeps you off screen while you rest.
 - **From inside any app** (desktop app): Ctrl+Alt+X break, Ctrl+Alt+C chat, Ctrl+Alt+N next scene.
 - **If the footage drops out,** or the graphics driver resets, effects keep running or come right back. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
 - Pop out the controls and pin that window in a VR desktop overlay to see what's on and what's next while you dance.
@@ -229,7 +231,7 @@ The tabs: **Show** (intensity, scene changes, your looks, vibes, stream) · **Sc
 
 Each card shows its main settings. **More options** opens the rest, **Reset** puts that card back, and the magnifier (**/**) finds any setting, scene or vibe by name. To see everything all the time, turn on *Always show every option* in Output.
 
-**Intensity** is one knob for flashes, warping, glow, color split and chaos together. **Bounce** next to it is how much the picture pumps with the bass: 0 holds still. Calm vibes and streams bounce less by themselves.
+**Intensity** is one knob for flashes, warping, glow, color split and chaos together. **Bounce** next to it is how hard the picture pumps on the kick: 0 holds still. Calm vibes sway more slowly.
 
 ## Vibes
 

@@ -57,13 +57,13 @@
     secN:       { g: 'paceS',  label: 'Every',          min: 3, max: 180, v: 20, step: 1 },
     chaos:      { g: 'random', label: 'Chaos',          h: 'Small random changes on the beat. 0 = steady.', min: 0, max: 1, v: .35 },
     power:      { g: 'power',  label: 'Intensity',         h: 'One knob for everything: flashes, warping, glow, color split and chaos.', min: 0, max: 1, v: .5 },
-    bounce:     { g: 'bounce', label: 'Bounce',            h: 'How much the picture pumps with the bass. 0 = it holds still.', min: 0, max: 1, v: .3 },
+    bounce:     { g: 'bounce', label: 'Bounce',            h: 'How hard the picture pumps on the kick. 0 = it holds still.', min: 0, max: 1, v: .3 },
     danceSecs:  { g: 'stage2', label: 'Time on you',       h: 'Roughly how long you stay in view.', min: 20, max: 400, v: 120, step: 5, adv: 1 },
     breakSecs:  { g: 'stage2', label: 'Break length',      h: 'Roughly how long a break lasts.', min: 10, max: 180, v: 35, step: 5, adv: 1 },
     clear:      { g: 'stage',  label: 'How clear you are', h: 'Left = more effects on you. Right = cleaner footage.', min: 0, max: 1, v: .65 },
     speed:      { g: 'motion', label: 'Motion speed',   h: 'Overall animation speed.', min: 0, max: 3, v: 1 },
     warp:       { g: 'motion', label: 'Warp',           h: 'Bends and ripples the whole picture.', min: 0, max: 2, v: .3, rand: [0, .7] },
-    kal:        { g: 'motion', label: 'Kaleidoscope',   h: 'Number of mirrored slices. 1 = off.', min: 1, max: 16, v: 1, step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
+    kal:        { g: 'motion', label: 'Kaleidoscope',   h: 'Number of mirrored slices, in any scene. 1 = off. While you stream they go around you.', min: 1, max: 16, v: 1, step: 1, randFn: () => Math.random() < .75 ? 1 : pick([3, 4, 5, 6, 8, 12]) },
     detail:     { g: 'motion', label: 'Fractal detail', h: 'Finer fractal edges. Costs performance.', min: 0, max: 1, v: .5, adv: 1 },
     slideSecs:  { g: 'show',   label: 'Seconds per photo', h: 'For Every few seconds.', min: 1, max: 60, v: 8, step: .5 },
     slideBeats: { g: 'show',   label: 'Beats per photo',   h: 'For Every few beats.', min: 1, max: 64, v: 16, step: 1 },
@@ -667,7 +667,8 @@
       p.t = clamp(t, p.min, p.max);
     }
     if (V.randPal && !HAND.has('palMode') && PAL.mode === 'random' && Math.random() < c * .06 * amt) newPalette(true);
-    if (mode !== 'gentle' && !P.kal.locked && !P.kal.mine && Math.random() < c * .05 * amt) { sceneTransition(.6); P.kal.t = P.kal.v = P.kal.randFn(); }
+    // the number of slices only changes by itself where a kaleidoscope belongs: in Kaleido rave, or in your own mix
+    if (mode !== 'gentle' && vibeKal() !== 1 && !P.kal.locked && !P.kal.mine && Math.random() < c * .05 * amt) { sceneTransition(.6); P.kal.t = P.kal.v = vibeKal() > 1 ? pick([4, 6, 8, 10, 12]) : P.kal.randFn(); }
     if (S.scene === 11 && Math.random() < c * .1) { sceneTransition(.5); S.fn = Math.floor(Math.random() * 5); }
     if (mode === 'wild' && Math.random() < c * .035) autoScene('chaos');
   }
@@ -808,7 +809,7 @@
   // `grp` sorts them from calm to wild in the panel; `dance`: the vibe's own scenes while you're streaming (Scenes while you're on).
   const VIBES = {
     'Stream': { grp: 'Stream', d: 'Every scene where your dancing stays easy to see', scenes: null, pals: ['Neon', 'Signal', 'Cobalt', 'Violet hour', 'Sunset', 'Berry', 'Infrared', 'Midnight', 'Sakura', 'Synthwave'], sx: [10, 11, 9, 13, 12, 6, 16], mx: ['Morph', 'Glitch slice', 'Chroma warp', 'Bitshift'], beats: 16, match: false,
-      s: { P: { smooth: .6, sxTime: 1.2, speed: .9, chaos: .2, fb: .6, crisp: .6, glow: .36, chroma: .14, flash: .08, mFlash: .08, warp: .15, colorSpeed: .08, tint: .22, punch: .5, vib: .45, grain: .06, kal: 1, autoN: 24, limit: .74 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0, order: 'shuffle', pool: 'stream' } } },
+      s: { P: { smooth: .6, sxTime: 1.2, speed: 1, chaos: .35, fb: .75, crisp: .55, glow: .48, chroma: .34, flash: .2, mFlash: .15, warp: .3, colorSpeed: .14, tint: .3, punch: .58, vib: .5, grain: .08, kal: 1, autoN: 24, limit: .78 }, V: { chaosMode: 'beat', auto: 'timer', mirror: 0, order: 'shuffle', pool: 'stream' } } },
     'Chill': { grp: 'Calm', dance: [54, 45, 13, 21, 43], d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Aurora', 'Midnight'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.25, bpm: 78, b: 0.4 },
       s: { P: { smooth: .85, sxTime: 3, speed: .55, chaos: .12, fb: .88, crisp: .55, glow: .3, chroma: .05, flash: .05, mFlash: .05, warp: .55, colorSpeed: .06, punch: .3, vib: .45, grain: .05, kal: 1, autoN: 24, limit: .7 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
     'Dreamy': { grp: 'Calm', dance: [54, 22, 21, 43], d: 'Soft haze, film light and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Haze', 'Sakura', 'Violet hour'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
@@ -842,6 +843,7 @@
   };
   const VB = { name: null };   // the vibe that's on (its look anchors randomness)
   const vibeDef = () => VB.name && VIBES[VB.name];
+  const vibeKal = () => (VB.name && VIBES[VB.name] ? VIBES[VB.name].s.P.kal || 1 : 0);   // 0 = no vibe is on
   function applyVibe(name, quiet, keepMatch) {
     const vb = VIBES[name], v = vb.s, start = name === 'Stream' && !DS.on;
     VB.name = name;
@@ -852,7 +854,7 @@
     if (!keepMatch && V.match) setSel('match', false);
     const st = Object.assign({ app: 'muvis', instant: false }, v, {
       V: Object.assign({ mono: false, strobe: 'off', sceneX: 'auto', chaosMode: 'beat', order: DS.on ? 'shuffle' : 'random', beatAct: 'none', advance: 'auto' }, { pool: vb.scenes ? 'vibe' : 'auto' }, vb.pals ? { palMode: 'preset' } : {}, v.V),
-      P: Object.assign({ crisp: .4, limit: .7, smooth: .5, fbZoom: 1.012, fbRot: .004, mediaDisp: 0, vign: .35, grain: .1, tint: .25, warp: .5, mSat: 1, mContrast: 1, mBright: 0, hue: 0, poster: 0 }, v.P),
+      P: Object.assign({ kal: 1, crisp: .4, limit: .7, smooth: .5, fbZoom: 1.012, fbRot: .004, mediaDisp: 0, vign: .35, grain: .1, tint: .25, warp: .5, mSat: 1, mContrast: 1, mBright: 0, hue: 0, poster: 0 }, v.P),
     });
     if (!keepMatch) {   // you picked a vibe: start clean (but the order you chose is yours)
       const ord = HAND.has('order') && !(v.V && v.V.order);
@@ -1743,7 +1745,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
 
   // ================= STATE: save / presets / OBS link =================
   function snapshot(kind) {
-    const o = { app: 'muvis', v: 2, P: {}, V: {}, scene: S.want >= 0 ? S.want : S.scene, palName: PAL.name, palStops: PAL.tgt, locked: [], mine: [], vibe: VB.name };
+    const o = { app: 'muvis', v: 3, P: {}, V: {}, scene: S.want >= 0 ? S.want : S.scene, palName: PAL.name, palStops: PAL.tgt, locked: [], mine: [], vibe: VB.name };
     for (const k in P) {
       if (kind === 'look' && (P[k].g === 'audio' || P[k].g === 'bands' || P[k].g === 'ov')) continue;
       if (kind === 'look' && k === 'scale') continue;
@@ -1759,6 +1761,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (!o || o.app !== 'muvis') return false;
     if ('vibe' in o) { VB.name = VIBES[o.vibe] ? o.vibe : null; qa('#vibes .vibe').forEach(b => b.classList.toggle('on', b.dataset.vibe === VB.name)); }
     for (const k in o.P || {}) if (P[k]) { const v = clamp(+o.P[k], P[k].min, P[k].max); P[k].t = v; if (o.instant !== false || P[k].step >= 1) P[k].v = v; }
+    if (!(o.v >= 3) && o.P && 'kal' in o.P && !(o.mine || []).includes('kal') && !(vibeKal() > 1)) P.kal.t = P.kal.v = 1;   // saved before 2.6.1, when this number changed by itself without doing anything in most scenes
     if (o.locked) for (const k in P) { P[k].locked = o.locked.includes(k); P[k].mine = (o.mine || []).includes(k); }
     if (o.hand) { HAND.clear(); o.hand.forEach(k => HAND.add(k)); }
     if (MV.Palette.known(o.palName)) PAL.name = MV.Palette.known(o.palName);
@@ -1965,7 +1968,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     else if (k === 'escape') setClean(false);
     else if (k === '.') MV.Media.next();
     else if (k === ',') MV.Media.prev();
-    else if (k === 'k') { sceneTransition(.5); const o = [1, 2, 3, 4, 6, 8, 12]; const i = o.indexOf(Math.round(P.kal.v)); P.kal.v = P.kal.t = o[(i + 1) % o.length]; toast('Kaleidoscope ×' + P.kal.v); }
+    else if (k === 'k') { sceneTransition(.5); const o = [1, 2, 3, 4, 6, 8, 12]; const i = o.indexOf(Math.round(P.kal.v)); P.kal.v = P.kal.t = o[(i + 1) % o.length]; P.kal.mine = true; toast('Kaleidoscope ×' + P.kal.v); }
     else if (k === 'm') handSel('mirror', (V.mirror + 1) % 4);
     else if (k === 'i') handSel('invert', !V.invert);
     else if (k === 'w') handSel('mono', !V.mono);
@@ -2017,6 +2020,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     }
     if (AQ.fast > 6 && AQ[kind] < 1) { AQ[kind] = Math.min(1, AQ[kind] + .05); AQ.fast = 0; }
   }
+  const OWN_KAL = new Set([4, 7, 8, 9, 16]), IS_KAL = new Set([11, 30, 55]);   // scenes that fold by themselves; scenes that already are a kaleidoscope
   const SPINS = new Set([8, 9, 11, 16, 30]);   // picture scenes that look right turning; the rest keep people upright
   const powerK = () => .3 + P.power.v * 1.4;   // 0.3 .. 1.7, 1 in the middle
   // is your own footage or photo the main thing on screen right now?
@@ -2029,7 +2033,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   // ================= RENDER LOOP =================
   let last = performance.now(), lastDraw = 0, frames = 0, fpsT = 0, uiT = 0, lastRate = 1;
   const STEP = { n: 0, at: 0, beat: 0, bar: 0 };
-  const FL = { calm: 0, sub: 0, bass: 0, mid: 0, mid2: 0, lvl: 0 };   // eased copies of the music, for anything that moves the picture
+  const FL = { calm: 0, low: 0, kick: 0, pump: 0, sub: 0, bass: 0, mid: 0, mid2: 0, lvl: 0 };   // eased copies of the music, for anything that moves the picture
   const lerp = (a, b, k) => a + (b - a) * k;
   // calm vibes also get a slower spectrum, so bars and curtains of light swell instead of flicker
   let spS = null, spO = null;
@@ -2121,18 +2125,27 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const scNow = MV.SCENES[S.scene];
     const onYou = DS.on && footage && (DS.chat || scNow.chat || (scNow.dance && (DS.phase === 'dance' || S.want >= 0)));       // keep the dancer upright, unwarped and readable
     const resting = DS.on && !onYou;
+    const clean = chatty || scNow.chat, by = k => !clean && (P[k].mine || P[k].locked), clearV = clamp(P.clear.v + (.5 - P.power.v) * .5, 0, 1);      // set by hand: used in full, also on a stream. More Intensity = more effect on you
+    // Kaleidoscope works in every scene: the ones that don't fold themselves get it on the finished picture
+    const foldsItself = OWN_KAL.has(S.scene), kalN = !clean && !(IS_KAL.has(S.scene) && !by('kal')) ? Math.round(P.kal.v) : 1;
     if ((DS.on || scNow.dance === 2 || scNow.past) && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
     R.resize(drawScale(), V.res === 'auto' ? null : V.res.split('x').map(Number));
 
     const d = V.eco ? Math.min(.25, P.detail.v) : P.detail.v, jr = .7885 + FL.bass * .012, tnow = (now / 1000) % 3600;
     // easy on the eyes: halve beat jolts, cap flashes and zoom pulses
     const soft = V.comfort;
-    const beatV = (soft ? A.beat * .85 : A.beat) * (chatty ? .35 : Math.min(1.15, .55 + pw * .45)) * (knowsBar() ? (A.bar === 0 ? 1.1 : .92) : 1) * (1 - FL.calm * .4);   // the first beat of the bar hits a little harder
-    // Calm vibes get a slower, softer version of the low end, so they sway instead of jump; Stream sits in between.
-    const grp = (vibeDef() || {}).grp, calm = FL.calm += ((grp === 'Calm' ? 1 : grp === 'Stream' ? .5 : 0) - FL.calm) * Math.min(1, dt * 2);
+    const beatV = (soft ? A.beat * .85 : A.beat) * (chatty ? .35 : Math.min(1.35, .4 + pw * .6)) * (knowsBar() ? (A.bar === 0 ? 1.1 : .92) : 1) * (1 - FL.calm * .4);   // the first beat of the bar hits a little harder
+    // Calm vibes get a slower, softer version of the low end, so they sway instead of jump.
+    const grp = (vibeDef() || {}).grp, calm = FL.calm += ((grp === 'Calm' ? 1 : 0) - FL.calm) * Math.min(1, dt * 2);
     const flow = (k, v, up, down) => (FL[k] += (v - FL[k]) * (1 - Math.exp(-dt / (v > FL[k] ? up : down))));
-    const bassV = lerp(A.bass, flow('bass', A.bass, .16, .5), calm), midBassV = lerp(flow('mid', A.midBass, .08, .3), flow('mid2', A.midBass, .3, .8), calm);
-    const pump = flow('sub', Math.min(1, A.sub), .1 + calm * .1, .28 + calm * .4) * P.bounce.v * (1 - calm * .6) * (onYou ? .6 : 1) * (chatty ? 0 : Math.min(1.3, pw));
+    const react = .6 + .8 * P.power.v;                            // Intensity also sets how hard the scenes react
+    const bassV = lerp(A.bass, flow('bass', A.bass, .16, .5), calm) * react, midBassV = lerp(flow('mid', A.midBass, .08, .3), flow('mid2', A.midBass, .3, .8), calm);
+    // The bounce follows the kick, not how loud the bass is: a long bass note would just hold the picture zoomed in.
+    flow('sub', Math.min(1, A.sub), .1, .4);
+    const lo = Math.min(1.1, Math.max(A.sub, A.bass * .85)); flow('low', lo, .9, .35);
+    const kick = Math.max(clamp((lo - FL.low * .9 - .03) * 2.4, 0, 1), Math.min(1, A.beat) * .9);
+    flow('kick', kick, lerp(.035, .10, calm), lerp(.17, .42, calm)); flow('pump', FL.kick, .035, .035);
+    const pump = FL.pump * P.bounce.v * .16 * lerp(1, .6, calm) * (onYou ? .85 : 1) * (chatty ? 0 : Math.min(1.25, .5 + pw * .5));
     // effects breathe with the song: quieter parts calm down, drops hit harder
     S.eF = energy();
     S.hit = (S.hit || 0) * Math.exp(-dt * .9);                    // a drop lands with a couple of seconds of extra glow
@@ -2148,25 +2161,26 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     R.draw(S.scene, calmSpec(calm, dt), {
       T: S.T, uTime: tnow, uDt: dt, uBass: bassV, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: A.sub, uPump: pump, uMidBass: midBassV, uLowMid: A.lowMid, uUpMid: A.upMid,
-      uHasMedia: footage && !(DS.on && DS.phase === 'break' && V.stageHide) ? 1 : 0, uYouOn: onYou ? 1 : 0, uClear: scNow.chat ? 1 : onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? P.clear.v : 0, uHasB: M.hasB ? 1 : 0,
+      uHasMedia: footage && !(DS.on && DS.phase === 'break' && V.stageHide) ? 1 : 0, uYouOn: onYou ? 1 : 0, uClear: scNow.chat ? 1 : onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? clearV : 0, uHasB: M.hasB ? 1 : 0,
       uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
       uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
-      uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: onYou ? 0 : S.mRot,
-      uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: onYou ? 0 : V.cmode, uEdge: P.mEdge.v,
-      uMPix: onYou ? 0 : P.mPix.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
-      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: chatty || scNow.chat ? 0 : onYou ? Math.min(P.fb.v, Math.max(0, .5 - P.clear.v * .8)) : P.fb.v, uFbZoom: P.fbZoom.v + pump * .006, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
-      uWarp: chatty ? 0 : (onYou ? P.warp.v * .1 * (1 - P.clear.v) : P.warp.v) * pw, uMediaMix: P.mediaMix.v, uMediaLayer: onYou || resting ? 0 : P.mediaLayer.v, uMediaDisp: onYou ? 0 : P.mediaDisp.v,
-      uBlend: V.blend, uKal: onYou ? 1 : Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
+      uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: onYou && !by('mSpin') ? 0 : S.mRot,
+      uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: onYou && (clean || !HAND.has('cmode')) ? 0 : V.cmode, uEdge: P.mEdge.v,
+      uMPix: onYou && !by('mPix') ? 0 : P.mPix.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
+      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: chatty || scNow.chat ? 0 : onYou && !by('fb') ? P.fb.v * (1 - clearV * .4) : P.fb.v, uFbZoom: P.fbZoom.v + pump * .05, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
+      uWarp: chatty ? 0 : P.warp.v * pw, uMediaMix: P.mediaMix.v, uMediaLayer: DS.on ? 0 : P.mediaLayer.v, uMediaDisp: onYou && !by('mediaDisp') ? 0 : P.mediaDisp.v,
+      uBlend: V.blend, uKal: foldsItself && !onYou ? Math.round(P.kal.v) : 1, uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
       uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: onYou ? 0 : MV.SCENES[S.scene].m && footage && !SPINS.has(S.scene) ? Math.sin(S.T * .07) * .1 : Math.sin(S.T * .07) * .6 + S.rotAcc,
       uC: [jr * Math.cos(S.juliaPh), jr * Math.sin(S.juliaPh)],
       uCenter: MANDEL_SPOTS[S.spot],
       uK: [.8 + .15 * Math.sin(S.T * .13) + FL.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
       uTint: P.tint.v,
-      uLift: eF, uStep: STEP.n, uStepT: Math.min(9, (now - STEP.at) / 1000), uBarT: Math.min(20, (now - STEP.bar) / 1000),
+      uLift: Math.min(1.15, eF * (.5 + pw * .5)), uStep: STEP.n, uStepT: Math.min(9, (now - STEP.at) / 1000), uBarT: Math.min(20, (now - STEP.bar) / 1000),
       uRip: rip,
     }, {
-      uChroma: (chatty ? .1 : pw) * (onYou ? Math.min(P.chroma.v, .8) * (1 - P.clear.v) * .6 : P.chroma.v) * (.7 + .5 * eF), uHue: P.hue.v, uVign: P.vign.v, uMirror: onYou ? 0 : V.mirror, uInvert: V.invert ? 1 : 0,
+      uChroma: (chatty ? .1 : pw) * P.chroma.v * (onYou && !by('chroma') ? 1 - clearV * .4 : 1) * (.7 + .5 * eF), uHue: P.hue.v, uVign: P.vign.v, uMirror: onYou && (clean || !HAND.has('mirror')) ? 0 : V.mirror,
+      uKalN: foldsItself && !onYou ? 1 : kalN, uKalA: (S.T * .06) % 6283.18, uKalWin: onYou ? clamp(clearV * 1.25, 0, .84) : 0, uBend: by('warp') && !chatty && !MV.SCENES[S.scene].soft ? P.warp.v * pw * .028 * (.5 + midBassV) : 0, uInvert: V.invert ? 1 : 0,
       uBeat: beatV, uFlash: (chatty ? 0 : pw) * (soft ? Math.min(P.flash.v, .35) : P.flash.v) * (.45 + .8 * eF), uGuard: soft ? 1 : 0, emaK: Math.min(1, dt * 1.4), uPoster: Math.round(P.poster.v), uHigh: A.high,
       uLimit: P.limit.v * (onYou ? .35 : 1), uMono: V.mono ? 1 : 0, uMonoHard: P.monoHard.v, uStrobe: chatty ? (V.strobeKind === 2 ? 1 : 0) : ST.value, uStrobeKind: V.strobeKind, uBlack: S.black,
       uOvOn: OV.empty ? 0 : 1, uOvAlpha: OV.alpha, uOvPulse: beatV * P.ovPulse.v * .08, uOvStyle: V.ovStyle === 1 ? 1 : 0, uOvGlow: P.ovGlow.v, uOvKeep: V.ovKeep ? 1 : 0, uOvAnchor: OV.anchor,
@@ -2254,5 +2268,5 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   stageUI(); deckUI(true); primeScenes();
   requestAnimationFrame(frame);
 
-  MV.app = { off, setOff, scenePool, stagePool, upNext, nextScene, loadLook, openTab, randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL, AQ, NX, HAND, plan, setMode };   // handy from the console
+  MV.app = { handSel, off, setOff, scenePool, stagePool, upNext, nextScene, loadLook, openTab, randomize, setScene, P, V, S, ST, OV, R, snapshot, applyState, applyVibe, setSel, VIBES, MT, SX, DS, RL, AQ, NX, HAND, plan, setMode };   // handy from the console
 })();
