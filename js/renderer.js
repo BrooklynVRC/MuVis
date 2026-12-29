@@ -335,8 +335,9 @@ MV.Renderer = (canvas, onError) => {
       if (moving && mp && !mixT) mixT = pair(tw, th, false, 1, useHalf)[0];   // half floats: a flash goes past white
       const pic = plain ? pat : mixT;
       if (xp && !tmp) tmp = target(tw, th);
-      const live = scene >= 43 && hist && !mp && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
-      if (live && !MV.SCENES[scene].chat) silhouette(performance.now(), mediaTex[texA]);
+      const mem = scene >= 43 || MV.SCENES[scene].past;                      // scenes that look back at older footage
+      const live = mem && hist && !mp && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
+      if (live && scene >= 43 && !MV.SCENES[scene].chat) silhouette(performance.now(), mediaTex[texA]);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, specTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 2, gl.RED, gl.UNSIGNED_BYTE, spec);
@@ -356,7 +357,7 @@ MV.Renderer = (canvas, onError) => {
       bind(0, src.t); bind(3, mediaTex[texA]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, xp ? tmp.f : dst.f);
       gl.useProgram(sp);
-      if (scene >= 43) {
+      if (mem) {
         bind(4, live && sil ? sil[silI].t : mediaTex[texA]);
         for (let i = 0; i < 4; i++) {
           gl.activeTexture(gl.TEXTURE9 + i);

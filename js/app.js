@@ -131,7 +131,7 @@
     mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams, but not the OBS camera.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
     match:       { type: 'tog', label: 'Match the music', h: 'Picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
     pickMode:    { type: 'seg', label: 'Click to', opts: [['now', 'Show now'], ['next', 'Play next']], v: 'now', dev: 1 },
-    pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fx', 'Glitch and film effects'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [15, 'Shockwave'], [16, 'Kaleido fold'], [17, 'Burn'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', adv: 1, label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
     randPal:     { type: 'tog', adv: 1, label: 'Also change the palette', v: true },
@@ -349,11 +349,11 @@
   const shotHtml = i => `<i class="shot" style="background-position:${shotPos(i)}"></i>`;
   panel.style.setProperty('--shots', `url("${SHOTS}")`); document.documentElement.style.setProperty('--shots', `url("${SHOTS}")`);
   panel.style.setProperty('--shotrows', SHOT_ROWS); document.documentElement.style.setProperty('--shotrows', SHOT_ROWS);
-  const catOf = sc => (sc.dance || sc.chat ? 'dance' : sc.grp === 'lights' ? 'lights' : sc.anime ? 'anime' : sc.m ? 'media' : 'fractal');
-  const SC_GROUPS = [['dance', 'Dance'], ['media', 'Media'], ['fractal', 'Fractals'], ['lights', 'Lights'], ['anime', 'Anime']];
+  const catOf = sc => (sc.dance || sc.chat ? 'dance' : sc.grp === 'lights' ? 'lights' : sc.anime ? 'anime' : sc.fx ? 'fx' : sc.m ? 'media' : 'fractal');
+  const SC_GROUPS = [['dance', 'Dance'], ['fx', 'Glitch and film'], ['media', 'Media'], ['fractal', 'Fractals'], ['lights', 'Lights'], ['anime', 'Anime']];
   let scFilter = 'all', scEdit = false;
   function buildScenes() {
-    const tile = i => { const sc = MV.SCENES[i], key = i < 10 ? ` (${(i + 1) % 10})` : ''; return `<div class="scene${fav.has(i) ? ' fav' : ''}" data-i="${i}" data-cat="${catOf(sc)}${sc.anime ? ' anime' : ''}${sc.m ? ' media' : ''}">
+    const tile = i => { const sc = MV.SCENES[i], key = i < 10 ? ` (${(i + 1) % 10})` : ''; return `<div class="scene${fav.has(i) ? ' fav' : ''}" data-i="${i}" data-cat="${catOf(sc)}${sc.anime ? ' anime' : ''}${sc.m ? ' media' : ''}${sc.fx ? ' fx' : ''}">
       <button class="go" title="${sc.name}${key}">${shotHtml(i)}<span${sc.name.length > 12 ? ' class="long"' : ''}>${sc.name}</span><i class="ck"></i></button>
       <button class="star" aria-label="Favorite ${sc.name}" title="Favorite">★</button></div>`; };
     const all = MV.SCENES.map((_, i) => i);
@@ -462,9 +462,10 @@
     for (const l of [list, ...wider, MV.SCENES.map((_, i) => i).filter(i => i !== CHAT)]) { const a = l.filter(i => !off.has(i)); if (a.length) return a; }
     return list;
   }
+  const needsPic = i => MV.SCENES[i].m && !MV.SCENES[i].solo;
   function scenePool(phase) {
     if (DS.on) return stagePool(phase);
-    return onOnly(poolList(), MV.SCENES.map((_, i) => i).filter(i => i !== CHAT && (MV.Media.hasAny || !MV.SCENES[i].m)));
+    return onOnly(poolList(), MV.SCENES.map((_, i) => i).filter(i => i !== CHAT && (MV.Media.hasAny || !needsPic(i))));
   }
   function poolList() {
     const all = MV.SCENES.map((_, i) => i).filter(i => i !== CHAT);
@@ -475,15 +476,16 @@
       case 'fractal': return fr;
       case 'media': return me;
       case 'anime': return all.filter(i => MV.SCENES[i].anime);
+      case 'fx': return all.filter(i => MV.SCENES[i].fx);
       case 'op': case 'lights': case 'space': return all.filter(i => (MV.SCENES[i].tags || []).includes(V.pool));
       case 'vibe': {
         const vb = vibeDef();
         if (!vb || !vb.scenes) return MV.Media.hasAny ? all : fr;
-        const l = MV.Media.hasAny ? vb.scenes : vb.scenes.filter(i => !MV.SCENES[i].m);
+        const l = MV.Media.hasAny ? vb.scenes : vb.scenes.filter(i => !needsPic(i));
         return l.length >= 4 ? l : vb.scenes;
       }
       case 'fav': return fav.size ? [...fav] : all;
-      default: return MV.Media.hasAny ? all : fr;
+      default: return MV.Media.hasAny ? all : all.filter(i => !needsPic(i));
     }
   }
   // ---------- what's next ----------
@@ -794,33 +796,33 @@
   // (energy 0..1, tempo, brightness 0 = bassy/dark .. 1 = bright/airy), used by "Match the music".
   // `grp` sorts them from calm to wild in the panel; `dance` is what a dance stream shows while you're on.
   const VIBES = {
-    'Chill': { grp: 'Calm', dance: [54,44,21,13,45], d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Aurora', 'Midnight'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.25, bpm: 78, b: 0.4 },
+    'Chill': { grp: 'Calm', dance: [54, 45, 13, 21, 43], d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Aurora', 'Midnight'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.25, bpm: 78, b: 0.4 },
       s: { P: { smooth: .85, sxTime: 3, speed: .55, chaos: .12, fb: .88, crisp: .55, glow: .3, chroma: .05, flash: .05, mFlash: .05, warp: .55, colorSpeed: .06, punch: .3, vib: .45, grain: .05, kal: 1, autoN: 24, pulse: .6, limit: .7 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
-    'Dreamy': { grp: 'Calm', dance: [54,22,21,44], d: 'Soft haze, bokeh and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Haze', 'Sakura', 'Violet hour'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
+    'Dreamy': { grp: 'Calm', dance: [54, 22, 21, 43], d: 'Soft haze, film light and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Haze', 'Sakura', 'Violet hour'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
       s: { P: { smooth: .85, sxTime: 2.6, speed: .6, chaos: .15, fb: .9, fbZoom: 1.006, crisp: .35, glow: .5, chroma: .12, flash: .06, grain: .12, warp: .8, colorSpeed: .07, tint: .35, punch: .4, vib: .5, kal: 1, autoN: 20 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
-    'Deep space': { grp: 'Calm', dance: [49,43,54,44,48], d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 2, 7, 40], pals: ['Midnight', 'Ice', 'Aurora'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: 0.62, bpm: 118, b: 0.2 },
+    'Deep space': { grp: 'Calm', dance: [43, 54, 48, 53], d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 3, 7, 40], pals: ['Midnight', 'Ice', 'Aurora'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: 0.62, bpm: 118, b: 0.2 },
       s: { P: { smooth: .7, sxTime: 2.2, speed: .9, chaos: .3, fb: .75, crisp: .55, glow: .35, chroma: .14, flash: .1, warp: .4, colorSpeed: .08, punch: .5, vib: .35, kal: 1, autoN: 16, limit: .72 }, V: { chaosMode: 'gentle', auto: 'beats', mirror: 0 } } },
-    'Retro VHS': { grp: 'Groovy', dance: [15,14,52,43,45], d: 'Tape wobble, synthwave sunsets, grain', scenes: [15, 36, 14, 40, 25, 18, 10], pals: ['Sunset', 'Synthwave', 'Violet hour'], sx: [9, 11, 4, 17], mx: ['Bitshift', 'Glitch slice', 'Wipe', 'Push'], beats: 16, fit: { e: 0.75, bpm: 92, b: 0.35 },
+    'Retro VHS': { grp: 'Groovy', dance: [15, 14, 52, 43, 44], d: 'Tape wobble, film burns, old video synths', scenes: [15, 28, 27, 14, 25, 3, 2, 36], pals: ['Sunset', 'Synthwave', 'Violet hour'], sx: [9, 11, 4, 17], mx: ['Bitshift', 'Glitch slice', 'Wipe', 'Push'], beats: 16, fit: { e: 0.75, bpm: 92, b: 0.35 },
       s: { P: { smooth: .5, sxTime: 1, speed: .8, chaos: .3, fb: .55, crisp: .6, glow: .3, chroma: .7, flash: .12, grain: .45, vign: .65, warp: .3, punch: .5, vib: .3, kal: 1, autoN: 16, mSat: .82, mContrast: 1.12, tint: .45 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Neon city': { grp: 'Groovy', dance: [49, 48, 44, 52, 45], d: 'Night streets: neon outlines, rain and long light trails', scenes: [12, 18, 38, 27, 25, 33, 29], pals: ['Neon', 'Midnight', 'Berry'], sx: [11, 13, 2, 10], mx: ['Glitch slice', 'Chroma warp', 'Zoom through'], beats: 16, fit: { e: .74, bpm: 107, b: .45 },
+    'Neon city': { grp: 'Groovy', dance: [49, 48, 44, 52, 45], d: 'Night streets: neon outlines, code rain, lens flares', scenes: [12, 18, 29, 27, 25, 33, 22], pals: ['Neon', 'Midnight', 'Berry'], sx: [11, 13, 2, 10], mx: ['Glitch slice', 'Chroma warp', 'Zoom through'], beats: 16, fit: { e: .74, bpm: 107, b: .45 },
       s: { P: { smooth: .55, sxTime: 1.1, speed: .95, chaos: .3, fb: .7, crisp: .65, glow: .5, chroma: .18, flash: .15, warp: .25, colorSpeed: .1, punch: .65, vib: .5, tint: .3, mContrast: 1.12, vign: .5, kal: 1, autoN: 16, limit: .74 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Disco': { grp: 'Groovy', dance: [51, 45, 55, 46, 22], d: 'Gold and violet light, glass and glitter', scenes: [29, 28, 30, 5, 14, 22, 32], pals: ['Gold', 'Violet hour', 'Berry'], sx: [8, 16, 1, 15], mx: ['Iris', 'Zoom through', 'Dissolve'], beats: 16, fit: { e: .8, bpm: 116, b: .55 },
+    'Disco': { grp: 'Groovy', dance: [45, 22, 55, 52, 43], d: 'Gold light, film glow and mirrors', scenes: [28, 22, 30, 5, 14, 8, 39], pals: ['Gold', 'Violet hour', 'Berry'], sx: [8, 16, 1, 15], mx: ['Iris', 'Zoom through', 'Dissolve'], beats: 16, fit: { e: .8, bpm: 116, b: .55 },
       s: { P: { smooth: .5, sxTime: 1.2, speed: 1.05, chaos: .35, fb: .62, crisp: .55, glow: .55, chroma: .08, flash: .2, mFlash: .2, warp: .3, colorSpeed: .16, punch: .5, vib: .5, tint: .2, mSat: 1.12, kal: 1, autoN: 16, limit: .76 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Party': { grp: 'Groovy', dance: [48,51,45,52,46,43], d: 'Club lights, neon streaks, big drops', scenes: [27, 28, 29, 3, 30, 36, 38, 2], pals: ['Neon', 'Synthwave', 'Infrared'], sx: [9, 15, 14, 11, 2], mx: ['Bitshift', 'Zoom through', 'Glitch slice', 'Flash'], beats: 8, fit: { e: 0.88, bpm: 126, b: 0.35 },
+    'Party': { grp: 'Groovy', dance: [44, 46, 51, 53, 48, 52, 49], d: 'Hard cuts, time effects, film burns', scenes: [38, 2, 28, 27, 36, 32, 14, 29], pals: ['Infrared', 'Signal', 'Acid'], sx: [9, 15, 14, 11, 2], mx: ['Bitshift', 'Zoom through', 'Glitch slice', 'Flash'], beats: 8, fit: { e: 0.88, bpm: 126, b: 0.35 },
       s: { P: { smooth: .35, sxTime: .8, speed: 1.25, chaos: .55, fb: .78, crisp: .6, glow: .4, chroma: .24, flash: .3, mFlash: .25, warp: .4, colorSpeed: .2, punch: .6, vib: .4, kal: 1, autoN: 8, limit: .82 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
-    'Kaleido rave': { grp: 'Wild', dance: [55,48,46,43,50], d: 'Mirrored mandalas folding on every beat', scenes: [8, 11, 30, 16, 4, 0, 26], pals: ['Synthwave', 'Neon', 'Infrared'], sx: [16, 3, 14, 15], mx: ['Zoom through', 'Chroma warp', 'Glitch blocks'], beats: 8, fit: { e: 0.92, bpm: 138, b: 0.45 },
+    'Kaleido rave': { grp: 'Wild', dance: [55, 48, 51, 53, 50], d: 'Mirrored mandalas folding on every beat', scenes: [8, 11, 30, 16, 4, 0, 26, 2], pals: ['Infrared', 'Neon', 'Acid'], sx: [16, 3, 14, 15], mx: ['Zoom through', 'Chroma warp', 'Glitch blocks'], beats: 8, fit: { e: 0.92, bpm: 138, b: 0.45 },
       s: { P: { smooth: .35, sxTime: .8, speed: 1.2, chaos: .7, kal: 8, fb: .9, fbRot: .02, crisp: .5, glow: .55, chroma: .2, flash: .4, mFlash: .4, warp: .5, colorSpeed: .25, punch: .55, autoN: 8 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 3 } } },
-    'Glitchy': { grp: 'Wild', dance: [52,43,15,49,46], d: 'Datamosh, stutters, pixel sorting', scenes: [6, 18, 17, 12, 10, 25, 15], pals: ['Acid', 'Neon', 'Ice'], sx: [11, 9, 12, 7], mx: ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks', 'Hard cut'], beats: 4, fit: { e: 0.88, bpm: 147, b: 0.75 },
+    'Glitchy': { grp: 'Wild', dance: [44, 51, 49, 15, 46], d: 'Datamosh, slit scan, RGB split', scenes: [6, 17, 15, 18, 12, 10, 36, 29], pals: ['Acid', 'Cobalt', 'Neon'], sx: [11, 9, 12, 7], mx: ['Glitch slice', 'Bitshift', 'Pixel sort', 'Glitch blocks', 'Hard cut'], beats: 4, fit: { e: 0.88, bpm: 147, b: 0.75 },
       s: { P: { smooth: .15, sxTime: .4, speed: 1.1, chaos: .7, chroma: 1.1, fb: .7, crisp: .7, glow: .3, flash: .35, mediaDisp: .4, warp: .3, punch: .6, kal: 1, autoN: 6 }, V: { chaosMode: 'wild', auto: 'beats', beatAct: 'stutter', mirror: 0 } } },
-    'Anime OP': { grp: 'Groovy', dance: [50,19,53,22,46], d: 'Light streaks, lenses and manga panels', scenes: [27, 31, 30, 29, 23, 19, 22, 32], pals: ['Sakura', 'Shonen', 'Neon'], sx: [13, 9, 2, 15], mx: ['Chroma warp', 'Bitshift', 'Zoom through', 'Flash'], beats: 8, fit: { e: 0.82, bpm: 160, b: 0.7 },
+    'Anime OP': { grp: 'Groovy', dance: [50, 19, 46, 22, 53], d: 'Flat color shapes, lenses and manga panels', scenes: [23, 19, 31, 30, 32, 22, 20, 28], pals: ['Sakura', 'Shonen', 'Neon'], sx: [13, 9, 2, 15], mx: ['Chroma warp', 'Bitshift', 'Zoom through', 'Flash'], beats: 8, fit: { e: 0.82, bpm: 160, b: 0.7 },
       s: { P: { smooth: .45, sxTime: .9, speed: 1.1, fb: .65, crisp: .5, glow: .35, chroma: .36, flash: .2, tint: .15, kb: .6, chaos: .4, mediaLayer: 0, limit: .7, punch: .45, kal: 1, autoN: 8 }, V: { chaosMode: 'beat', auto: 'beats', mirror: 0 } } },
-    'Anime': { grp: 'Groovy', dance: [19,21,22,50,54], d: 'Cel shading, cherry blossom, lens glints', scenes: [19, 21, 22, 23, 28, 26], pals: ['Sakura', 'Haze', 'Tropical'], sx: [1, 6, 13, 10], mx: ['Dissolve', 'Liquid', 'Chroma warp'], beats: 16, fit: { e: 0.68, bpm: 120, b: 0.75 },
+    'Anime': { grp: 'Groovy', dance: [19,21,22,50,54], d: 'Cel shading, cherry blossom, lens flares', scenes: [19, 21, 22, 23, 28, 26], pals: ['Sakura', 'Haze', 'Tropical'], sx: [1, 6, 13, 10], mx: ['Dissolve', 'Liquid', 'Chroma warp'], beats: 16, fit: { e: 0.68, bpm: 120, b: 0.75 },
       s: { P: { smooth: .6, sxTime: 1.6, tint: .3, glow: .5, fb: .55, crisp: .5, chroma: .1, flash: .15, kb: .7, mediaLayer: 0, speed: .9, chaos: .3, punch: .4, kal: 1, autoN: 12 }, V: { chaosMode: 'gentle', auto: 'beats', cmode: 0, mirror: 0 } } },
-    'Shonen hype': { grp: 'Wild', dance: [53,50,19,43,48], d: 'Speed, bold color, shattering cuts', scenes: [20, 23, 19, 17, 3, 27], pals: ['Shonen', 'Infrared', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: 0.94, bpm: 174, b: 0.45 },
+    'Shonen hype': { grp: 'Wild', dance: [50, 53, 19, 43, 48], d: 'Speed, bold color, shattering cuts', scenes: [20, 23, 19, 32, 17, 27], pals: ['Shonen', 'Signal', 'Neon'], sx: [14, 11, 15, 2], mx: ['Flash', 'Glitch slice', 'Hard cut', 'Zoom through'], beats: 8, fit: { e: 0.94, bpm: 174, b: 0.45 },
       s: { P: { smooth: .25, sxTime: .5, tint: .2, glow: .4, fb: .5, crisp: .65, chroma: .32, flash: .5, mFlash: .4, chaos: .7, speed: 1.3, punch: .65, mediaLayer: 0, kal: 1, autoN: 8 }, V: { chaosMode: 'wild', auto: 'beats', mirror: 0 } } },
     'Photo slideshow': { grp: 'Special', d: 'Your photos up front, colors match them', scenes: [42, 13, 21, 41, 22, 14], pals: null, match: false,
       s: { scene: 42, P: { autoN: 45, mediaLayer: 0, fb: .4, kb: .9, chaos: .1, glow: .4, chroma: .12, tint: .1, flash: .05, vib: .45, punch: .3, vign: .2, warp: .2 }, V: { auto: 'timer', advance: 'auto', palMode: 'image', blend: 3, cmode: 0, fit: 0, mirror: 0 } } },
-    'B&W strobe rave': { grp: 'Special', dance: [46,55,50,48,43], d: 'Black and white, strobes on the beat', scenes: [3, 0, 2, 30, 40, 12], pals: ['Moonlight'], sx: [9, 11, 7], mx: ['Hard cut', 'Glitch slice'], beats: 8, match: false,
+    'B&W strobe rave': { grp: 'Special', dance: [53, 46, 50, 51, 49], d: 'Photocopies, frozen poses, strobes on the beat', scenes: [38, 3, 27, 2, 40, 12, 30], pals: ['Moonlight'], sx: [9, 11, 7], mx: ['Hard cut', 'Glitch slice'], beats: 8, match: false,
       s: { P: { smooth: .3, sxTime: .35, monoHard: .75, strobeAmt: .85, fb: .8, glow: .5, chroma: 0, chaos: .6, punch: .6, flash: .2, speed: 1.2, autoN: 8 }, V: { mono: true, strobe: 'beat', strobeKind: 0, auto: 'beats', mirror: 0 } } },
     'Scene tour': { grp: 'Special', d: 'Plays every scene in turn', scenes: null, pals: null, match: false,
       s: { scene: 0, P: { autoN: 20, smooth: .6, sxTime: 1.6, chaos: .3 }, V: { auto: 'timer', order: 'tour', pool: 'all', sceneX: 'mix', chaosMode: 'gentle' } } },
@@ -854,7 +856,7 @@
     if (!quiet) toast('Vibe: ' + name);
     saveSoon();
   }
-  const VIBE_SHOT = { 'Neon city': 12, 'Disco': 29, 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 36, 'Party': 45, 'Kaleido rave': 8, 'Glitchy': 6, 'Anime OP': 31, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 3, 'Scene tour': 10 };
+  const VIBE_SHOT = { 'Neon city': 12, 'Disco': 22, 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 15, 'Party': 38, 'Kaleido rave': 8, 'Glitchy': 17, 'Anime OP': 50, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 53, 'Scene tour': 10 };
 const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}"><span class="crop">${shotHtml(VIBE_SHOT[n] || 0)}</span><em${VIBES[n].pals ? ` style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"` : ''}></em><b${n.length > 14 ? ' class="long"' : ''}>${esc(n)}</b></button>`;
   q('#vibes').innerHTML = ['Calm', 'Groovy', 'Wild', 'Special'].map(g => `<div class="vg"><h4>${g}</h4><div class="vibes">${Object.keys(VIBES).filter(n => VIBES[n].grp === g).map(vibeHtml).join('')}</div></div>`).join('');
   q('#vibes').addEventListener('click', e => { const b = e.target.closest('[data-vibe]'); if (b) applyVibe(b.dataset.vibe); });
@@ -1462,7 +1464,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     // breaks: the vibe's own abstract scenes, topped up with the heavy ones
     const h = own.filter(i => !DANCE.includes(i) && i !== 10 && i !== 12 && i !== 23);
     const pool = [...new Set([...h, ...MV.HEAVY])];
-    const fits = i => i !== CHAT && !((!hasFootage() || V.stageHide) && MV.SCENES[i].m);
+    const fits = i => i !== CHAT && !((!hasFootage() || V.stageHide) && needsPic(i));
     return onOnly(pool.filter(fits), MV.SCENES.map((_, i) => i).filter(i => fits(i) && !DANCE.includes(i)));
   }
   function stageOn(v) {
@@ -2082,7 +2084,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     const scNow = MV.SCENES[S.scene];
     const onYou = DS.on && footage && (DS.chat || scNow.chat || (scNow.dance && (DS.phase === 'dance' || S.want >= 0)));       // keep the dancer upright, unwarped and readable
     const resting = DS.on && !onYou;
-    if ((DS.on || scNow.dance === 2) && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
+    if ((DS.on || scNow.dance === 2 || scNow.past) && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
     R.resize(drawScale(), V.res === 'auto' ? null : V.res.split('x').map(Number));
 
     const d = V.eco ? Math.min(.25, P.detail.v) : P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
@@ -2104,7 +2106,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       if (S.beatN % every === 0 && now - STEP.at > 600 && n % 4096 !== STEP.n) stepTo(n);
     } else if (now - STEP.at > 2600) stepTo(STEP.n + 1);
     R.draw(S.scene, MV.Audio.spec, {
-      T: S.T, uTime: tnow, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
+      T: S.T, uTime: tnow, uDt: dt, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
       uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
       uHasMedia: footage && !(DS.on && DS.phase === 'break' && V.stageHide) ? 1 : 0, uClear: scNow.chat ? 1 : onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? P.clear.v : 0, uHasB: M.hasB ? 1 : 0,
       uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,

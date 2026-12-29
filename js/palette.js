@@ -46,6 +46,8 @@ MV.Palette = (() => {
     'Midnight':   ['#3f6bff', '#6d4dff', '#a86bff', '#2fa4ff', '#17c8e8'],
     'Violet hour':['#6a5cff', '#a863ff', '#ff6fc4', '#ff9a86', '#7d6bff'],
     'Infrared':   ['#ff2340', '#ff4470', '#ff7a5c', '#b41fe0', '#5a24ff'],
+    'Signal':     ['#ff2a1c', '#ff5b38', '#fff1ea', '#ff3b2b', '#d3122f'],
+    'Cobalt':     ['#1a3dff', '#3f74ff', '#eef3ff', '#2f5dff', '#1028d8'],
     'Gold':       ['#ffdf9e', '#ffbe55', '#ff9142', '#e2603f', '#fff0cf'],
     'Chrome':     ['#eef4ff', '#b5c6ea', '#7d93d0', '#b9a8f2', '#9adcf5'],
     'Sunset':     ['#ff3f6c', '#ff7a48', '#ffb35e', '#d83f93', '#7c33d4'],
