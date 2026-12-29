@@ -103,7 +103,7 @@ MuVis finds the beat the way DJ software does, not by watching for loud bass:
 - With no clear beat (ambient, spoken word) the BPM tag disappears and the visuals follow the hits as they come. **Tap tempo** overrides it any time.
 - It also follows the shape of the song: groove, breakdown, build and drop. Motion and glow ease off in a breakdown, climb through the build and land on the drop. A short silence or a real tempo change counts as a new song.
 
-Everything automatic waits for the music: scene changes, drops and chaos land on a beat, and on **Auto** they never cut into another transition and stay at least 8 beats apart (longer in a dance stream). If you set your own number of beats or seconds, that number is followed exactly (multiples of 4 shift once, by a beat or two, to sit on the first beat of a bar). Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
+Everything automatic waits for the music: scene changes, drops and chaos land on a beat, and on **Auto** they never cut into another transition and stay at least 8 beats apart (longer while you stream). If you set your own number of beats or seconds, that number is followed exactly (multiples of 4 shift once, by a beat or two, to sit on the first beat of a bar). Match the music switches vibe on the start of a bar, only for a clearly better fit, and at most every 75 seconds or so. Vibe changes glide into their new settings instead of snapping.
 
 ## Frequency bands
 
@@ -111,7 +111,7 @@ The audio is split into six bands, and each one drives something different:
 
 | Band | Range | Drives |
 | --- | --- | --- |
-| Sub-bass | 15–50 Hz | Zoom pulse, trails pushing outward, media "bass zoom" |
+| Sub-bass | 15–50 Hz | The bounce, trails pushing outward |
 | Bass | 50–200 Hz | Beat detection (scene changes, flashes, ripples, video jumps), fractal shapes |
 | Mid-bass | 200–400 Hz | Warping of space and of the trails |
 | Lower mids | 400–900 Hz | Spin, fractal drift, Julia set movement |
@@ -130,13 +130,17 @@ The audio is split into six bands, and each one drives something different:
 - **17 photo transitions:** bitshift, morph, glitch slice, pixel sort and chroma warp, plus crossfade, dissolve, wipe, zoom through, glitch blocks, luma burn, push, iris, pixel morph, flash, liquid and hard cut. Pick one, or "Mix it up".
 - **Videos:** start at a random point, play at 0.25–2× speed, **jump around** or **stutter** on beats, and let their soundtrack drive the visuals.
 - **Live sources:** any camera (selectable), or a screen, window or tab capture. Tab capture can bring its audio along; sharing a screen just for its picture keeps the music input you picked.
-- **Placement:** cover, contain, stretch or tile, plus zoom, spin, Ken Burns drift and bass zoom.
+- **Placement:** cover, contain, stretch or tile, plus zoom, spin and Ken Burns drift.
 - **Photo look:** natural, palette colors, two-tone, black & white, poster, heat map, negative, rainbow cycle, plus brightness, contrast, saturation, edge glow, pixelate and flash-on-beat. **Tint photos** sets how much the palette colors your media (0 keeps it natural).
 - **Mixing:** media appears *inside the fractals* (orbit traps, tunnel walls, mirrors), as an *on-top layer* (screen, multiply, difference, add, replace, or visuals over media, with an optional luma key), and can *melt into the trails*.
 
-## Dance streams (VRChat and other live footage)
+## Streaming (VRChat and other live footage)
 
-A dance stream runs around you while you dance. Pick your music input in the Sound tab, then on the Show tab press **Share VRChat** (or **OBS camera**, after starting the Virtual Camera in OBS). Any vibe works with it, and so does Match the music.
+The **Stream** vibe is made for this: it goes through every scene where your dancing stays easy to see (32 of them, ASCII and Motion Tracking included), each one once before any comes back. Pick your music input in the Sound tab, then on the Show tab press **Share VRChat** (or **OBS camera**, after starting the Virtual Camera in OBS). That turns Stream mode on.
+
+The same scenes are the **Stream** group in the Scenes tab. Press *Turn scenes off* there to drop the ones you don't like.
+
+Every other vibe works while you stream too, and so does Match the music: they change the colors, effects and pace, and the scenes stay the stream ones. If you'd rather have only a vibe's own scenes, set *Scenes while you're on* to **Only the vibe's** (Show → Stream).
 
 Three buttons under the Now / Next deck say what the show is doing, and you can press any of them at any time:
 
@@ -144,7 +148,7 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 - **Chatting (C):** a clean, calm picture that stays on you until you pick something else. No scene changes, flashes or strobe.
 - **Break (X):** heavier, abstract effects while you rest.
 
-**Breaks** can be *Only when I press*, *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. They also work with the drop: a break never starts while the song builds up or right after it drops, and if you're resting when the drop comes, the show can come back to you right on it. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (30 fps, with effects drawn at a lower resolution).
+**Breaks** can be *Only when I press* (what the Stream vibe starts with), *Now and then* or *Often*. Automatic breaks show up in the deck before they happen, and quiet parts of a song never trigger one. They also work with the drop: a break never starts while the song builds up or right after it drops, and if you're resting when the drop comes, the show can come back to you right on it. Under **More options** you can fine-tune the lengths, or turn on **Leave more GPU for the game** (30 fps, with effects drawn at a lower resolution).
 
 **Sharp footage:** footage comes in at up to 1440p (Media → Live footage → More options → *Live picture size*), and scenes that show you directly are drawn close to full size even when the computer is busy. Auto quality lowers the abstract scenes first.
 
@@ -152,7 +156,7 @@ Three buttons under the Now / Next deck say what the show is doing, and you can 
 - **From inside any app** (desktop app): Ctrl+Alt+X break, Ctrl+Alt+C chat, Ctrl+Alt+N next scene.
 - **If the footage drops out,** or the graphics driver resets, effects keep running or come right back. The desktop app picks the same window up again when it's back, and cameras reconnect too. In a browser, a shared window has to be shared again by hand.
 - Pop out the controls and pin that window in a VR desktop overlay to see what's on and what's next while you dance.
-- **Dance scenes:** MuVis learns what the world behind you looks like, so effects can go behind and around you while you stay clear. With a fast-moving camera it can't tell, and keeps a clean window around the middle instead.
+- **Following you:** MuVis learns what the world behind you looks like, so effects can go behind and around you while you stay clear. With a fast-moving camera it can't tell, and keeps a clean window around the middle instead.
   - *Motion Echo* (a long exposure: moves leave trails of light), *RGB Delay* (red is now, green and blue run late: stand still and you look normal, move and you split), *Club Lights* (moving heads that light up the footage), *Split Screen* (a multi-camera edit with close-ups and delays, recut on the bar)
   - *Laser Show* (sheets of thin beams behind you, one color at a time), *Motion Tracking* (thin boxes and numbers that lock on to whatever moves), *Color Cut* (bold flat shapes sliding in behind you, like an anime opening), *Time Slices* (the picture in strips, each running at its own delay)
   - *Big Screen* (your close-ups on LED walls either side of you), *Freeze Frames* (lights out, and a strobe leaves frozen poses of you hanging in the dark), *Mirror Lake* (a rippling reflection at your feet), *Kaleido Frame* (mirrored edges, clean middle)
@@ -217,15 +221,15 @@ At the top is the **Now / Next deck**: what's on, what comes next, and roughly w
 - **Hold (A)** keeps the current scene until you press it again. **Skip (Space)** switches to the next one right away; Shift+Space goes back.
 - **Swap** picks a different next scene. Click the countdown to jump to where the timing is set.
 - When you scroll a tab down, the deck shrinks to one row, so there's more room for settings.
-- **Clicking a scene** (top of the Scenes tab) either *shows it now* or *plays it next*. A scene that's still loading says so and appears as soon as it's ready; nothing automatic takes its place while it loads. In a dance stream, a break never cuts in right after you pick a scene.
+- **Clicking a scene** (top of the Scenes tab) either *shows it now* or *plays it next*. A scene that's still loading says so and appears as soon as it's ready; nothing automatic takes its place while it loads. While you stream, a break never cuts in right after you pick a scene.
 
 - **Turn scenes off** (Scenes tab) marks scenes MuVis should never pick by itself. You can still open them by hand, and *Turn all on* brings them back.
 
-The tabs: **Show** (intensity, scene changes, your looks, vibes, dance stream) · **Scenes** (every scene with a picture, filters and favorites) · **Look** (colors, glow, motion, trails, strobe) · **Sound** · **Media** (live footage, photos, videos) · **Text** (your name or logo) · **Output** (OBS, quality, recording, shortcuts).
+The tabs: **Show** (intensity, scene changes, your looks, vibes, stream) · **Scenes** (every scene with a picture, filters and favorites) · **Look** (colors, glow, motion, trails, strobe) · **Sound** · **Media** (live footage, photos, videos) · **Text** (your name or logo) · **Output** (OBS, quality, recording, shortcuts).
 
 Each card shows its main settings. **More options** opens the rest, **Reset** puts that card back, and the magnifier (**/**) finds any setting, scene or vibe by name. To see everything all the time, turn on *Always show every option* in Output.
 
-**Intensity** is one knob for flashes, warping, glow, color split and chaos together.
+**Intensity** is one knob for flashes, warping, glow, color split and chaos together. **Bounce** next to it is how much the picture pumps with the bass: 0 holds still. Calm vibes and streams bounce less by themselves.
 
 ## Vibes
 
@@ -233,6 +237,7 @@ The Show tab has **one-click vibes**. Each one is a full identity, not just a st
 
 | Vibe | Feels like | Fits |
 |---|---|---|
+| Stream | every scene where your dancing stays easy to see, with varied colors | live footage of you |
 | Chill | slow ocean drift, long soft trails, morphs and melts | ambient, lo-fi, slow songs |
 | Dreamy | soft haze, film light, petals, dissolves | dream pop, soft vocals |
 | Deep space | hyperspace, nebulas, fractal dives, zooms | deep house, ambient electronic |
@@ -246,7 +251,7 @@ The Show tab has **one-click vibes**. Each one is a full identity, not just a st
 | Anime | cel shading, cherry blossom, lens flares | lighter pop |
 | Shonen hype | speed lines, bold colors, shattering cuts | fast rock, metal, drum & bass |
 
-Plus Photo slideshow, B&W strobe rave and Scene tour. They're grouped as Calm, Groovy, Wild and Special, and each vibe has its own set of dance scenes for dance streams.
+Plus Photo slideshow, B&W strobe rave and Scene tour. They're grouped as Calm, Groovy, Wild and Special.
 
 **What you set stays set.** A slider you move or a palette you pick is left alone by Randomize, Chaos and automatic vibe changes, until you pick a vibe yourself. Lock a slider (click its name) and it survives that too.
 
@@ -313,8 +318,8 @@ Pop-out controls · clean output · transparent background · fixed resolution (
 | W | black & white |
 | S (hold) | strobe |
 | T | tap tempo |
-| X | dance stream: break / back (Ctrl+Alt+X from any app on desktop) |
-| C | dance stream: chat / back (Ctrl+Alt+C) |
+| X | stream: break / back (Ctrl+Alt+X from any app on desktop) |
+| C | stream: chat / back (Ctrl+Alt+C) |
 | B | blackout |
 | L | overlay on/off |
 | H | hide the panel |

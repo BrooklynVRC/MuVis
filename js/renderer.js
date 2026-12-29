@@ -64,7 +64,7 @@ MV.Renderer = (canvas, onError) => {
   wrap(cpP);
   gl.useProgram(cpP); cpP.sampler('uTex', 1);
 
-  // dance stream: three tiny programs that work out where the dancer is
+  // stream: three tiny programs that work out where the dancer is
   const small = (src, what, units) => {
     const fs = shader(gl.FRAGMENT_SHADER, src), p = link(vs, fs);
     if (!checkLinked(p, fs, what)) throw new Error(what + ' shader');
@@ -335,9 +335,9 @@ MV.Renderer = (canvas, onError) => {
       if (moving && mp && !mixT) mixT = pair(tw, th, false, 1, useHalf)[0];   // half floats: a flash goes past white
       const pic = plain ? pat : mixT;
       if (xp && !tmp) tmp = target(tw, th);
-      const mem = scene >= 43 || MV.SCENES[scene].past;                      // scenes that look back at older footage
+      const mem = scene >= 43 || MV.SCENES[scene].past || MV.SCENES[scene].sees;                      // scenes that look back at older footage
       const live = mem && hist && !mp && performance.now() - histAt < 1500;   // photos have no history, and an old one would leave ghosts
-      if (live && scene >= 43 && !MV.SCENES[scene].chat) silhouette(performance.now(), mediaTex[texA]);
+      if (live && MV.SCENES[scene].sees) silhouette(performance.now(), mediaTex[texA]);
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, specTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 512, 2, gl.RED, gl.UNSIGNED_BYTE, spec);
@@ -352,7 +352,7 @@ MV.Renderer = (canvas, onError) => {
         gl.viewport(0, 0, tw, th);
         bind(1, pic.t);
         // that picture is already placed and zoomed: the scene uses it as it is
-        over = { uAspA: tw / th, uFlipA: 0, uKBz: 1 / (sceneU.uMZoom * (1 + sceneU.uSub * sceneU.uMBass * .18)), uKBpan: [0, 0], uMRot: 0, uFit: 2, uMPix: 0 };
+        over = { uAspA: tw / th, uFlipA: 0, uKBz: 1 / sceneU.uMZoom, uKBpan: [0, 0], uMRot: 0, uFit: 2, uMPix: 0 };
       }
       bind(0, src.t); bind(3, mediaTex[texA]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, xp ? tmp.f : dst.f);

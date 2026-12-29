@@ -42,7 +42,7 @@
   // ---------- parameters (sliders) ----------
   // g: which panel group. rand: range used by Randomize. look: only randomized when "media look" is on.
   const P = {
-    b0:         { g: 'bands',  label: 'Sub-bass',   sub: '15–50 Hz · zoom pulse, trail push',     min: 0, max: 3, v: 1, band: 0 },
+    b0:         { g: 'bands',  label: 'Sub-bass',   sub: '15–50 Hz · bounce, trail push',     min: 0, max: 3, v: 1, band: 0 },
     b1:         { g: 'bands',  label: 'Bass',       sub: '50–200 Hz · beats, flashes, fractal shape', min: 0, max: 3, v: 1, band: 1 },
     b2:         { g: 'bands',  label: 'Mid-bass',   sub: '200–400 Hz · warps space',              min: 0, max: 3, v: 1, band: 2 },
     b3:         { g: 'bands',  label: 'Lower mids', sub: '400–900 Hz · spin, fractal drift',      min: 0, max: 3, v: 1, band: 3 },
@@ -57,6 +57,7 @@
     secN:       { g: 'paceS',  label: 'Every',          min: 3, max: 180, v: 20, step: 1 },
     chaos:      { g: 'random', label: 'Chaos',          h: 'Small random changes on the beat. 0 = steady.', min: 0, max: 1, v: .35 },
     power:      { g: 'power',  label: 'Intensity',         h: 'One knob for everything: flashes, warping, glow, color split and chaos.', min: 0, max: 1, v: .5 },
+    bounce:     { g: 'bounce', label: 'Bounce',            h: 'How much the picture pumps with the bass. 0 = it holds still.', min: 0, max: 1, v: .3 },
     danceSecs:  { g: 'stage2', label: 'Time on you',       h: 'Roughly how long you stay in view.', min: 20, max: 400, v: 120, step: 5, adv: 1 },
     breakSecs:  { g: 'stage2', label: 'Break length',      h: 'Roughly how long a break lasts.', min: 10, max: 180, v: 35, step: 5, adv: 1 },
     clear:      { g: 'stage',  label: 'How clear you are', h: 'Left = more effects on you. Right = cleaner footage.', min: 0, max: 1, v: .65 },
@@ -64,7 +65,6 @@
     warp:       { g: 'motion', label: 'Warp',           h: 'Bends and ripples the whole picture.', min: 0, max: 2, v: .3, rand: [0, .7] },
     kal:        { g: 'motion', label: 'Kaleidoscope',   h: 'Number of mirrored slices. 1 = off.', min: 1, max: 16, v: 1, step: 1, randFn: () => Math.random() < .45 ? 1 : pick([2, 3, 4, 5, 6, 8, 12]) },
     detail:     { g: 'motion', label: 'Fractal detail', h: 'Finer fractal edges. Costs performance.', min: 0, max: 1, v: .5, adv: 1 },
-    pulse:      { g: 'motion', label: 'Bass pulse',     h: 'How much the picture breathes with the sub-bass.', min: 0, max: 2, v: 1, rand: [.3, 1.6], adv: 1 },
     slideSecs:  { g: 'show',   label: 'Seconds per photo', h: 'For Every few seconds.', min: 1, max: 60, v: 8, step: .5 },
     slideBeats: { g: 'show',   label: 'Beats per photo',   h: 'For Every few beats.', min: 1, max: 64, v: 16, step: 1 },
     xTime:      { g: 'show',   label: 'Transition length', h: 'Auto edit sets this itself to match the music.', min: 0, max: 4, v: 1.2 },
@@ -72,7 +72,6 @@
     mZoom:      { g: 'place',  label: 'Zoom',              h: 'Zoom into photos and videos.', min: .5, max: 3, v: 1 },
     kb:         { g: 'place',  label: 'Pan & zoom drift',  h: 'Slow documentary-style movement across photos.', min: 0, max: 1, v: .6 },
     mSpin:      { g: 'place',  label: 'Spin',              h: 'Slowly rotates the media.', min: -1, max: 1, v: 0, rand: [-.1, .1], look: 1, adv: 1 },
-    mBass:      { g: 'place',  label: 'Bass zoom',         h: 'Media pushes in on deep bass hits.', min: 0, max: 2, v: .6, adv: 1 },
     tiles:      { g: 'place',  label: 'Tiles',             h: 'How many tiles when Fit is set to Tile.', min: 1, max: 8, v: 2, step: 1, adv: 1 },
     mediaMix:   { g: 'mblend', label: 'Inside the fractals', h: 'How much of your media shows in the fractals.', min: 0, max: 1, v: .3, rand: [.1, .6] },
     mediaLayer: { g: 'mblend', label: 'Photo on top',      h: 'Draws your media over everything. 0 = off.', min: 0, max: 1, v: 0 },
@@ -120,8 +119,9 @@
     channel:     { type: 'seg', label: 'Channel', opts: [['mix', 'Both'], ['left', 'Left only'], ['right', 'Right only']], v: 'mix', dev: 1, on: v => MV.Audio.setChannel(v) },
     bandMode:    { type: 'seg', label: 'Levels', opts: [['auto', 'Auto adjust'], ['manual', 'Manual']], v: 'auto', dev: 1, on: v => { MV.Audio.setMode(v); bandHint(); } },
     auto:        { type: 'seg', label: 'Count in', adv: 1, opts: [['timer', 'Seconds'], ['beats', 'Beats']], v: 'timer', on: () => { S.autoTimer = 0; S.beatCount = 0; autoUI(); } },
-    order:       { type: 'seg', adv: 1, label: 'Order', h: 'No repeats: every scene once before any comes back.', opts: [['random', 'Random'], ['shuffle', 'No repeats'], ['tour', 'In order']], v: 'random', on: v => { S.deck = null;  } },
-    stage:       { type: 'tog', label: 'Dance stream', v: false, dev: 1, on: v => stageOn(v) },
+    order:       { type: 'seg', adv: 1, label: 'Order', h: 'No repeats: every scene once before any comes back.', opts: [['random', 'Random'], ['shuffle', 'No repeats'], ['tour', 'In order']], v: 'random', on: v => { if (v !== S.orderWas) { S.orderWas = v; S.decks = {}; } } },
+    stage:       { type: 'tog', label: 'Stream', v: false, dev: 1, on: v => stageOn(v) },
+    streamSet:   { type: 'seg', label: "Scenes while you're on", h: 'All of them: every scene where you stay easy to see, whatever the vibe.', opts: [['all', 'All stream scenes'], ['vibe', "Only the vibe's"]], v: 'all', dev: 1, on: () => { NX.c = {}; } },
     breaks:      { type: 'seg', label: 'Breaks', opts: [['off', 'Only when I press'], ['some', 'Now and then'], ['often', 'Often']], v: 'some', dev: 1, on: v => { const t = { some: [120, 35], often: [60, 30] }[v]; if (t && !PAL.loading) { P.danceSecs.v = P.danceSecs.t = t[0]; P.breakSecs.v = P.breakSecs.t = t[1]; DS.len = 0; syncSliders(true); } } },
     pace:        { type: 'seg', label: 'How often', opts: [['off', 'Never'], ['auto', 'Auto'], ['beats', 'Beats'], ['secs', 'Seconds']], v: 'auto', on: () => { S.pending = null; S.beatCount = 0; S.autoTimer = 0; paceUI(); } },
     stageHide:   { type: 'tog', label: 'Hide my footage during breaks', h: 'Off: some of the effects still use it.', v: false, dev: 1 },
@@ -131,7 +131,7 @@
     mirrorCam:   { type: 'seg', adv: 1, label: 'Mirror the camera', h: 'Auto mirrors webcams, but not the OBS camera.', opts: [['auto', 'Auto'], ['on', 'Yes'], ['off', 'No']], v: 'auto', dev: 1, on: v => { MV.Media.opts.mirrorCam = v; MV.Media.retuneLive(); } },
     match:       { type: 'tog', label: 'Match the music', h: 'Picks the vibe that fits, and changes it when the music changes.', v: false, on: v => { MT.cand = null; MT.candT = 0; MT.since = 1e9; MT.listen = 0; if (!v) q('#matchInfo').textContent = ''; } },
     pickMode:    { type: 'seg', label: 'Click to', opts: [['now', 'Show now'], ['next', 'Play next']], v: 'now', dev: 1 },
-    pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto'], ['all', 'All scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fx', 'Glitch and film effects'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
+    pool:        { type: 'select', label: 'Play scenes from', opts: [['auto', 'Auto'], ['all', 'All scenes'], ['stream', 'Stream scenes'], ['fractal', 'Fractals only'], ['media', 'Media scenes only'], ['fx', 'Glitch and film effects'], ['anime', 'Anime scenes'], ['op', 'Anime opening style'], ['lights', 'Lights & lenses'], ['space', 'Space'], ['vibe', "The vibe's own scenes"], ['fav', 'Favorites']], v: 'auto', adv: 1 },
     sceneX:      { type: 'select', label: 'Scene transition', opts: [['auto', 'Auto (follows the music)'], ['mix', 'Mix it up'], [10, 'Morph'], [9, 'Bitshift'], [11, 'Glitch slice'], [12, 'Pixel sort'], [13, 'Chroma warp'], [14, 'Shatter'], [15, 'Shockwave'], [16, 'Kaleido fold'], [17, 'Burn'], [6, 'Melt'], [2, 'Zoom through'], [3, 'Spin out'], [7, 'Glitch blocks'], [5, 'Flash'], [8, 'Iris'], [4, 'Wipe'], [1, 'Dissolve'], [0, 'Crossfade'], ['cut', 'Cut (instant)']], v: 'auto' },
     chaosMode:   { type: 'seg', adv: 1, label: 'Chaos style', opts: [['gentle', 'Gentle drift'], ['beat', 'On the beat'], ['wild', 'Wild']], v: 'beat' },
     randPal:     { type: 'tog', adv: 1, label: 'Also change the palette', v: true },
@@ -350,7 +350,7 @@
   panel.style.setProperty('--shots', `url("${SHOTS}")`); document.documentElement.style.setProperty('--shots', `url("${SHOTS}")`);
   panel.style.setProperty('--shotrows', SHOT_ROWS); document.documentElement.style.setProperty('--shotrows', SHOT_ROWS);
   const catOf = sc => (sc.dance || sc.chat ? 'dance' : sc.grp === 'lights' ? 'lights' : sc.anime ? 'anime' : sc.fx ? 'fx' : sc.m ? 'media' : 'fractal');
-  const SC_GROUPS = [['dance', 'Dance'], ['fx', 'Glitch and film'], ['media', 'Media'], ['fractal', 'Fractals'], ['lights', 'Lights'], ['anime', 'Anime']];
+  const SC_GROUPS = [['dance', 'Stream'], ['fx', 'Glitch and film'], ['media', 'Media'], ['fractal', 'Fractals'], ['lights', 'Lights'], ['anime', 'Anime']];
   let scFilter = 'all', scEdit = false;
   function buildScenes() {
     const tile = i => { const sc = MV.SCENES[i], key = i < 10 ? ` (${(i + 1) % 10})` : ''; return `<div class="scene${fav.has(i) ? ' fav' : ''}" data-i="${i}" data-cat="${catOf(sc)}${sc.anime ? ' anime' : ''}${sc.m ? ' media' : ''}${sc.fx ? ' fx' : ''}">
@@ -379,7 +379,7 @@
   const groupOf = g => MV.SCENES.map((_, i) => i).filter(i => !MV.SCENES[i].chat && catOf(MV.SCENES[i]) === g);
   function setOff(list, o) {
     list.forEach(i => (o ? off.add(i) : off.delete(i)));
-    S.deck = null; NX.c = {};                                      // whatever was lined up gets picked again
+    S.decks = {}; NX.c = {};                                       // whatever was lined up gets picked again
     markOff(); deckUI(true); saveSoon();
   }
   function editScenes(on) {
@@ -436,6 +436,7 @@
     S.want = -1;
     if (next !== S.scene) { sceneTransition(0, byHand); S.lastSceneAt = performance.now(); S.prevScene = S.scene; S.seen = [S.scene, ...(S.seen || []).filter(i => i !== S.scene)].slice(0, 3); S.beatCount = 0; S.autoTimer = 0; }
     S.scene = next;
+    if (byHand && S.decks) Object.values(S.decks).forEach(d => { const k = d.indexOf(next); if (k >= 0) d.splice(k, 1); });   // you've had this one now
     markScenes();
     if (S.scene === 1) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
     if (S.scene === 11) S.fn = Math.floor(Math.random() * 5);
@@ -452,7 +453,7 @@
   // a scene you clicked is still loading: nothing automatic may take its place
   const waitingForYou = () => S.want >= 0 && S.wantHand;
   // get the scenes this vibe will use ready before all the others
-  function primeScenes() { const vb = vibeDef() || {}; R.first([...(DS.on ? [CHAT, ...(vb.dance || DANCE_ONLY)] : []), ...(vb.scenes || []), ...(vb.dance || [])]); }
+  function primeScenes() { const vb = vibeDef() || {}; R.first([...(DS.on ? [CHAT, ...(streamAll() ? DANCE_ONLY : vb.dance || DANCE_ONLY)] : []), ...(vb.scenes || []), ...(vb.dance || [])]); }
 
   // ---------- randomness ----------
   // Takes out the scenes you turned off. If that leaves nothing, the first of the wider lists that still has some
@@ -473,6 +474,7 @@
     const me = all.filter(i => MV.SCENES[i].m);
     switch (V.pool) {
       case 'all': return all;
+      case 'stream': return DANCE;
       case 'fractal': return fr;
       case 'media': return me;
       case 'anime': return all.filter(i => MV.SCENES[i].anime);
@@ -548,20 +550,29 @@
     if (V.order === 'random') { const ready = list.filter(R.isReady); if (ready.length >= 3) list = ready; }   // right after starting, prefer what's already loaded
     if (V.order === 'tour') { const o = list0.filter(i => i !== CHAT); return o.find(i => i > S.scene) ?? o[0]; }
     if (V.order !== 'shuffle') return pick(list);
-    const key = V.pool + ':' + ph + ':' + VB.name + ':' + list0.length;
-    if (!S.deck || !S.deck.length || S.deckKey !== key) {
-      S.deckKey = key; S.deck = list.slice();
-      for (let i = S.deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.deck[i], S.deck[j]] = [S.deck[j], S.deck[i]]; }
+    const key = deckKey(ph), D = S.decks || (S.decks = {});
+    if (!D[key] || !D[key].length || D[key].n !== list0.length) {
+      const d = D[key] = list0.filter(i => i !== S.scene && i !== CHAT);
+      for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+      d.n = list0.length;
     }
-    const k = S.deck.findIndex(i => list.includes(i));
-    return k < 0 ? pick(list) : S.deck.splice(k, 1)[0];
+    const k = D[key].findIndex(i => list.includes(i));
+    return k < 0 ? pick(list) : D[key].splice(k, 1)[0];
+  }
+  // each list of scenes has its own round, so a break or another vibe doesn't start the stream scenes over
+  const deckKey = ph => (ph === 'dance' && streamAll() ? 'stream' : V.pool + ':' + ph + ':' + VB.name);
+  // a scene that was lined up but never played goes to the back of the round instead of being skipped
+  function giveBack(ph) {
+    const c = NX.c[ph], d = (S.decks || {})[deckKey(ph)]; delete NX.c[ph];
+    if (c && c.i >= 0 && c.i !== S.scene && d && d.length && !d.includes(c.i) && !off.has(c.i)) d.push(c.i);
   }
   function upNext(phase) {
     const ph = DS.on ? phase || DS.phase : '';
     if (NX.pin >= 0 && NX.pin !== S.scene) return NX.pin;            // queued by you: next, whatever kind of change it is
-    const key = [V.pool, V.order, VB.name, MV.Media.hasAny, V.stageHide, fav.size, V.order === 'tour' ? S.scene : ''].join();
+    const key = [V.pool, V.streamSet, V.order, ph === 'dance' && streamAll() ? '' : VB.name, MV.Media.hasAny, V.stageHide, fav.size, V.order === 'tour' ? S.scene : ''].join();
     const c = NX.c[ph];
     if (c && c.key === key && c.i !== S.scene) return c.i;
+    giveBack(ph);
     const i = pickNext(ph);
     NX.c[ph] = { key, i };
     return i;
@@ -578,8 +589,8 @@
   function swapNext() {
     const pl = plan(performance.now()), ph = pl.kind === 'break' ? 'break' : pl.kind === 'back' ? 'dance' : DS.phase;
     const key = DS.on ? ph : '', old = pl.scene ?? upNext(ph);
-    NX.pin = -1; delete NX.c[key];
-    for (let n = 0; n < 8 && upNext(ph) === old; n++) delete NX.c[key];
+    NX.pin = -1; giveBack(key);
+    for (let n = 0; n < 8 && upNext(ph) === old; n++) giveBack(key);
     deckUI(true);
   }
   // roughly when the next change happens and what it is
@@ -794,10 +805,12 @@
   // Each vibe is a full identity: its own scenes, palettes, transitions, look and pace.
   // Randomness and chaos stay inside that look. `fit` says what music it suits
   // (energy 0..1, tempo, brightness 0 = bassy/dark .. 1 = bright/airy), used by "Match the music".
-  // `grp` sorts them from calm to wild in the panel; `dance` is what a dance stream shows while you're on.
+  // `grp` sorts them from calm to wild in the panel; `dance`: the vibe's own scenes while you're streaming (Scenes while you're on).
   const VIBES = {
+    'Stream': { grp: 'Stream', d: 'Every scene where your dancing stays easy to see', scenes: null, pals: ['Neon', 'Signal', 'Cobalt', 'Violet hour', 'Sunset', 'Berry', 'Infrared', 'Midnight', 'Sakura', 'Synthwave'], sx: [10, 11, 9, 13, 12, 6, 16], mx: ['Morph', 'Glitch slice', 'Chroma warp', 'Bitshift'], beats: 16, match: false,
+      s: { P: { smooth: .6, sxTime: 1.2, speed: .9, chaos: .2, fb: .6, crisp: .6, glow: .36, chroma: .14, flash: .08, mFlash: .08, warp: .15, colorSpeed: .08, tint: .22, punch: .5, vib: .45, grain: .06, kal: 1, autoN: 24, limit: .74 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0, order: 'shuffle', pool: 'stream' } } },
     'Chill': { grp: 'Calm', dance: [54, 45, 13, 21, 43], d: 'Slow ocean drift, long soft trails', scenes: [5, 37, 35, 39, 0, 13, 4], pals: ['Ocean', 'Aurora', 'Midnight'], sx: [10, 6, 1, 0], mx: ['Morph', 'Liquid', 'Crossfade'], beats: 8, fit: { e: 0.25, bpm: 78, b: 0.4 },
-      s: { P: { smooth: .85, sxTime: 3, speed: .55, chaos: .12, fb: .88, crisp: .55, glow: .3, chroma: .05, flash: .05, mFlash: .05, warp: .55, colorSpeed: .06, punch: .3, vib: .45, grain: .05, kal: 1, autoN: 24, pulse: .6, limit: .7 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
+      s: { P: { smooth: .85, sxTime: 3, speed: .55, chaos: .12, fb: .88, crisp: .55, glow: .3, chroma: .05, flash: .05, mFlash: .05, warp: .55, colorSpeed: .06, punch: .3, vib: .45, grain: .05, kal: 1, autoN: 24, limit: .7 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
     'Dreamy': { grp: 'Calm', dance: [54, 22, 21, 43], d: 'Soft haze, film light and petals', scenes: [28, 21, 0, 37, 39, 26, 8], pals: ['Haze', 'Sakura', 'Violet hour'], sx: [1, 13, 10, 2], mx: ['Dissolve', 'Chroma warp', 'Morph'], beats: 8, fit: { e: 0.4, bpm: 100, b: 0.7 },
       s: { P: { smooth: .85, sxTime: 2.6, speed: .6, chaos: .15, fb: .9, fbZoom: 1.006, crisp: .35, glow: .5, chroma: .12, flash: .06, grain: .12, warp: .8, colorSpeed: .07, tint: .35, punch: .4, vib: .5, kal: 1, autoN: 20 }, V: { chaosMode: 'gentle', auto: 'timer', mirror: 0 } } },
     'Deep space': { grp: 'Calm', dance: [43, 54, 48, 53], d: 'Hyperspace, nebulas and fractal dives', scenes: [34, 4, 1, 35, 3, 7, 40], pals: ['Midnight', 'Ice', 'Aurora'], sx: [2, 8, 10, 13], mx: ['Zoom through', 'Iris', 'Morph'], beats: 16, fit: { e: 0.62, bpm: 118, b: 0.2 },
@@ -830,11 +843,15 @@
   const VB = { name: null };   // the vibe that's on (its look anchors randomness)
   const vibeDef = () => VB.name && VIBES[VB.name];
   function applyVibe(name, quiet, keepMatch) {
-    const vb = VIBES[name], v = vb.s;
+    const vb = VIBES[name], v = vb.s, start = name === 'Stream' && !DS.on;
     VB.name = name;
+    if (name === 'Stream' && !quiet) toast(`Stream: ${DANCE.filter(i => !off.has(i)).length} scenes, you in view the whole time. Press X when you want a break.`, 5000);
+    if (name === 'Stream') setSel('breaks', 'off');                       // it stays on you; breaks are when you press
+    if (start) setSel('stage', true);
+    else if (name === 'Stream' && !DS.chat) Object.assign(DS, { phase: 'dance', t: 0, len: 0, due: false });
     if (!keepMatch && V.match) setSel('match', false);
     const st = Object.assign({ app: 'muvis', instant: false }, v, {
-      V: Object.assign({ mono: false, strobe: 'off', sceneX: 'auto', chaosMode: 'beat', order: 'random', beatAct: 'none', advance: 'auto' }, { pool: vb.scenes ? 'vibe' : 'auto' }, vb.pals ? { palMode: 'preset' } : {}, v.V),
+      V: Object.assign({ mono: false, strobe: 'off', sceneX: 'auto', chaosMode: 'beat', order: DS.on ? 'shuffle' : 'random', beatAct: 'none', advance: 'auto' }, { pool: vb.scenes ? 'vibe' : 'auto' }, vb.pals ? { palMode: 'preset' } : {}, v.V),
       P: Object.assign({ crisp: .4, limit: .7, smooth: .5, fbZoom: 1.012, fbRot: .004, mediaDisp: 0, vign: .35, grain: .1, tint: .25, warp: .5, mSat: 1, mContrast: 1, mBright: 0, hue: 0, poster: 0 }, v.P),
     });
     if (!keepMatch) {   // you picked a vibe: start clean (but the order you chose is yours)
@@ -845,7 +862,7 @@
     for (const k in st.P) if (P[k] && (P[k].locked || P[k].mine)) delete st.P[k];
     HAND.forEach(k => { if (!(v.V && k === 'order' && v.V.order)) delete st.V[k]; });
     if (vb.pals && !HAND.has('palMode')) st.palName = pick(vb.pals);
-    if (keepMatch || S.hold || (DS.on && DS.chat)) delete st.scene;       // the look changes now, the scene at its usual moment
+    if (start || keepMatch || S.hold || (DS.on && (DS.chat || (streamAll() && DS.phase === 'dance' && DANCE.includes(S.scene))))) delete st.scene;       // the look changes now, the scene at its usual moment
     else if (DS.on) st.scene = nextScene();
     else if (vb.scenes && typeof v.scene !== 'number') st.scene = pick(onOnly(vb.scenes.filter(i => i !== S.scene)));
     if (off.has(st.scene)) st.scene = pick(scenePool());
@@ -853,12 +870,13 @@
     qa('#vibes .vibe').forEach(b => b.classList.toggle('on', b.dataset.vibe === name));
     primeScenes();
     markLook(null);
-    if (!quiet) toast('Vibe: ' + name);
+    stageUI();
+    if (!quiet && name !== 'Stream') toast('Vibe: ' + name);
     saveSoon();
   }
-  const VIBE_SHOT = { 'Neon city': 12, 'Disco': 22, 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 15, 'Party': 38, 'Kaleido rave': 8, 'Glitchy': 17, 'Anime OP': 50, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 53, 'Scene tour': 10 };
-const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}"><span class="crop">${shotHtml(VIBE_SHOT[n] || 0)}</span><em${VIBES[n].pals ? ` style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"` : ''}></em><b${n.length > 14 ? ' class="long"' : ''}>${esc(n)}</b></button>`;
-  q('#vibes').innerHTML = ['Calm', 'Groovy', 'Wild', 'Special'].map(g => `<div class="vg"><h4>${g}</h4><div class="vibes">${Object.keys(VIBES).filter(n => VIBES[n].grp === g).map(vibeHtml).join('')}</div></div>`).join('');
+  const VIBE_SHOT = { 'Stream': 49, 'Neon city': 12, 'Disco': 22, 'Chill': 35, 'Dreamy': 28, 'Deep space': 34, 'Retro VHS': 15, 'Party': 38, 'Kaleido rave': 8, 'Glitchy': 17, 'Anime OP': 50, 'Anime': 21, 'Shonen hype': 20, 'Photo slideshow': 42, 'B&W strobe rave': 53, 'Scene tour': 10 };
+const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(VIBES[n].d)}"><span class="crop">${shotHtml(VIBE_SHOT[n] || 0)}</span><em${VIBES[n].pals ? ` style="background:${MV.Palette.css(MV.Palette.named(VIBES[n].pals[0]))}"` : ''}></em><b${n.length > 14 ? ' class="long"' : ''}>${esc(n)}${n === 'Stream' ? `<small>${VIBES[n].d}</small>` : ''}</b></button>`;
+  q('#vibes').innerHTML = ['Stream', 'Calm', 'Groovy', 'Wild', 'Special'].map(g => `<div class="vg" data-g="${g}"><h4>${g}</h4><div class="vibes">${Object.keys(VIBES).filter(n => VIBES[n].grp === g).map(vibeHtml).join('')}</div></div>`).join('');
   q('#vibes').addEventListener('click', e => { const b = e.target.closest('[data-vibe]'); if (b) applyVibe(b.dataset.vibe); });
 
   // ================= SIMPLE / ALL SETTINGS =================
@@ -1444,7 +1462,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     }
   }
 
-  // ================= DANCE STREAM =================
+  // ================= STREAM =================
   // Runs a live dance show by itself: time on the dancer with the footage kept readable, then a break
   // of heavier, abstract effects so they can rest, and back. Changes land on a beat.
   const CHAT = MV.SCENES.findIndex(s => s.chat);
@@ -1452,6 +1470,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   const hasFootage = () => MV.Media.hasAny;
   const DANCE = MV.SCENES.map((s, i) => (s.dance ? i : -1)).filter(i => i >= 0);
   const DANCE_ONLY = DANCE.filter(i => MV.SCENES[i].dance === 2);
+  // while you're on: every stream scene, or (your choice) only the ones that belong to the vibe
+  const streamAll = () => DS.on && (V.streamSet === 'all' || VB.name === 'Stream');
   const mode = () => (!DS.on ? 'off' : DS.chat ? 'chat' : DS.phase);
   // how long this part lasts: around the setting, a little different every time
   function stageLen() {
@@ -1460,7 +1480,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   }
   function stagePool(phase) {
     const vb = vibeDef(), own = (vb && vb.scenes) || [];
-    if ((phase || DS.phase) === 'dance' && hasFootage()) return onOnly(vb && vb.dance ? vb.dance :  [...new Set([...DANCE_ONLY, ...(own.length ? own.filter(i => DANCE.includes(i)) : DANCE)])], DANCE, MV.SCENES.map((s, i) => (s.m && i !== CHAT ? i : -1)).filter(i => i >= 0));
+    if ((phase || DS.phase) === 'dance' && hasFootage()) return onOnly(streamAll() ? DANCE : vb && vb.dance ? vb.dance : [...new Set([...DANCE_ONLY, ...(own.length ? own.filter(i => DANCE.includes(i)) : DANCE)])], DANCE, MV.SCENES.map((s, i) => (s.m && i !== CHAT ? i : -1)).filter(i => i >= 0));
     // breaks: the vibe's own abstract scenes, topped up with the heavy ones
     const h = own.filter(i => !DANCE.includes(i) && i !== 10 && i !== 12 && i !== 23);
     const pool = [...new Set([...h, ...MV.HEAVY])];
@@ -1468,6 +1488,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     return onOnly(pool.filter(fits), MV.SCENES.map((_, i) => i).filter(i => fits(i) && !DANCE.includes(i)));
   }
   function stageOn(v) {
+    if (v && !HAND.has('order') && V.order === 'random') setSel('order', 'shuffle');                    // every scene gets its turn
     Object.assign(DS, { on: !!v, phase: 'dance', chat: false, t: 0, len: 0, due: false });
     if (v && R && !stagePool().includes(S.scene)) setScene(nextScene(), true);
     if (v && R) primeScenes();
@@ -1485,6 +1506,8 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (!quiet) toast({ dance: "You're dancing", chat: 'Chatting: staying on you', break: 'Break time' }[m]);
     stageUI(); deckUI(true);
   }
+  // the Stream vibe: turns the stream on and goes through every scene that keeps you in view
+  function goStream() { if (VB.name !== 'Stream') applyVibe('Stream', true); else if (!DS.on) setSel('stage', true); }
   // X and Ctrl+Alt+X: break / back.  C and Ctrl+Alt+C: chat / back.
   const toggleMode = m => setMode(mode() === m ? 'dance' : m);
   function stageTick(now) {
@@ -1517,12 +1540,13 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     qa('#modes [data-mode]').forEach(b => { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', b.dataset.mode === m); });
     q('#stageOff').hidden = DS.on; q('#stageOnBox').hidden = q('#lvClear').hidden = !DS.on;
     q('#stageAlert').hidden = !DS.on || hasFootage(); q('#poolHint').hidden = !DS.on;
+    q('#vibeStream').hidden = !streamAll() || VB.name === 'Stream';
     const live = MV.Media.live, st = !live && RL.kind && RL.opening ? 'Looking for ' + (RL.kind === 'screen' ? RL.name : 'your camera') + '…' : DS.lost ? 'Footage lost. ' + (RL.kind ? 'Trying to get it back.' : 'Share it again.') : hasFootage() ? 'Using ' + (live === 'Screen share' ? RL.name || 'your shared window' : live || 'your media library') : 'No footage yet';
     if (q('#stageSrc').textContent !== st) q('#stageSrc').textContent = q('#stageMsg').textContent = st;
   }
   qa('#modes [data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
-  q('#bStage').addEventListener('click', () => { setSel('stage', true); if (!hasFootage()) goScreen(false); });
-  q('#bStageEnd').addEventListener('click', () => { if (RL.opening) { RL.kind = null; RL.opening = false; } setSel('stage', false); toast('Dance stream ended'); });
+  q('#bStage').addEventListener('click', () => { goStream(); if (!hasFootage()) goScreen(false); });
+  q('#bStageEnd').addEventListener('click', () => { if (RL.opening) { RL.kind = null; RL.opening = false; } setSel('stage', false); if (VB.name === 'Stream') { VB.name = null; setSel('pool', 'auto'); qa('#vibes .vibe').forEach(b => b.classList.remove('on')); } toast('Stream ended'); });
   qa('[data-act=share]').forEach(b => b.addEventListener('click', () => goScreen(false)));
   qa('[data-act=obscam]').forEach(b => b.addEventListener('click', async () => {
     // prefer a virtual camera (OBS) over a webcam
@@ -1532,7 +1556,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       const v = cams.find(c => /obs|virtual/i.test(c.label));
       if (!v) { toast('No OBS virtual camera found. Click "Start Virtual Camera" in OBS first, or pick a camera in the Media tab.', 6000); openTab('media'); return; }
       await startCamera(v.id);
-      if (b.dataset.start) setSel('stage', true);
+      if (b.dataset.start) goStream();
     } catch (e) { explain(e, 'Camera'); }
   }));
 
@@ -1752,7 +1776,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (o.folds) for (const id in o.folds) { const d = q('#' + id); if (d) d.open = !!o.folds[id]; }
     if (o.ov) setOverlayContent(o.ov);
     palUI();
-    if (o.off) { off.clear(); o.off.forEach(i => MV.SCENES[i] && off.add(i)); S.deck = null; NX.c = {}; }
+    if (o.off) { off.clear(); o.off.forEach(i => MV.SCENES[i] && off.add(i)); S.decks = {}; NX.c = {}; }
     if (o.fav) { fav.clear(); o.fav.forEach(i => fav.add(i)); }
     if (o.fav || o.off) buildScenes();
     if (typeof o.scene === 'number') setScene(o.scene, true);
@@ -1966,7 +1990,7 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if (go === 'device') { openTab('sound'); refreshDevices(true); toast('Pick your music input, then press "Listen to this input"', 4500); }
     else if (go === 'song') goSong();
     else if (go === 'tab') goScreen(true);
-    else if (go === 'stage') { openTab('show'); setSel('stage', true); goScreen(false); }
+    else if (go === 'stage') { openTab('show'); goStream(); goScreen(false); }
     else if (go === 'media') { openTab('media'); q('#fMedia').click(); }
   }));
 
@@ -2005,6 +2029,18 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
   // ================= RENDER LOOP =================
   let last = performance.now(), lastDraw = 0, frames = 0, fpsT = 0, uiT = 0, lastRate = 1;
   const STEP = { n: 0, at: 0, beat: 0, bar: 0 };
+  const FL = { calm: 0, sub: 0, bass: 0, mid: 0, mid2: 0, lvl: 0 };   // eased copies of the music, for anything that moves the picture
+  const lerp = (a, b, k) => a + (b - a) * k;
+  // calm vibes also get a slower spectrum, so bars and curtains of light swell instead of flicker
+  let spS = null, spO = null;
+  function calmSpec(calm, dt) {
+    const sp = MV.Audio.spec;
+    if (calm < .02) { spS = null; return sp; }
+    if (!spS) { spS = Float32Array.from(sp); spO = new sp.constructor(sp.length); }
+    const up = 1 - Math.exp(-dt / .16), down = 1 - Math.exp(-dt / .5);
+    for (let i = 0; i < sp.length; i++) spO[i] = i < 512 ? lerp(sp[i], (spS[i] += (sp[i] - spS[i]) * (sp[i] > spS[i] ? up : down)), calm) : sp[i];   // the second half is the waveform: that stays as it is
+    return spO;
+  }
   const mini = q('#miniSpec').getContext('2d');
   const beatDot = q('#beatDot');
   let accCss = '#8be0ff';
@@ -2039,14 +2075,15 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
 
     const A = MV.Audio.update(dt, now / 1000, P.sens.v, P.gain.v);
     const sp = P.speed.v;
-    S.T += dt * sp * (.6 + A.level * .9) * (.72 + energy() * .45);   // slows in breakdowns, picks up on drops
+    FL.lvl += (A.level - FL.lvl) * Math.min(1, dt * 3);           // speeds up and slows down smoothly instead of lurching on every kick
+    S.T += dt * sp * (.6 + FL.lvl * .9) * (.72 + energy() * .45);   // slows in breakdowns, picks up on drops
     for (let i = 0; i < 6; i++) MV.Audio.bandGain[i] = P['b' + i].v;
     S.colorT += dt * P.colorSpeed.v * (.4 + A.upMid * 1.3);     // upper mids push color
     S.juliaPh += dt * sp * (.05 + A.lowMid * .35);              // lower mids drift fractals
     S.rotAcc = (S.rotAcc || 0) + dt * sp * A.lowMid * .12;       // ...and spin the view
     S.mRot += dt * P.mSpin.v;
     if (S.scene === 1) {
-      S.zoomLn += dt * sp * (.14 + A.sub * .2 + A.bass * .15);
+      S.zoomLn += dt * sp * (.14 + FL.sub * .2 + FL.bass * .15);
       if (S.zoomLn > 9.5) { S.zoomLn = 0; S.spot = Math.floor(Math.random() * MANDEL_SPOTS.length); }
     }
     const rdt = Math.min(2, (now - (S.lastTick || now)) / 1000); S.lastTick = now;   // real time, even when frames are slow
@@ -2087,12 +2124,15 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
     if ((DS.on || scNow.dance === 2 || scNow.past) && M.hasA && M.A.isVideo) R.recordHistory(now, M.A.i);
     R.resize(drawScale(), V.res === 'auto' ? null : V.res.split('x').map(Number));
 
-    const d = V.eco ? Math.min(.25, P.detail.v) : P.detail.v, jr = .7885 + A.bass * .012, tnow = (now / 1000) % 3600;
+    const d = V.eco ? Math.min(.25, P.detail.v) : P.detail.v, jr = .7885 + FL.bass * .012, tnow = (now / 1000) % 3600;
     // easy on the eyes: halve beat jolts, cap flashes and zoom pulses
     const soft = V.comfort;
-    const beatV = (soft ? A.beat * .85 : A.beat) * (chatty ? .35 : Math.min(1.15, .55 + pw * .45)) * (knowsBar() ? (A.bar === 0 ? 1.1 : .92) : 1);   // the first beat of the bar hits a little harder
-    const pulseV = (soft ? Math.min(P.pulse.v, 1.2) : P.pulse.v) * (chatty ? .2 : Math.min(1.3, pw));
-    const subV = A.sub;
+    const beatV = (soft ? A.beat * .85 : A.beat) * (chatty ? .35 : Math.min(1.15, .55 + pw * .45)) * (knowsBar() ? (A.bar === 0 ? 1.1 : .92) : 1) * (1 - FL.calm * .4);   // the first beat of the bar hits a little harder
+    // Calm vibes get a slower, softer version of the low end, so they sway instead of jump; Stream sits in between.
+    const grp = (vibeDef() || {}).grp, calm = FL.calm += ((grp === 'Calm' ? 1 : grp === 'Stream' ? .5 : 0) - FL.calm) * Math.min(1, dt * 2);
+    const flow = (k, v, up, down) => (FL[k] += (v - FL[k]) * (1 - Math.exp(-dt / (v > FL[k] ? up : down))));
+    const bassV = lerp(A.bass, flow('bass', A.bass, .16, .5), calm), midBassV = lerp(flow('mid', A.midBass, .08, .3), flow('mid2', A.midBass, .3, .8), calm);
+    const pump = flow('sub', Math.min(1, A.sub), .1 + calm * .1, .28 + calm * .4) * P.bounce.v * (1 - calm * .6) * (onYou ? .6 : 1) * (chatty ? 0 : Math.min(1.3, pw));
     // effects breathe with the song: quieter parts calm down, drops hit harder
     S.eF = energy();
     S.hit = (S.hit || 0) * Math.exp(-dt * .9);                    // a drop lands with a couple of seconds of extra glow
@@ -2105,23 +2145,23 @@ const vibeHtml = n => `<button class="vibe" data-vibe="${esc(n)}" title="${esc(V
       const every = beatSecs() < .64 ? 2 : 1, n = Math.floor(S.beatN / every);
       if (S.beatN % every === 0 && now - STEP.at > 600 && n % 4096 !== STEP.n) stepTo(n);
     } else if (now - STEP.at > 2600) stepTo(STEP.n + 1);
-    R.draw(S.scene, MV.Audio.spec, {
-      T: S.T, uTime: tnow, uDt: dt, uBass: A.bass, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
-      uSub: subV, uMidBass: A.midBass, uLowMid: A.lowMid, uUpMid: A.upMid,
-      uHasMedia: footage && !(DS.on && DS.phase === 'break' && V.stageHide) ? 1 : 0, uClear: scNow.chat ? 1 : onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? P.clear.v : 0, uHasB: M.hasB ? 1 : 0,
+    R.draw(S.scene, calmSpec(calm, dt), {
+      T: S.T, uTime: tnow, uDt: dt, uBass: bassV, uMid: A.mid, uHigh: A.high, uLevel: A.level, uBeat: beatV,
+      uSub: A.sub, uPump: pump, uMidBass: midBassV, uLowMid: A.lowMid, uUpMid: A.upMid,
+      uHasMedia: footage && !(DS.on && DS.phase === 'break' && V.stageHide) ? 1 : 0, uYouOn: onYou ? 1 : 0, uClear: scNow.chat ? 1 : onYou && (MV.SCENES[S.scene].clr || S.scene >= 43) ? P.clear.v : 0, uHasB: M.hasB ? 1 : 0,
       uAspA: M.A.aspect, uAspB: M.B.aspect, uFlipA: M.A.flip ? 1 : 0, uFlipB: M.B.flip ? 1 : 0,
       uXf: M.xf, uXType: M.xType, uKBz: kbA.z, uKBpan: kbA.pan, uKBzB: kbB.z, uKBpanB: kbB.pan,
       uFit: V.fit, uTiles: Math.round(P.tiles.v), uMZoom: P.mZoom.v, uMRot: onYou ? 0 : S.mRot,
       uBright: P.mBright.v, uContrast: P.mContrast.v, uSat: P.mSat.v, uCMode: onYou ? 0 : V.cmode, uEdge: P.mEdge.v,
-      uMPix: onYou ? 0 : P.mPix.v, uMBass: P.mBass.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
-      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: chatty || scNow.chat ? 0 : onYou ? Math.min(P.fb.v, Math.max(0, .5 - P.clear.v * .8)) : P.fb.v, uFbZoom: P.fbZoom.v + subV * .008 * pulseV, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
+      uMPix: onYou ? 0 : P.mPix.v, uKey: P.mKey.v, uMFlash: soft ? Math.min(P.mFlash.v, .3) : P.mFlash.v,
+      uSx: SX.t, uSxType: SX.type, uCrisp: P.crisp.v, uFb: chatty || scNow.chat ? 0 : onYou ? Math.min(P.fb.v, Math.max(0, .5 - P.clear.v * .8)) : P.fb.v, uFbZoom: P.fbZoom.v + pump * .006, uFbRot: P.fbRot.v + A.lowMid * .006 * (P.fbRot.v < 0 ? -1 : 1), uFbHue: P.fbHue.v,
       uWarp: chatty ? 0 : (onYou ? P.warp.v * .1 * (1 - P.clear.v) : P.warp.v) * pw, uMediaMix: P.mediaMix.v, uMediaLayer: onYou || resting ? 0 : P.mediaLayer.v, uMediaDisp: onYou ? 0 : P.mediaDisp.v,
-      uBlend: V.blend, uPulse: pulseV, uKal: onYou ? 1 : Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
+      uBlend: V.blend, uKal: onYou ? 1 : Math.round(P.kal.v), uColorT: S.colorT, uFn: S.fn,
       uIterJ: 48 + d * 140, uIterM: (90 + S.zoomLn * 30) * (.6 + d * .8), uIterK: 8 + d * 14,
       uZoom: 1.6 * Math.exp(-S.zoomLn), uRot: onYou ? 0 : MV.SCENES[S.scene].m && footage && !SPINS.has(S.scene) ? Math.sin(S.T * .07) * .1 : Math.sin(S.T * .07) * .6 + S.rotAcc,
       uC: [jr * Math.cos(S.juliaPh), jr * Math.sin(S.juliaPh)],
       uCenter: MANDEL_SPOTS[S.spot],
-      uK: [.8 + .15 * Math.sin(S.T * .13) + A.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
+      uK: [.8 + .15 * Math.sin(S.T * .13) + FL.bass * .04, .7 + .15 * Math.cos(S.T * .11)],
       uTint: P.tint.v,
       uLift: eF, uStep: STEP.n, uStepT: Math.min(9, (now - STEP.at) / 1000), uBarT: Math.min(20, (now - STEP.bar) / 1000),
       uRip: rip,

@@ -249,6 +249,13 @@ h4 { margin: 10px 0 4px; font-size: 13px; font-weight: 500; color: var(--dim); }
 #vibes { margin-top: 8px; }
 .vg:first-child h4 { margin-top: 0; }
 .vibe { display: flex; flex-direction: column; text-align: left; padding: 0; background: var(--surf2); border: 0; border-radius: 11px; overflow: hidden; }
+.vg[data-g="Stream"] h4 { display: none; }
+.vg[data-g="Stream"] .vibes { grid-template-columns: 1fr; }
+.vg[data-g="Stream"] .vibe { position: relative; flex-direction: row; align-items: center; }
+.vg[data-g="Stream"] .crop { flex: 0 0 38%; max-height: 74px; }
+.vg[data-g="Stream"] .vibe em { position: absolute; left: 0; right: 0; bottom: 0; }
+.vg[data-g="Stream"] .vibe b { padding: 6px 12px 9px; font-size: 14px; white-space: normal; }
+.vg[data-g="Stream"] .vibe b small { display: block; font-weight: 400; font-size: 12.5px; letter-spacing: 0; opacity: .8; }
 .vibe .crop { display: block; overflow: hidden; }
 .vibe .shot { width: 100%; margin: -4% 0 -6%; border-radius: 0; }
 .vibe em { height: 4px; background: var(--surf3); }
@@ -314,7 +321,7 @@ h4 { margin: 10px 0 4px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .swatch:hover { color: var(--ink); }
 .swatch.on { background: var(--sel); color: var(--selink); font-weight: 600; }
 
-/* ---------- dance stream ---------- */
+/* ---------- stream ---------- */
 .pitch { display: grid; grid-template-columns: 104px 1fr; gap: 2px 12px; align-items: center; }
 #pitchShots { grid-row: 1 / 3; } .pitch .shot { width: 104px; }
 .pitch h3 { margin: 0; align-self: end; }
@@ -465,7 +472,7 @@ body.desktop .webonly { display: none !important; }
       </div>
     </section>
 
-    <div class="modes" id="modes" role="group" aria-label="Dance stream" hidden>
+    <div class="modes" id="modes" role="group" aria-label="Stream" hidden>
       <button data-mode="dance" title="You in view, with effects">Dancing</button>
       <button data-mode="chat" title="Clean and calm. Stays on you until you pick something else (C)">Chatting<kbd>C</kbd></button>
       <button data-mode="break" title="Heavy effects while you rest (X)">Break<kbd>X</kbd></button>
@@ -489,8 +496,8 @@ body.desktop .webonly { display: none !important; }
     <section data-pane="show" class="pane on">
       <div class="card pitch span" id="stageOff" data-nofoot>
         <span id="pitchShots"></span>
-        <h3>Dance stream</h3>
-        <p class="sub">Your VRChat or camera with effects, plus breaks for you to rest.</p>
+        <h3>Stream</h3>
+        <p class="sub">Your VRChat or camera, going through every scene where your dancing stays easy to see.</p>
         <div class="row">
           <button class="btn hot grow" id="bStage">Share VRChat</button>
           <button class="btn grow" data-act="obscam" data-start="1">OBS camera</button>
@@ -508,6 +515,7 @@ body.desktop .webonly { display: none !important; }
       <div class="card levels" data-nofoot>
         <div><div class="sliders" data-g="power"></div><div class="power"><span>Calm</span><span>Full on</span></div></div>
         <div id="lvClear" hidden><div class="sliders" data-g="stage"></div><div class="power"><span>More effects</span><span>Clean</span></div></div>
+        <div><div class="sliders" data-g="bounce"></div><div class="power"><span>Holds still</span><span>Pumps</span></div></div>
       </div>
 
       <div class="card" id="paceCard">
@@ -544,14 +552,16 @@ body.desktop .webonly { display: none !important; }
       <div class="card" id="vibeCard" data-nofoot>
         <div class="hd"><h3>Vibe</h3><div data-sel="match"></div></div>
         <p class="sub" id="vibeNow">Sets the scenes, colors, pace and transitions</p>
+        <p class="sub" id="vibeStream" hidden>You stay in view with any of these. They change the colors, effects and pace.</p>
         <p class="sub" id="matchInfo"></p>
         <div id="vibes"></div>
       </div>
 
       </div>
       <div class="col">
-      <details class="card" id="stageOnBox" hidden><summary><h3>Dance stream <small id="stageSrc"></small></h3></summary>
+      <details class="card" id="stageOnBox" hidden><summary><h3>Stream <small id="stageSrc"></small></h3></summary>
         <div class="in">
+          <div data-sel="streamSet"></div>
           <div data-sel="breaks"></div>
           <div class="sliders" data-g="stage2"></div>
           <div data-sel="stageHide"></div>
@@ -583,11 +593,11 @@ body.desktop .webonly { display: none !important; }
         <div class="onlyedit">
           <h3>Which scenes come up by themselves</h3>
           <div data-sel="pool"></div>
-          <p class="hint" id="poolHint">While a dance stream is on, MuVis picks from its dance and break scenes.</p>
+          <p class="hint" id="poolHint">While you stream, MuVis plays the Stream group instead. Scenes you turn off here stay off there too.</p>
         </div>
         <div class="scbar" id="scBar">
           <div class="chips" id="scFilter">
-            <button data-f="all" class="on">All</button><button data-f="dance">Dance</button><button data-f="fx">Glitch</button><button data-f="media">Media</button><button data-f="fractal">Fractals</button><button data-f="lights">Lights</button><button data-f="anime">Anime</button><button data-f="fav" title="Favorites" aria-label="Favorites">★</button>
+            <button data-f="all" class="on">All</button><button data-f="dance">Stream</button><button data-f="fx">Glitch</button><button data-f="media">Media</button><button data-f="fractal">Fractals</button><button data-f="lights">Lights</button><button data-f="anime">Anime</button><button data-f="fav" title="Favorites" aria-label="Favorites">★</button>
           </div>
           <div class="scline" id="scLine" hidden><span id="scInfo"></span><button class="link go2" id="bScAll">Turn all on</button><button class="btn sm hot onlyedit" id="bScDone">Done</button></div>
         </div>
@@ -833,7 +843,7 @@ body.desktop .webonly { display: none !important; }
     <div class="tx">
       <span class="logo big">MuVis</span>
       <p class="lede">What are we doing tonight?</p>
-      <button class="pickrow" data-go="stage"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><path d="M5 9.5l7 1.5 7-3.5M12 11v4.5L8.5 21M12 15.5l4 5.5"/></svg><div><b>Dance stream</b><span>Share VRChat or a camera and let the show run around you</span></div></button>
+      <button class="pickrow" data-go="stage"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><path d="M5 9.5l7 1.5 7-3.5M12 11v4.5L8.5 21M12 15.5l4 5.5"/></svg><div><b>Stream</b><span>Share VRChat or a camera. Goes through every scene that keeps you easy to see</span></div></button>
       <button class="pickrow" data-go="device"><svg class="ic" viewBox="0 0 24 24"><path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 10v4"/></svg><div><b>Music visuals</b><span>Pick the input your music comes in on</span></div></button>
       <button class="pickrow" data-go="media"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4 3.5 2.5L16 11l5 5"/></svg><div><b>Photos and videos</b><span>Turn your own files into the show</span></div></button>
       <div class="links"><button class="link" data-go="song">Play a song file</button><button class="link" data-go="tab">Share a tab with audio</button><button class="link" data-go="demo">Just look around</button></div>
